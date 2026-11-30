@@ -20,6 +20,9 @@
    opendir: (name: String) => < Addr | >
    readdir: (dir: Addr) => < Addr | >
    strftime: (s: Addr, max: Int, format: String, tm: Addr) => Int
+   getpwuid: (uid: u32) => < Addr | >
+   getpwnam: (name: String) => < Addr | >
+   getgrgid: (gid: u32) => < Addr | >
 
 #public
 
@@ -175,6 +178,41 @@ empty_statvfs = !=> Statvfs(..default)
    is_file: <>
    is_symlink: <>
    is_exec: <>
+   uid: Int = 0
+   gid: Int = 0
+   nlink: Int = 0
+   ino: Int = 0
+   ctime: Int = 0
+)
+
+// POSIX struct passwd layouts for uid_name / user_home
+#type(packed) PasswdLinux (
+   pw_name:   < Addr | >
+   pw_passwd: < Addr | >
+   pw_uid:    u32
+   pw_gid:    u32
+   pw_gecos:  < Addr | >
+   pw_dir:    < Addr | >
+   pw_shell:  < Addr | >
+)
+
+#type(packed) PasswdDarwin (
+   pw_name:   < Addr | >
+   pw_passwd: < Addr | >
+   pw_uid:    u32
+   pw_gid:    u32
+   pw_change: i64
+   pw_class:  < Addr | >
+   pw_gecos:  < Addr | >
+   pw_dir:    < Addr | >
+   pw_shell:  < Addr | >
+)
+
+#type PasswdRaw #os ["darwin"] PasswdDarwin | PasswdLinux
+
+#type(packed) GroupPrefix (
+   gr_name:   < Addr | >
+   gr_passwd: < Addr | >
 )
 
 #type DirEntry (
@@ -283,7 +321,12 @@ make_metadata = s, is_link =>
       is_d,
       is_reg,
       is_l,
-      is_x
+      is_x,
+      Int(s.st_uid),
+      Int(s.st_gid),
+      Int(s.st_nlink),
+      Int(s.st_ino),
+      Int(s.ctime_sec)
    )
 
 stat: String => <Metadata | >
@@ -322,6 +365,36 @@ is_symlink: String => <>
 is_symlink = path =>
    m = lstat_meta(path)
    m | info => info.is_symlink | <->
+
+is_exec: String => <>
+is_exec = path =>
+   m = stat(path)
+   m | info => info.is_exec | <->
+
+// Resolve Unix UID to username via getpwuid(3).
+uid_name: Int => < String | >
+uid_name = uid =>
+   p = getpwuid(u32(uid)) | ptr => ptr |-->
+   pw = @[p PasswdRaw]
+   pw.pw_name | name_ptr => <+ sys::c_str(name_ptr) +>
+
+// Resolve Unix GID to group name via getgrgid(3) (gr_name is at offset 0).
+gid_name: Int => < String | >
+gid_name = gid =>
+   p = getgrgid(u32(gid)) | ptr => ptr |-->
+   gr = @[p GroupPrefix]
+   gr.gr_name | np => <+ sys::c_str(np) +>
+
+// Resolve a Unix username to its home directory via getpwnam(3).
+user_home: String => < String | >
+user_home = username =>
+   p = getpwnam(username) | ptr => ptr |-->
+   pw = @[p PasswdRaw]
+   pw.pw_dir | dir_ptr => <+ sys::c_str(dir_ptr) +>
+
+// Clean alias for readlink_path (matches read_dir / read_file naming).
+read_link: String => < String | >
+read_link = p => readlink_path(p)
 
 mtime: String => Int
 mtime = path =>

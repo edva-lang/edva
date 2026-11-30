@@ -1,0 +1,37 @@
+#use io
+#use time
+
+zero_dt = time::datetime_utc(1970, 1, 1, 0, 0, 0)
+
+// Date-only
+d1 = time::parse_iso("2026-11-26") |_| zero_dt
+io::out(time::iso(d1))
+
+// UTC with fractional seconds
+d2 = time::parse_iso("2026-11-26T23:47:14.125Z") |_| zero_dt
+io::out(d2.nsec)
+io::out(time::utc_iso(d2))
+
+// Fixed timezone offset +02:00 equals 22:00:00Z previous day
+dt_off = time::parse_iso("2026-11-26T00:00:00+02:00") |_| zero_dt
+dt_utc = time::parse_iso("2026-11-25T22:00:00Z") |_| zero_dt
+io::out(time::diff_ns(dt_off, dt_utc))
+
+// with_offset conversion
+dt_ny = time::with_offset(dt_utc, -5 * 3600)
+io::out(time::iso(dt_ny))
+
+// add_ns (+90 minutes preserving +02:00 offset)
+dt_plus = time::add_ns(dt_off, 90 * 60 * time::NS_PER_SEC)
+io::out(time::iso(dt_plus))
+
+// Human-relative formatting
+io::out(time::relative(dt_off, dt_utc))
+io::out(time::relative(dt_off, time::add_ns(dt_off, 2 * 3600 * time::NS_PER_SEC)))
+io::out(time::relative(time::add_ns(dt_off, 3 * 60 * time::NS_PER_SEC), dt_off))
+io::out(time::relative(dt_off, time::add_ns(dt_off, 14 * 86400 * time::NS_PER_SEC)))
+
+// Invalid dates rejected
+time::parse_iso("2026-02-29") | v => io::out("bad") | io::out("rejected")
+time::parse_iso("2026-13-01") | v => io::out("bad") | io::out("rejected")
+time::parse_iso("2026-11-26T25:00:00Z") | v => io::out("bad") | io::out("rejected")

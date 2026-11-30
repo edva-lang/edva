@@ -38,6 +38,10 @@
    c_nanosleep      = nanosleep:      (req: Addr, rem: Addr) => i32
    c_socketpair     = socketpair:     (domain: i32, kind: i32, protocol: i32, fds: Addr) => i32
    c_prctl          = prctl:          (option: Int, arg2: Int, arg3: Int, arg4: Int, arg5: Int) => Int
+   c_setpgid        = setpgid:        (pid: i32, pgid: i32) => i32
+   c_getpgrp        = getpgrp:        () => i32
+   c_tcsetpgrp      = tcsetpgrp:      (fd: i32, pgrp: i32) => i32
+   c_tcgetpgrp      = tcgetpgrp:      (fd: i32) => i32
 
 O_NONBLOCK_FLAG = #os ["darwin"] 4 | 2048
 O_RDWR_NOCTTY   = #os ["darwin"] 0x20002 | 0x102
@@ -82,9 +86,18 @@ append_bytes = b, src, n =>
    b
 
 #public
-   SIGINT  = 2
-   SIGKILL = 9
-   SIGTERM = 15
+   SIGHUP   = 1
+   SIGINT   = 2
+   SIGQUIT  = 3
+   SIGKILL  = 9
+   SIGTERM  = 15
+   SIGCHLD  = #os ["darwin"] 20 | 17
+   SIGTSTP  = #os ["darwin"] 18 | 20
+   SIGTTIN  = 21
+   SIGTTOU  = 22
+   SIGWINCH = 28
+   SIG_DFL  = 0
+   SIG_IGN  = 1
 
    #type Args String{}
    #type ExecResult (status: Int, output: String)
@@ -1087,3 +1100,98 @@ append_bytes = b, src, n =>
    // `<->` on platforms without this facility.
    set_parent_death_signal: Int => <>
    set_parent_death_signal = sig => pdeath_os(OsPlat, sig)
+
+   // --- Shell Process-Group, TTY, Signal, Access & Environment Helpers ---------
+
+   // Sets process group ID of `pid` to `pgid` (setpgid(2)). Returns `<+>` on success.
+   setpgid: Int, Int => <>
+   setpgid = pid, pgid => c_setpgid(i32(pid), i32(pgid)) == 0i32
+
+   // Returns the calling process's process group ID (getpgrp(2)).
+   getpgrp: () => Int
+   getpgrp = !=> Int(c_getpgrp!)
+
+   // Hands foreground TTY control on `fd` to process group `pgrp` (tcsetpgrp(3)).
+   tcsetpgrp: Int, Int => <>
+   tcsetpgrp = fd, pgrp => c_tcsetpgrp(i32(fd), i32(pgrp)) == 0i32
+
+   // Returns the foreground process group ID of terminal `fd` (tcgetpgrp(3)).
+   tcgetpgrp: Int => Int
+   tcgetpgrp = fd => Int(c_tcgetpgrp(i32(fd)))
+
+   // Ignores signal `sig` (SIG_IGN). Returns `<+>` on success.
+   ignore_signal: Int => <>
+   ignore_signal = sig =>
+      libc::signal(sig, <+ Addr(1) +>)
+         | prev => Int(prev) != -1
+         | <+>
+
+   // Restores default disposition (SIG_DFL) for signal `sig`. Returns `<+>` on success.
+   default_signal: Int => <>
+   default_signal = sig =>
+      libc::signal(sig, <-->)
+         | prev => Int(prev) != -1
+         | <+>
+
+   // Returns `<+>` if `p` exists and is executable by the current user (access(2) X_OK).
+   is_executable: String => <>
+   is_executable = p => c_access(p, 1i32) == 0i32
+
+   // Returns all current OS environment entries as `"KEY=VALUE"` strings from `environ`.
+   environ_entries: () => String{}
+   environ_entries = !=>
+      out = String{}
+      base = environ | ptr => ptr | --| out
+      i' = 0
+      0.. @
+         raw_ptr = @[base + i' * 8 Int]
+         raw_ptr == 0 | -->
+         out += sys::c_str(Addr(raw_ptr))
+         i' = i' + 1
+      out
+
+   // Spawns `prog` with `args` and `opts`, wiring arbitrary FDs (`fd0`, `fd1`, `fd2`)
+   // onto child stdin/stdout/stderr when `!< 0` (leaving inherited when `< 0`).
+   // Returns `<+ child_pid +>` or `<-->` if fork/exec fails.
+   spawn_fds: String, Args, SpawnOpts, Int, Int, Int => < Int | >
+   spawn_fds = prog, args, opts, fd0, fd1, fd2 =>
+      exec_p = PipeFds(0i32, 0i32)
+      libc::pipe(&exec_p) != 0 |-->
+      exec_r = Int(exec_p.r)
+      exec_w = Int(exec_p.w)
+      set_cloexec(exec_w)
+      ar = mem::arena(1024)
+      (c_prog, c_argv) = build_argv_args(ar, prog, args)
+      child_pid = Int(c_fork!)
+      child_pid < 0
+         |
+            libc::close(exec_r)
+            libc::close(exec_w)
+            mem::destroy(ar)
+            --| <-->
+      child_pid == 0
+         |
+            libc::close(exec_r)
+            fd0 !< 0 && fd0 != 0 | c_dup2(i32(fd0), 0i32)
+            fd1 !< 0 && fd1 != 1 | c_dup2(i32(fd1), 1i32)
+            fd2 !< 0 && fd2 != 2 | c_dup2(i32(fd2), 2i32)
+            fd0 > 2 && fd0 != fd1 && fd0 != fd2 | libc::close(fd0)
+            fd1 > 2 && fd1 != fd2 | libc::close(fd1)
+            fd2 > 2 | libc::close(fd2)
+            apply_spawn_opts(opts)
+               | c_execvp(c_prog, c_argv)
+            err_b = 1i32
+            libc::write_ptr(exec_w, &err_b, 4)
+            libc::close(exec_w)
+            c_exit(127i32)
+            --| <-->
+      libc::close(exec_w)
+      mem::destroy(ar)
+      chk = 0i32
+      n = libc::read(exec_r, &chk, 4)
+      libc::close(exec_r)
+      n > 0
+         |
+            wait_pid(child_pid)
+            <-->
+         | <+ child_pid +>

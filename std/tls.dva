@@ -1,0 +1,347 @@
+// Standard TLS 1.2/1.3 Module (std/tls.dva)
+// Backed by OpenSSL 3 (libssl/libcrypto). Binaries that do not `#use tls`
+// never link libssl or libcrypto.
+//
+// Provides:
+//   1. Non-blocking memory-BIO server & client sessions (transferred from edvin/src/tls.dva)
+//      for event-loop / io_uring / epoll servers and async clients.
+//   2. High-level blocking TLS client (`tls::connect`, `tls::connect_fd`, `tls::write`,
+//      `tls::read`, `tls::read_all`, `tls::close`) with SNI and system CA verification.
+
+#use libc
+#use mem
+#use net
+#use str
+
+#private
+
+#foreign("ssl")
+   TLS_server_method                  : () => < Addr | >
+   TLS_client_method                  : () => < Addr | >
+   SSL_CTX_new                        : (method: Addr) => < Addr | >
+   SSL_CTX_free                       : (ctx: Addr) => ()
+   SSL_CTX_ctrl                       : (ctx: Addr, cmd: i32, larg: Int, parg: < Addr | >) => Int
+   SSL_CTX_set_default_verify_paths   : (ctx: Addr) => i32
+   SSL_CTX_set_verify                 : (ctx: Addr, mode: i32, cb: < Addr | >) => ()
+   SSL_CTX_use_certificate_chain_file : (ctx: Addr, file: String) => i32
+   SSL_CTX_use_PrivateKey_file        : (ctx: Addr, file: String, ftype: i32) => i32
+   SSL_CTX_check_private_key          : (ctx: Addr) => i32
+   SSL_new                            : (ctx: Addr) => < Addr | >
+   SSL_free                           : (ssl: Addr) => ()
+   SSL_ctrl                           : (ssl: Addr, cmd: i32, larg: Int, parg: String) => Int
+   SSL_set1_host                      : (ssl: Addr, hostname: String) => i32
+   SSL_set_accept_state               : (ssl: Addr) => ()
+   SSL_set_connect_state              : (ssl: Addr) => ()
+   SSL_set_bio                        : (ssl: Addr, rbio: Addr, wbio: Addr) => ()
+   SSL_set_fd                         : (ssl: Addr, fd: i32) => i32
+   SSL_is_init_finished               : (ssl: Addr) => i32
+   SSL_connect                        : (ssl: Addr) => i32
+   SSL_do_handshake                   : (ssl: Addr) => i32
+   SSL_read                           : (ssl: Addr, buf: Addr, num: i32) => i32
+   SSL_write                          : (ssl: Addr, buf: Addr, num: i32) => i32
+   SSL_shutdown                       : (ssl: Addr) => i32
+   SSL_get_error                      : (ssl: Addr, ret: i32) => i32
+   SSL_get0_alpn_selected             : (ssl: Addr, data_out: Addr, len_out: Addr) => ()
+
+#foreign("crypto")
+   BIO_s_mem        : () => < Addr | >
+   BIO_new          : (bio_type: Addr) => < Addr | >
+   BIO_write        : (b: Addr, data: Addr, dlen: i32) => i32
+   BIO_read         : (b: Addr, data: Addr, dlen: i32) => i32
+   BIO_ctrl_pending : (b: Addr) => Int
+
+SSL_FILETYPE_PEM               = 1i32
+SSL_VERIFY_NONE                = 0i32
+SSL_VERIFY_PEER                = 1i32
+SSL_CTRL_SET_TLSEXT_HOSTNAME   = 55i32
+TLSEXT_NAMETYPE_host_name      = 0
+SSL_CTRL_SET_MIN_PROTO_VERSION = 123i32
+TLS1_2_VERSION                 = 0x0303
+SSL_ERROR_WANT_READ            = 2
+SSL_ERROR_WANT_WRITE           = 3
+SSL_ERROR_ZERO_RETURN          = 6
+
+drain_wbio: Addr, Builder => ()
+drain_wbio = wbio, net_out =>
+   tmp = mem::zero_buf(4096)
+   0.. @
+      pend = BIO_ctrl_pending(wbio)
+      pend !> 0 | -->
+      want = pend > 4096 | 4096 | pend
+      n = Int(BIO_read(wbio, &tmp, i32(want)))
+      n !> 0 | -->
+      net_out += tmp(0..n)
+
+make_bio_session: Addr, <> => < Addr | String >
+make_bio_session = ssl, is_server =>
+   bio_m = BIO_s_mem!
+      | m => m
+      |
+         SSL_free(ssl)
+         --| <- "BIO_s_mem() failed" +>
+   rbio = BIO_new(bio_m)
+      | b => b
+      |
+         SSL_free(ssl)
+         --| <- "BIO_new(rbio) failed" +>
+   wbio = BIO_new(bio_m)
+      | b => b
+      |
+         SSL_free(ssl)
+         --| <- "BIO_new(wbio) failed" +>
+   SSL_set_bio(ssl, rbio, wbio)
+   is_server
+      | SSL_set_accept_state(ssl)
+      | SSL_set_connect_state(ssl)
+   raw = libc::malloc(24)
+   raw
+      | box_addr =>
+         @[box_addr] = ssl
+         @[box_addr + 8] = rbio
+         @[box_addr + 16] = wbio
+         <+ box_addr ->
+      |
+         SSL_free(ssl)
+         <- "Failed to allocate TLS session handle" +>
+
+#public
+
+#type ServerCtx (
+   ctx: Addr
+   tag: Int
+)
+
+#type ClientCtx (
+   ctx: Addr
+   verify: <>
+)
+
+#type ClientConn (
+   ssl: Addr
+   ctx: Addr
+   fd:  Int
+   owns_ctx: <>
+)
+
+// --- Server & Client Context Constructors -----------------------------------
+
+// Create an OpenSSL 3 TLS 1.2+ server context from PEM certificate chain and private key.
+server_ctx: String, String => < ServerCtx | String >
+server_ctx = cert_path, key_path =>
+   meth = TLS_server_method! | m => m | --| <- "OpenSSL TLS_server_method() failed" +>
+   ctx = SSL_CTX_new(meth) | c => c | --| <- "OpenSSL SSL_CTX_new() failed" +>
+   SSL_CTX_ctrl(ctx, SSL_CTRL_SET_MIN_PROTO_VERSION, TLS1_2_VERSION, <-->)
+   Int(SSL_CTX_use_certificate_chain_file(ctx, cert_path)) != 1
+      |
+         SSL_CTX_free(ctx)
+         --| <- "Failed to load TLS certificate chain: ${cert_path}" +>
+   Int(SSL_CTX_use_PrivateKey_file(ctx, key_path, SSL_FILETYPE_PEM)) != 1
+      |
+         SSL_CTX_free(ctx)
+         --| <- "Failed to load TLS private key: ${key_path}" +>
+   Int(SSL_CTX_check_private_key(ctx)) != 1
+      |
+         SSL_CTX_free(ctx)
+         --| <- "TLS private key does not match certificate" +>
+   <+ ServerCtx(ctx, 1) ->
+
+server_ctx_free: ServerCtx => ()
+server_ctx_free = sc => SSL_CTX_free(sc.ctx)
+
+// Create an OpenSSL 3 TLS 1.2+ client context. When `verify_peer` is `<+>`,
+// loads system default CA certificates and enforces peer certificate verification.
+client_ctx: <> => < ClientCtx | String >
+client_ctx = verify_peer =>
+   meth = TLS_client_method! | m => m | --| <- "OpenSSL TLS_client_method() failed" +>
+   ctx = SSL_CTX_new(meth) | c => c | --| <- "OpenSSL SSL_CTX_new() failed" +>
+   SSL_CTX_ctrl(ctx, SSL_CTRL_SET_MIN_PROTO_VERSION, TLS1_2_VERSION, <-->)
+   verify_peer
+      |
+         SSL_CTX_set_default_verify_paths(ctx)
+         SSL_CTX_set_verify(ctx, SSL_VERIFY_PEER, <-->)
+      |
+         SSL_CTX_set_verify(ctx, SSL_VERIFY_NONE, <-->)
+   <+ ClientCtx(ctx, verify_peer) ->
+
+client_ctx_free: ClientCtx => ()
+client_ctx_free = cc => SSL_CTX_free(cc.ctx)
+
+// --- Non-Blocking Memory-BIO Sessions (Server & Client) ---------------------
+
+server_session_new: ServerCtx => < Addr | String >
+server_session_new = sc =>
+   ssl = SSL_new(sc.ctx) | s => s | --| <- "SSL_new() failed" +>
+   make_bio_session(ssl, <+>)
+
+client_session_new: ClientCtx, String => < Addr | String >
+client_session_new = cc, host =>
+   ssl = SSL_new(cc.ctx) | s => s | --| <- "SSL_new() failed" +>
+   ?host > 0
+      |
+         SSL_ctrl(ssl, SSL_CTRL_SET_TLSEXT_HOSTNAME, TLSEXT_NAMETYPE_host_name, host)
+         cc.verify | SSL_set1_host(ssl, host)
+   make_bio_session(ssl, <->)
+
+session_free: Addr => ()
+session_free = box_addr =>
+   ssl = @[box_addr Addr]
+   SSL_free(ssl)
+   libc::free(box_addr)
+
+// Feeds incoming ciphertext bytes into the session, drives the handshake,
+// drains decrypted plaintext into `plain_out`, and drains outgoing ciphertext
+// into `net_out`. Returns 0 (handshake in progress), 1 (ready/data), or -1 (closed/error).
+session_feed: Addr, Addr, Int, Builder, Builder => Int
+session_feed = box_addr, raw_in, raw_len, plain_out, net_out =>
+   ssl = @[box_addr Addr]
+   rbio = @[box_addr + 8 Addr]
+   wbio = @[box_addr + 16 Addr]
+   raw_len > 0
+      |
+         wrc = Int(BIO_write(rbio, raw_in, i32(raw_len)))
+         wrc !> 0 | --| -1
+   Int(SSL_is_init_finished(ssl)) == 0
+      |
+         hrc = SSL_do_handshake(ssl)
+         drain_wbio(wbio, net_out)
+         Int(hrc) != 1
+            |
+               err = Int(SSL_get_error(ssl, hrc))
+               (err [SSL_ERROR_WANT_READ, SSL_ERROR_WANT_WRITE])
+                  | --| 0
+                  | --| -1
+   tmp = mem::zero_buf(4096)
+   0.. @
+      rrc = SSL_read(ssl, &tmp, 4096i32)
+      n = Int(rrc)
+      n > 0
+         | plain_out += tmp(0..n)
+         |
+            drain_wbio(wbio, net_out)
+            err = Int(SSL_get_error(ssl, rrc))
+            (err [SSL_ERROR_WANT_READ, SSL_ERROR_WANT_WRITE]) | -->
+            err == SSL_ERROR_ZERO_RETURN | --| -1
+            --| -1
+   drain_wbio(wbio, net_out)
+   1
+
+// Encrypts `plain_in[0..plain_len]` into `net_out`. Returns 0 on success, -1 on error.
+session_encrypt: Addr, Addr, Int, Builder => Int
+session_encrypt = box_addr, plain_in, plain_len, net_out =>
+   plain_len !> 0 | --| 0
+   ssl = @[box_addr Addr]
+   wbio = @[box_addr + 16 Addr]
+   pos' = 0
+   0.. @
+      pos' !< plain_len | -->
+      wrc = SSL_write(ssl, plain_in + pos', i32(plain_len - pos'))
+      n = Int(wrc)
+      n > 0
+         |
+            pos' = pos' + n
+            drain_wbio(wbio, net_out)
+         |
+            drain_wbio(wbio, net_out)
+            err = Int(SSL_get_error(ssl, wrc))
+            !(err [SSL_ERROR_WANT_READ, SSL_ERROR_WANT_WRITE]) | --| -1
+            -->
+   0
+
+session_alpn: Addr => String
+session_alpn = box_addr =>
+   ssl = @[box_addr Addr]
+   data_ptr = 0
+   len_v = 0u32
+   SSL_get0_alpn_selected(ssl, &data_ptr, &len_v)
+   n = Int(len_v)
+   (data_ptr == 0 || n !> 0) | --| ""
+   buf = mem::zero_buf(n)
+   libc::memcpy(&buf, Addr(data_ptr), n)
+   +buf
+
+session_shutdown: Addr, Builder => ()
+session_shutdown = box_addr, net_out =>
+   ssl = @[box_addr Addr]
+   wbio = @[box_addr + 16 Addr]
+   SSL_shutdown(ssl)
+   drain_wbio(wbio, net_out)
+
+// --- Blocking Socket-FD TLS Client ------------------------------------------
+
+// Wrap an already-connected TCP socket `fd` with TLS using `cc` and SNI `host`.
+connect_fd: ClientCtx, Int, String => < ClientConn | String >
+connect_fd = cc, fd, host =>
+   ssl = SSL_new(cc.ctx) | s => s | --| <- "SSL_new() failed" +>
+   ?host > 0
+      |
+         SSL_ctrl(ssl, SSL_CTRL_SET_TLSEXT_HOSTNAME, TLSEXT_NAMETYPE_host_name, host)
+         cc.verify | SSL_set1_host(ssl, host)
+   Int(SSL_set_fd(ssl, i32(fd))) != 1
+      |
+         SSL_free(ssl)
+         --| <- "SSL_set_fd() failed" +>
+   Int(SSL_connect(ssl)) != 1
+      |
+         SSL_free(ssl)
+         --| <- "TLS handshake failed for ${host}" +>
+   <+ ClientConn(ssl, cc.ctx, fd, <->) ->
+
+// Connect to `host:port` over TCP and perform a verified TLS 1.2+ handshake.
+connect: String, Int => < ClientConn | String >
+connect = host, port =>
+   cc = client_ctx(<+>)--!
+   fd = net::tcp_connect(host, port)
+      | sock => sock
+      | err =>
+         client_ctx_free(cc)
+         --| <- "TCP connect failed (${err}): ${host}:${str::from_int(port)}" +>
+   connect_fd(cc, fd, host)
+      | conn => <+ conn(owns_ctx = <+>) ->
+      | err =>
+         libc::close(fd)
+         client_ctx_free(cc)
+         <- err +>
+
+// Write all bytes of `data` over `conn`.
+write: ClientConn, String => < Int | String >
+write = conn, data =>
+   len = ?data
+   len == 0 | --| <+ 0 ->
+   pos' = 0
+   0.. @
+      pos' !< len | -->
+      n = Int(SSL_write(conn.ssl, &data + pos', i32(len - pos')))
+      n !> 0 | --| <- "TLS write failed" +>
+      pos' = pos' + n
+   <+ pos' ->
+
+// Read up to `max_bytes` from `conn`. Returns `""` on clean EOF.
+read: ClientConn, Int => < String | String >
+read = conn, max_bytes =>
+   cap = %max(1, max_bytes)
+   buf = mem::zero_buf(cap)
+   rrc = SSL_read(conn.ssl, &buf, i32(cap))
+   n = Int(rrc)
+   n > 0 | --| <+ (+buf)(0..n) ->
+   err = Int(SSL_get_error(conn.ssl, rrc))
+   err == SSL_ERROR_ZERO_RETURN | --| <+ "" ->
+   <- "TLS read failed" +>
+
+// Read until EOF into a single String.
+read_all: ClientConn => String
+read_all = conn =>
+   out = {4096}
+   tmp = mem::zero_buf(4096)
+   0.. @
+      n = Int(SSL_read(conn.ssl, &tmp, 4096i32))
+      n !> 0 | -->
+      out += tmp(0..n)
+   +out
+
+// Gracefully shut down TLS, close the underlying socket, and free resources.
+close: ClientConn => ()
+close = conn =>
+   SSL_shutdown(conn.ssl)
+   SSL_free(conn.ssl)
+   libc::close(conn.fd)
+   conn.owns_ctx | SSL_CTX_free(conn.ctx)

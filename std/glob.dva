@@ -1,0 +1,256 @@
+// Standard Glob & Tilde Expansion Module (std/glob.dva)
+// Supports *, recursive ** (0+ dirs), ?, [a-z] / [!a-z] character classes,
+// dotfile skipping (unless explicitly prefixed with '.'), and ~/~user expansion.
+
+#use fs
+#use path
+#use str
+
+#private
+
+match_class: String, Int, Int => (matched: <>, next_pi: Int)
+match_class = pat, start_pi, ch =>
+   pn = ?pat
+   pi' = start_pi + 1
+   neg' = <->
+   pi' < pn && (pat(pi') ['!, '^])
+      |
+         neg' = <+>
+         pi' = pi' + 1
+   matched' = <->
+   first' = <+>
+   0.. @
+      pi' !< pn | --| (<->, pn)
+      c = pat(pi')
+      c == '] && !first'
+         |
+            res = neg' | !matched' | matched'
+            --| (res, pi' + 1)
+      first' = <->
+      pi' + 2 < pn && pat(pi' + 1) == '- && pat(pi' + 2) != ']
+         |
+            lo = c
+            hi = pat(pi' + 2)
+            ch !< lo && ch !> hi | matched' = <+>
+            pi' = pi' + 3
+         |
+            ch == c | matched' = <+>
+            pi' = pi' + 1
+   (<->, pn)
+
+match_seg_at: String, Int, String, Int => <>
+match_seg_at = pat, pi, text, ti =>
+   pn = ?pat
+   tn = ?text
+   p' = pi
+   t' = ti
+   0.. @
+      p' == pn | --| t' == tn
+      pc = pat(p')
+      pc == '*
+         |
+            p' = p' + 1
+            0.. @
+               p' < pn && pat(p') == '* | p' = p' + 1 | -->
+            p' == pn |+>
+            t'..tn @ k =>
+               match_seg_at(pat, p', text, k) |+>
+            --| match_seg_at(pat, p', text, tn)
+      t' == tn |->
+      pc == '?
+         |
+            p' = p' + 1
+            t' = t' + 1
+            --^
+      pc == '[
+         |
+            (ok, next_p) = match_class(pat, p', text(t'))
+            !ok |->
+            p' = next_p
+            t' = t' + 1
+            --^
+      pc == '\\ && p' + 1 < pn
+         |
+            p' = p' + 1
+            pat(p') != text(t') |->
+            p' = p' + 1
+            t' = t' + 1
+            --^
+      pc != text(t') |->
+      p' = p' + 1
+      t' = t' + 1
+   <->
+
+has_glob_meta: String => <>
+has_glob_meta = s =>
+   s @ c =>
+      c ['*, '?, '[] |+>
+   <->
+
+split_segments: String => String{}
+split_segments = s =>
+   out = String{}
+   n = ?s
+   start' = 0
+   0..n @ i =>
+      s(i) == '/
+         |
+            i > start' | out += s(start'..i)
+            start' = i + 1
+   start' < n | out += s(start'..n)
+   out
+
+match_segs_at: String{}, Int, String{}, Int => <>
+match_segs_at = psegs, pi, tsegs, ti =>
+   pn = ?psegs
+   tn = ?tsegs
+   pi == pn | --| ti == tn
+   p = psegs(pi) |_| ""
+   p == "**"
+      |
+         // ** matches 0 segments
+         match_segs_at(psegs, pi + 1, tsegs, ti) |+>
+         // or consumes 1 non-hidden segment (unless next pattern starts with '.')
+         ti < tn
+            |
+               t = tsegs(ti) |_| ""
+               ?t > 0 && t(0) == '. |->
+               --| match_segs_at(psegs, pi, tsegs, ti + 1)
+         --| <->
+   ti == tn |->
+   t = tsegs(ti) |_| ""
+   !match_segment(p, t) |->
+   match_segs_at(psegs, pi + 1, tsegs, ti + 1)
+
+join_out: String, String, <> => String
+join_out = base, name, is_abs =>
+   base == "" | --| (is_abs | "/${name}" | name)
+   base == "/" | --| "/${name}"
+   "${base}/${name}"
+
+walk_glob: String, String{}, Int, <>, String{} => ()
+walk_glob = dir, segs, idx, is_abs, out =>
+   n = ?segs
+   idx == n
+      |
+         dir != "" | out += dir
+         --|
+   seg = segs(idx) |_| ""
+   seg == "**"
+      |
+         // 0-directory match
+         walk_glob(dir, segs, idx + 1, is_abs, out)
+         // 1+ directory match: recurse into non-hidden subdirectories
+         scan_dir = dir == "" | (is_abs | "/" | ".") | dir
+         entries = fs::read_dir(scan_dir)
+         entries @ e =>
+            name = e.name
+            ?name == 0 || name(0) == '. | --^
+            child = join_out(dir, name, is_abs)
+            fs::is_dir(child) | walk_glob(child, segs, idx, is_abs, out)
+         --|
+   !has_glob_meta(seg)
+      |
+         child = join_out(dir, seg, is_abs)
+         idx + 1 == n
+            |
+               fs::exists(child) | out += child
+            |
+               fs::is_dir(child) | walk_glob(child, segs, idx + 1, is_abs, out)
+         --|
+   scan_dir = dir == "" | (is_abs | "/" | ".") | dir
+   entries = fs::read_dir(scan_dir)
+   entries @ e =>
+      name = e.name
+      !match_segment(seg, name) | --^
+      child = join_out(dir, name, is_abs)
+      idx + 1 == n
+         | out += child
+         |
+            fs::is_dir(child) | walk_glob(child, segs, idx + 1, is_abs, out)
+
+sort_strings: String{} => ()
+sort_strings = xs =>
+   n = ?xs
+   1..n @ i =>
+      j' = i
+      0.. @
+         j' == 0 | -->
+         a = xs(j') |_| ""
+         b = xs(j' - 1) |_| ""
+         str::lt(a, b)
+            |
+               xs(j') = b
+               xs(j' - 1) = a
+               j' = j' - 1
+            | -->
+
+dedup_sorted: String{} => String{}
+dedup_sorted = xs =>
+   out = String{}
+   prev' = ++""
+   first' = <+>
+   xs @ s =>
+      (first' || s != prev')
+         |
+            out += s
+            prev' = s
+            first' = <->
+   out
+
+#public
+
+// Match a single path segment against a glob pattern (*, ?, [a-z], [!a-z]).
+// Dotfiles (names starting with '.') only match if `pat` explicitly starts with '.'.
+match_segment: String, String => <>
+match_segment = pat, name =>
+   ?name > 0 && name(0) == '.
+      | (?pat == 0 || pat(0) != '.) |->
+   match_seg_at(pat, 0, name, 0)
+
+// Match a full path against a glob pattern supporting ** (0+ directories).
+match: String, String => <>
+match = pat, target =>
+   psegs = split_segments(pat)
+   tsegs = split_segments(target)
+   match_segs_at(psegs, 0, tsegs, 0)
+
+// Expand leading '~' or '~user' into the corresponding home directory path.
+expand_tilde: String => String
+expand_tilde = p =>
+   n = ?p
+   n == 0 || p(0) != '~ | --| p
+   n == 1 | --| fs::home!
+   p(1) == '/
+      |
+         h = fs::home!
+         rest = p(2..)
+         --| (?rest == 0 | h | path::join(h, rest))
+   // ~user or ~user/rest
+   slash' = -1
+   1..n @ i =>
+      p(i) == '/ |
+         slash' = i
+         -->
+   uname = slash' < 0 | p(1..) | p(1..slash')
+   fs::user_home(uname)
+      | uh =>
+         slash' < 0 | uh | path::join(uh, p(slash' + 1..))
+      | p
+
+// Expand a filesystem glob pattern into sorted, deduplicated matching paths.
+expand: String => String{}
+expand = raw_pat =>
+   pat = expand_tilde(raw_pat)
+   ?pat == 0 | --| String{}
+   is_abs = pat(0) == '/
+   segs = split_segments(pat)
+   ?segs == 0
+      |
+         r = String{}
+         is_abs | r += "/"
+         --| r
+   out = String{}
+   walk_glob("", segs, 0, is_abs, out)
+   sort_strings(out)
+   dedup_sorted(out)

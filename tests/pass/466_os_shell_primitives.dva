@@ -1,0 +1,45 @@
+#use io
+#use os
+#use str
+
+// Process group & signals
+io::out(os::getpgrp! > 0)
+io::out(os::ignore_signal(os::SIGWINCH))
+io::out(os::default_signal(os::SIGWINCH))
+
+// is_executable
+io::out(os::is_executable("/bin/sh"))
+io::out(os::is_executable("/nonexistent_shva_bin_xyz"))
+
+// environ_entries contains PATH=
+envs = os::environ_entries!
+has_path' = <->
+envs @ e =>
+   str::starts_with(e, "PATH=") | has_path' = <+>
+io::out(has_path')
+
+// Zero-buffering external-to-external pipe using spawn_fds:
+//   printf "hello_shva" | tr a-z A-Z -> captured via second pipe
+p1 = os::pipe! | p => p | os::Pipe(-1, -1)
+p2 = os::pipe! | p => p | os::Pipe(-1, -1)
+
+a1 = String{}
+a1 += "hello_shva"
+pid1 = os::spawn_fds("printf", a1, os::spawn_opts!, -1, p1.w, -1) |_| -1
+os::close(p1.w)
+
+a2 = String{}
+a2 += "a-z"
+a2 += "A-Z"
+pid2 = os::spawn_fds("tr", a2, os::spawn_opts!, p1.r, p2.w, -1) |_| -1
+os::close(p1.r)
+os::close(p2.w)
+
+out = os::read(p2.r, 64)
+os::close(p2.r)
+c1 = os::wait_pid(pid1) |_| -1
+c2 = os::wait_pid(pid2) |_| -1
+
+io::out(c1)
+io::out(c2)
+io::out(out)

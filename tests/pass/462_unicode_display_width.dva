@@ -1,0 +1,28 @@
+#use io
+#use unicode
+
+// ASCII printable & control
+io::out(unicode::display_width('A))
+io::out(unicode::display_width('\s))
+io::out(unicode::display_width('\n))
+io::out(unicode::display_width(Rune(0)))
+
+// Combining mark (U+0301 combining acute accent) & zero-width joiner (U+200D)
+io::out(unicode::display_width(Rune(0x0301)))
+io::out(unicode::display_width(Rune(0x200D)))
+
+// Wide CJK, fullwidth, and emoji
+io::out(unicode::display_width('中))
+io::out(unicode::display_width('あ))
+io::out(unicode::display_width('Ａ))
+io::out(unicode::display_width('🔥))
+
+// String display width (combining accent + CJK + emoji)
+io::out(unicode::str_display_width("hello"))
+io::out(unicode::str_display_width("e\u{0301}"))
+io::out(unicode::str_display_width("hi中🔥"))
+
+// Visible width ignoring ANSI CSI and OSC sequences
+io::out(unicode::visible_width("\x1b[32mhello\x1b[0m"))
+io::out(unicode::visible_width("\x1b]7;file:///tmp\x07\x1b[1;34m中\x1b[0m!"))
+io::out(unicode::visible_width("\x1b]133;A\x1b\\ok"))

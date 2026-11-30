@@ -1,0 +1,42 @@
+#use fs
+#use glob
+#use io
+#use str
+
+// Segment matching: *, ?, [a-z], [!0-9], dotfile skipping
+io::out(glob::match_segment("*.dva", "main.dva"))
+io::out(glob::match_segment("*.dva", ".hidden.dva"))
+io::out(glob::match_segment(".*.dva", ".hidden.dva"))
+io::out(glob::match_segment("file?.txt", "file1.txt"))
+io::out(glob::match_segment("file?.txt", "file12.txt"))
+io::out(glob::match_segment("img_[0-9].png", "img_7.png"))
+io::out(glob::match_segment("img_[!0-9].png", "img_a.png"))
+io::out(glob::match_segment("img_[!0-9].png", "img_7.png"))
+
+// Full path matching with ** (0+ directories)
+io::out(glob::match("src/**/*.dva", "src/main.dva"))
+io::out(glob::match("src/**/*.dva", "src/a/b/c.dva"))
+io::out(glob::match("src/**/*.dva", "src/.git/x.dva"))
+
+// Tilde expansion
+h = fs::home!
+io::out(glob::expand_tilde("~") == h)
+io::out(glob::expand_tilde("~/sub") == "${h}/sub")
+io::out(str::contains(glob::expand_tilde("~root"), "root"))
+
+// Filesystem expand on a temp directory tree
+root = "/tmp/edva_glob_test_465"
+fs::create_dir_all("${root}/a/b")
+fs::write_file("${root}/top.dva", "x")
+fs::write_file("${root}/a/mid.dva", "x")
+fs::write_file("${root}/a/b/deep.dva", "x")
+fs::write_file("${root}/.dot.dva", "x")
+fs::write_file("${root}/readme.md", "x")
+
+hits = glob::expand("${root}/**/*.dva")
+io::out(?hits)
+hits @ p =>
+   io::out(p(?root + 1..))
+
+dots = glob::expand("${root}/.*.dva")
+io::out(?dots)
