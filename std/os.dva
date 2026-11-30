@@ -148,7 +148,7 @@ append_bytes = b, src, n =>
    apply_spawn_opts: SpawnOpts => <>
    apply_spawn_opts = opts =>
       cwd_ok = ?opts.cwd == 0 || c_chdir(opts.cwd) == 0i32
-      !cwd_ok | --| <->
+      !cwd_ok |->
       opts.clear_env
          |
             0.. @
@@ -229,18 +229,12 @@ append_bytes = b, src, n =>
    // - `<-->` on EOF (`0`) or unrecoverable descriptor error (`EIO`, closed pipe)
    try_read: Int, Int => < String | >
    try_read = fd, count =>
-      fd < 0 || count !> 0 | --| <-->
+      fd < 0 || count !> 0 |-->
       b = {count}
-      n = mem::write_tail(b, count, (dst, avail => libc::read(fd, dst, avail)))
-      n > 0
-         | <+ +b +>
-         | n == 0
-            | <-->
-            |
-               err = libc::errno!
-               err == 11 || err == 35 || err == 4
-                  | <+ "" +>
-                  | <-->
+      mem::write_tail(b, count, (dst, avail => libc::read(fd, dst, avail)))
+         [> 0] <+ +b +>
+         [< 0]
+            libc::errno! [4, 11, 35] | <+ "" +>
 
    // Returns `<+>` if file descriptor `fd` refers to a terminal device.
    isatty: Int => <>
@@ -259,7 +253,7 @@ append_bytes = b, src, n =>
    // Searches `PATH` for an executable named `prog`.
    which: String => < String | >
    which = prog =>
-      ?prog == 0 | --| <-->
+      ?prog == 0 |-->
       str::contains(prog, "/")
          | (c_access(prog, 1i32) == 0i32 | <+ prog +> | <-->)
          |
@@ -338,7 +332,7 @@ append_bytes = b, src, n =>
    // Waits for child process `child_pid` to terminate and returns its decoded exit status.
    wait_pid: Int => < Int | >
    wait_pid = child_pid =>
-      child_pid !> 0 | --| <-->
+      child_pid !> 0 |-->
       st = 0i32
       r = libc::waitpid(child_pid, &st, 0)
       r < 0
@@ -349,7 +343,7 @@ append_bytes = b, src, n =>
    // Returns `<+ exit_status +>` if exited, or `<-->` if still running or invalid.
    try_wait_pid: Int => < Int | >
    try_wait_pid = child_pid =>
-      child_pid !> 0 | --| <-->
+      child_pid !> 0 |-->
       st = 0i32
       r = libc::waitpid(child_pid, &st, 1)
       r > 0
@@ -360,7 +354,7 @@ append_bytes = b, src, n =>
    // Returns `<+ exit_status +>` if exited within `timeout_ms`, or `<-->` on timeout.
    wait_pid_timeout: Int, Int => < Int | >
    wait_pid_timeout = child_pid, timeout_ms =>
-      child_pid !> 0 | --| <-->
+      child_pid !> 0 |-->
       timeout_ms < 0 | --| wait_pid(child_pid)
       deadline = monotonic_ms! + timeout_ms
       0.. @
@@ -404,9 +398,9 @@ append_bytes = b, src, n =>
    // Returns `<+ child_pid +>` or `<-->` if `chdir`/`fork`/`execvp` fails.
    spawn_bg_opts: String, Args, SpawnOpts => < Int | >
    spawn_bg_opts = prog, args, opts =>
-      ?prog == 0 | --| <-->
+      ?prog == 0 |-->
       exec_p = PipeFds(0i32, 0i32)
-      libc::pipe(&exec_p) != 0 | --| <-->
+      libc::pipe(&exec_p) != 0 |-->
       exec_r = Int(exec_p.r)
       exec_w = Int(exec_p.w)
       libc::fcntl(exec_w, 2, 1)
@@ -460,9 +454,9 @@ append_bytes = b, src, n =>
    // Returns `<+ Child(pid, stdin_fd, stdout_fd, stderr_fd) +>` or `<-->` on error.
    spawn_piped_opts: String, Args, SpawnOpts => < Child | >
    spawn_piped_opts = prog, args, opts =>
-      ?prog == 0 | --| <-->
+      ?prog == 0 |-->
       in_p = PipeFds(0i32, 0i32)
-      libc::pipe(&in_p) != 0 | --| <-->
+      libc::pipe(&in_p) != 0 |-->
       in_r = Int(in_p.r)
       in_w = Int(in_p.w)
       out_p = PipeFds(0i32, 0i32)
@@ -499,54 +493,40 @@ append_bytes = b, src, n =>
       ar = mem::arena(512)
       (c_prog, c_argv) = build_argv_args(ar, prog, args)
       child_pid = Int(c_fork!)
-      child_pid < 0
+      child_pid == 0
          |
-            libc::close(in_r)
             libc::close(in_w)
             libc::close(out_r)
-            libc::close(out_w)
             libc::close(err_r)
-            libc::close(err_w)
             libc::close(exec_r)
+            c_dup2(i32(in_r), 0i32)
+            c_dup2(i32(out_w), 1i32)
+            c_dup2(i32(err_w), 2i32)
+            libc::close(in_r)
+            libc::close(out_w)
+            libc::close(err_w)
+            apply_spawn_opts(opts)
+               | c_execvp(c_prog, c_argv)
+            err_b = 1i32
+            libc::write_ptr(exec_w, &err_b, 4)
             libc::close(exec_w)
-            mem::destroy(ar)
+            c_exit(127i32)
+      libc::close(in_r)
+      libc::close(out_w)
+      libc::close(err_w)
+      libc::close(exec_w)
+      mem::destroy(ar)
+      chk = 0i32
+      failed = child_pid < 0 || libc::read(exec_r, &chk, 4) > 0
+      libc::close(exec_r)
+      failed
+         |
+            libc::close(in_w)
+            libc::close(out_r)
+            libc::close(err_r)
+            child_pid > 0 | wait_pid(child_pid)
             <-->
-         | child_pid == 0
-            |
-               libc::close(in_w)
-               libc::close(out_r)
-               libc::close(err_r)
-               libc::close(exec_r)
-               c_dup2(i32(in_r), 0i32)
-               c_dup2(i32(out_w), 1i32)
-               c_dup2(i32(err_w), 2i32)
-               libc::close(in_r)
-               libc::close(out_w)
-               libc::close(err_w)
-               apply_spawn_opts(opts)
-                  | c_execvp(c_prog, c_argv)
-               err_b = 1i32
-               libc::write_ptr(exec_w, &err_b, 4)
-               libc::close(exec_w)
-               c_exit(127i32)
-               <-->
-            |
-               libc::close(in_r)
-               libc::close(out_w)
-               libc::close(err_w)
-               libc::close(exec_w)
-               mem::destroy(ar)
-               chk = 0i32
-               n = libc::read(exec_r, &chk, 4)
-               libc::close(exec_r)
-               n > 0
-                  |
-                     libc::close(in_w)
-                     libc::close(out_r)
-                     libc::close(err_r)
-                     wait_pid(child_pid)
-                     <-->
-                  | <+ Child(child_pid, in_w, out_r, err_r) +>
+         | <+ Child(child_pid, in_w, out_r, err_r) +>
 
    // Spawns `prog` with `args` and pipes connected to child stdin, stdout, and stderr.
    // Returns `<+ Child(pid, stdin_fd, stdout_fd, stderr_fd) +>` or `<-->` on error.
@@ -715,14 +695,14 @@ append_bytes = b, src, n =>
    // Updates PTY window dimensions (`rows`, `cols`) on `fd` via `TIOCSWINSZ`.
    pty_resize: Int, Int, Int => <>
    pty_resize = fd, rows, cols =>
-      fd < 0 || rows !> 0 || cols !> 0 | --| <->
+      fd < 0 || rows !> 0 || cols !> 0 |->
       ws = RawWinSize(u16(rows), u16(cols), 0u16, 0u16)
       libc::ioctl(fd, TIOCSWINSZ_REQ, Int(&ws)) == 0
 
    // Queries PTY window dimensions (`rows`, `cols`) on `fd` via `TIOCGWINSZ`.
    pty_size: Int => < WinSize | >
    pty_size = fd =>
-      fd < 0 | --| <-->
+      fd < 0 |-->
       ws = RawWinSize(0u16, 0u16, 0u16, 0u16)
       libc::ioctl(fd, TIOCGWINSZ_REQ, Int(&ws)) == 0
          | <+ WinSize(Int(ws.ws_row), Int(ws.ws_col)) +>
@@ -732,7 +712,7 @@ append_bytes = b, src, n =>
    pty_open: Int, Int => < Pty | >
    pty_open = rows, cols =>
       mfd = Int(c_posix_openpt(i32(O_RDWR_NOCTTY)))
-      mfd < 0 | --| <-->
+      mfd < 0 |-->
       c_grantpt(i32(mfd)) != 0i32 || c_unlockpt(i32(mfd)) != 0i32
          |
             libc::close(mfd)
@@ -757,7 +737,7 @@ append_bytes = b, src, n =>
    // Returns `<+ PtyChild(pid, master_fd, name) +>` or `<-->` on error.
    spawn_pty_opts: String, Args, Int, Int, SpawnOpts => < PtyChild | >
    spawn_pty_opts = prog, args, rows, cols, opts =>
-      ?prog == 0 | --| <-->
+      ?prog == 0 |-->
       pty_open(rows, cols)
          | pty =>
             exec_p = PipeFds(0i32, 0i32)
@@ -1088,7 +1068,7 @@ append_bytes = b, src, n =>
    socketpair: () => < (Int, Int) | >
    socketpair = !=>
       fds = PipeFds(0i32, 0i32)
-      c_socketpair(1i32, i32(SOCK_STREAM_CLOEXEC), 0i32, &fds) != 0i32 | --| <-->
+      c_socketpair(1i32, i32(SOCK_STREAM_CLOEXEC), 0i32, &fds) != 0i32 |-->
       a = Int(fds.r)
       b = Int(fds.w)
       set_cloexec(a)
@@ -1141,7 +1121,7 @@ append_bytes = b, src, n =>
    environ_entries: () => String{}
    environ_entries = !=>
       out = String{}
-      base = environ | ptr => ptr | --| out
+      base = environ |_| --| out
       i' = 0
       0.. @
          raw_ptr = @[base + i' * 8 Int]
