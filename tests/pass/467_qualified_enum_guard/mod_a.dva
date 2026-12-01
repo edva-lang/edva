@@ -1,0 +1,3 @@
+#public
+#type Kind < A, B, C >
+#type Val < Num(Int), Str(String), Empty >

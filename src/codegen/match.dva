@@ -4541,8 +4541,8 @@ codegen_typed_eval_cond_choice: types::Cg, tast::TypedExpr, tast::TypedBranches,
 codegen_typed_eval_cond_choice = cg, cond, branches, ti =>
    codegen_typed_eval_cond_choice_tail(cg, cond, branches, ti, 0)
 
-codegen_typed_choice_case_match: types::Cg, Addr, ast::ValueType, tast::TypedExpr => Addr
-codegen_typed_choice_case_match = cg, cond_val, cond_vt, cve =>
+codegen_typed_choice_case_match: types::Cg, Addr, ast::ValueType, ast::TypeInfo, tast::TypedExpr => Addr
+codegen_typed_choice_case_match = cg, cond_val, cond_vt, cond_ti, cve =>
    cve.kind
       [Lambda] codegen_typed_eval_predicate(cg, <+ cve +>, cond_val, cond_vt)
       |
@@ -4561,45 +4561,52 @@ codegen_typed_choice_case_match = cg, cond_val, cond_vt, cve =>
                types::is_str_vt(cond_vt)
                   | stmt::codegen_string_eq(cg, cond_val, cval.0)
                   |
-                     types::is_flag_vt(cond_vt)
-                        | stmt::coerce_int(cg, cval.0, LLVMInt1Type!)
+                     (cond_vt [Enum])
                         |
-                           types::is_float_vt(cond_vt)
+                           s0 = find_enum_slots_from_ti(cg, cond_ti)
+                           slots = ?s0 > 0 | s0 | find_enum_slots_from_ti(cg, cve.ti)
+                           codegen_emit_enum_deep_cmp(cg, ast::BinaryOp(Eq),
+                             (cond_val, cond_vt), cval, slots).0
+                        |
+                           types::is_flag_vt(cond_vt)
+                              | stmt::coerce_int(cg, cval.0, LLVMInt1Type!)
                               |
-                                 cond_ll = types::llvm_val_opt(cond_val)
-                                    | cv => cv
-                                    | LLVMConstReal(types::llvm_type_of_vt(cond_vt), 0.0)
-                                 tgt_ty = LLVMTypeOf(cond_ll)
-                                 cflt = types::llvm_val_opt(cval.0)
-                                    | ci => ci
-                                    | LLVMConstReal(tgt_ty, 0.0)
-                                 LLVMBuildFCmp(cg.builder, 1, cond_ll,
-                                   cflt, "val.match")
-                              |
-                                 cond_ll = types::llvm_val_opt(cond_val)
-                                    | cv => cv
-                                    | LLVMConstNull(types::llvm_type_of_vt(cond_vt))
-                                 tgt_ty = LLVMTypeOf(cond_ll)
-                                 cint = stmt::coerce_int_ext(cg, cval.0, tgt_ty,
-                                   types::is_unsigned_vt(cval.1))
-                                 cint_safe = types::llvm_val_opt(cint)
-                                    | ci => ci
-                                    | LLVMConstNull(tgt_ty)
-                                 LLVMBuildICmp(cg.builder, 32, cond_ll,
-                                   cint_safe, "val.match")
+                                 types::is_float_vt(cond_vt)
+                                    |
+                                       cond_ll = types::llvm_val_opt(cond_val)
+                                          | cv => cv
+                                          | LLVMConstReal(types::llvm_type_of_vt(cond_vt), 0.0)
+                                       tgt_ty = LLVMTypeOf(cond_ll)
+                                       cflt = types::llvm_val_opt(cval.0)
+                                          | ci => ci
+                                          | LLVMConstReal(tgt_ty, 0.0)
+                                       LLVMBuildFCmp(cg.builder, 1, cond_ll,
+                                         cflt, "val.match")
+                                    |
+                                       cond_ll = types::llvm_val_opt(cond_val)
+                                          | cv => cv
+                                          | LLVMConstNull(types::llvm_type_of_vt(cond_vt))
+                                       tgt_ty = LLVMTypeOf(cond_ll)
+                                       cint = stmt::coerce_int_ext(cg, cval.0, tgt_ty,
+                                         types::is_unsigned_vt(cval.1))
+                                       cint_safe = types::llvm_val_opt(cint)
+                                          | ci => ci
+                                          | LLVMConstNull(tgt_ty)
+                                       LLVMBuildICmp(cg.builder, 32, cond_ll,
+                                         cint_safe, "val.match")
 
-codegen_typed_choice_case_match_step: types::Cg, Addr, ast::ValueType, tast::TypedExprs,
+codegen_typed_choice_case_match_step: types::Cg, Addr, ast::ValueType, ast::TypeInfo, tast::TypedExprs,
   Int, Int, <Addr|> => Addr
-codegen_typed_choice_case_match_step = cg, cond_val, cond_vt, cvals, j, ncv, acc_opt =>
+codegen_typed_choice_case_match_step = cg, cond_val, cond_vt, cond_ti, cvals, j, ncv, acc_opt =>
    j == ncv
       | (acc_opt | _ | LLVMConstInt(LLVMInt1Type!, 0, 0))
       |
          cve = cvals(j).expect("missing cvals")
-         m = codegen_typed_choice_case_match(cg, cond_val, cond_vt, cve)
+         m = codegen_typed_choice_case_match(cg, cond_val, cond_vt, cond_ti, cve)
          new_match = acc_opt
             | acc => LLVMBuildOr(cg.builder, acc, m, "case.or")
             | m
-         codegen_typed_choice_case_match_step(cg, cond_val, cond_vt, cvals,
+         codegen_typed_choice_case_match_step(cg, cond_val, cond_vt, cond_ti, cvals,
            j + 1, ncv, <+ new_match +>)
 
 codegen_typed_eval_predicate: types::Cg, <tast::TypedExpr|>, Addr, ast::ValueType => Addr
@@ -4794,7 +4801,7 @@ codegen_typed_eval_guarded_choice_slow_tail = cg, cond, branches, ti, tail_k =>
                                 <-->)
                            | LLVMConstInt(LLVMInt1Type!, 0, 0)
                      |
-                        codegen_typed_choice_case_match_step(cg, cv.0, cv.1,
+                        codegen_typed_choice_case_match_step(cg, cv.0, cv.1, cond.ti,
                           br.case_values, 0, ?br.case_values, <-->)
             LLVMBuildCondBr(cg.builder, match, case_bb, next_bb)
             LLVMPositionBuilderAtEnd(cg.builder, case_bb)

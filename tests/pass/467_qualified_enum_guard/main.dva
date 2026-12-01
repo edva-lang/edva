@@ -1,0 +1,23 @@
+// DVA-137: module-qualified enum variants and enum values in choice guards
+#use io
+#use ./mod_a
+
+main: () => ()
+main = !=>
+   k = mod_a::A
+   eq_ok = (k == mod_a::A) | 1 | 0
+   unq_ok = k [A, B] 1 | 0
+   qual_ok = k [mod_a::A, mod_a::B] 1 | 0
+   qual_miss = k [mod_a::B, mod_a::C] 1 | 0
+   neg_ok = k ![mod_a::B, mod_a::C] | 1 | 0
+   neg_miss = k ![mod_a::A, mod_a::B] | 1 | 0
+   multi_arm = k
+      [mod_a::B] 2
+      [mod_a::A] 1
+      | 0
+   v = mod_a::Val(Num, 42)
+   pay_ok = v [mod_a::Val(Num, 42)] 1 | 0
+   pay_miss = v [mod_a::Val(Num, 99)] 1 | 0
+   io::out("eq=${eq_ok} unq=${unq_ok} qual=${qual_ok} miss=${qual_miss} neg=${neg_ok} neg_miss=${neg_miss} multi=${multi_arm} pay=${pay_ok} pay_miss=${pay_miss}")
+
+main!
