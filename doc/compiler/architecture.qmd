@@ -1,4 +1,5 @@
 ---
+description: "Inside the self-hosted Edva compiler: lexer, Pratt parser, Hindley-Milner type unification, typed optimizer, arena runtime, and LLVM 18 C API code generation."
 meta:
   audience: "compiler contributors"
   status: "current reference"

@@ -1,4 +1,5 @@
 ---
+description: "Edva CLI and package manager reference: edva build, run, test, check, fmt, lsp, edva.ccl manifest format, portable native.libs, and multi-target Wasm builds."
 meta:
   audience: "Edva users"
   status: "current reference"

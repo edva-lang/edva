@@ -1,4 +1,5 @@
 ---
+description: "Edva fixed-size arrays, growable collections, slicing, direct @ iteration, and functional map/filter/fold pipelines (@>, @@>)."
 meta:
   audience: "Edva developers"
   status: "current reference"

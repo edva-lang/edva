@@ -1,4 +1,5 @@
 ---
+description: "Edva value and reference records, definite initialization, copy-with-update syntax, packed C-ABI layouts, and compile-time reflection (#members, #member)."
 meta:
   audience: "Edva developers"
   status: "current reference"

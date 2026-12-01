@@ -1,4 +1,5 @@
 ---
+description: "Edva declarations, immutable and prime-mutable bindings, separate function signatures, #type definitions, #use modules, #foreign FFI, and #export symbols."
 meta:
   audience: "Edva users"
   status: "current reference"

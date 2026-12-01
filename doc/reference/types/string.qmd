@@ -1,4 +1,5 @@
 ---
+description: "Edva immutable UTF-8 String fat pointers with NUL-reserved tails and O(1) mutable Builder ({cap}) freezing semantics."
 meta:
   audience: "Edva developers"
   status: "current reference"

@@ -1,4 +1,5 @@
 ---
+description: "Install and build the self-hosted Edva compiler, run your first .dva program, and take a guided tour of Edva syntax, types, and tools."
 meta:
   audience: "new Edva users and contributors"
   status: "current reference"

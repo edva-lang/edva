@@ -1,4 +1,5 @@
 ---
+description: "Zero-overhead Edva compiler intrinsics (%): LLVM scalar math, SIMD vectors, horizontal reductions, bit manipulation, memory ops, and %to_str."
 meta:
   audience: "performance-sensitive Edva users"
   status: "current reference"

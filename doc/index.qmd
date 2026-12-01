@@ -1,4 +1,5 @@
 ---
+description: "Edva language specification and reference index — a zero-bare-keyword, expression-oriented systems language targeting Linux, macOS, and WebAssembly via LLVM."
 meta:
   audience: "Edva users and compiler contributors"
   status: "current specification index"

@@ -1,4 +1,5 @@
 ---
+description: "Overview of the Edva static type system: fixed 64-bit Int, scaled Addr, unboxed ramifications, records, arrays, closures, and compile-time Type parameters."
 meta:
   audience: "Edva developers"
   status: "current reference"

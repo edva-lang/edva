@@ -1,4 +1,5 @@
 ---
+description: "Edva standard library index: collections, strings, JSON, HTTP, io_uring, crypto, CLI, filesystem, DOM/WebAssembly, and C FFI modules."
 meta:
   audience: "Edva users and integrators"
   status: "public module inventory; per-module references are complete"

@@ -1,4 +1,5 @@
 ---
+description: "Complete Edva operator precedence table, Pratt binding powers, chained comparisons, operator sections, accessor sections, and wildcard underscore rules."
 meta:
   audience: "Edva users"
   status: "current reference"

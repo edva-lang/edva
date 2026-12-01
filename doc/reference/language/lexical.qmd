@@ -1,4 +1,5 @@
 ---
+description: "Edva lexical structure: significant indentation (consistent spaces or tabs), comments, identifiers, prime mutability, and numeric, string, builder, and ram literals."
 meta:
   audience: "Edva users"
   status: "current reference"

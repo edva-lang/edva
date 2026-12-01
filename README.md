@@ -1,8 +1,8 @@
 # Edva
 
 [![CI](https://github.com/edva-lang/edva/actions/workflows/ci.yml/badge.svg)](https://github.com/edva-lang/edva/actions/workflows/ci.yml)
-[![Documentation](https://github.com/edva-lang/edva/actions/workflows/docs.yml/badge.svg)](https://edva-lang.github.io/edva/)
-[![Website](https://img.shields.io/badge/website-edva--lang.github.io-blue)](https://edva-lang.github.io/)
+[![Documentation](https://github.com/edva-lang/edva/actions/workflows/docs.yml/badge.svg)](https://edva.dev/edva/)
+[![Website](https://img.shields.io/badge/website-edva.dev-blue)](https://edva.dev/)
 [![License](https://img.shields.io/badge/License-BSD_2--Clause-orange.svg)](LICENSE)
 
 > *edva — an implementation of dva*  
@@ -73,8 +73,8 @@ make
 
 ## Documentation
 
-- **Official Website:** [edva-lang.github.io](https://edva-lang.github.io/)
-- **Documentation Book:** [edva-lang.github.io/edva](https://edva-lang.github.io/edva/)
+- **Official Website:** [edva.dev](https://edva.dev/)
+- **Documentation Book:** [edva.dev/edva](https://edva.dev/edva/)
 - **Language Grammar Specification:** [`GRAMMAR.md`](GRAMMAR.md)
 - **Tree-sitter Syntax Highlighting:** [edva-lang/tree-sitter-edva](https://github.com/edva-lang/tree-sitter-edva)
 

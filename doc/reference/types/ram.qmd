@@ -1,4 +1,5 @@
 ---
+description: "Edva ramifications (<>, <T|>, <|E>, <T|E>): unboxed two-slot algebraic types unifying booleans, options, fallible statuses, and error results."
 meta:
   audience: "Edva developers"
   status: "current reference"

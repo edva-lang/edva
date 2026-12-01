@@ -1,4 +1,5 @@
 ---
+description: "Edva expression-oriented control flow: choice guards, pipelines ($>, $>>), ranges, @ cycles, early return (--|), and pattern matching without bare keywords."
 meta:
   audience: "Edva users"
   status: "current reference"
