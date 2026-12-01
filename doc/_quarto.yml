@@ -8,7 +8,19 @@ project:
 book:
   title: "Edva"
   subtitle: "A zero-bare-keyword, expression-oriented systems language"
+  description: "Official reference and specification for Edva — a zero-bare-keyword, expression-oriented systems language targeting Linux, Apple Silicon (macOS), and WebAssembly via LLVM."
   author: "baldgeorge"
+  site-url: https://edva-lang.github.io/edva/
+  repo-url: https://github.com/edva-lang/edva
+  image: https://edva-lang.github.io/og-card.png
+  open-graph:
+    locale: en_US
+    site-name: "Edva Documentation"
+    image: https://edva-lang.github.io/og-card.png
+  twitter-card:
+    creator: "@baldgeorge"
+    card-style: summary_large_image
+    image: https://edva-lang.github.io/og-card.png
   sidebar:
     collapse-level: 1
   chapters:
@@ -96,6 +108,11 @@ format:
       - dva.xml
       - vid.xml
       - ccl.xml
+    include-in-header:
+      - text: |
+          <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+          <meta name="theme-color" content="#161626">
+          <link rel="icon" type="image/svg+xml" href="https://edva-lang.github.io/favicon.svg">
     include-after-body:
       - text: |
           <!-- Edva Webcounter -->

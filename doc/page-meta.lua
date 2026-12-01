@@ -15,7 +15,63 @@ local function inlines_to_html(inlines)
   return (html:gsub("%s+$", ""))
 end
 
+local function json_escape(s)
+  return (s:gsub('\\', '\\\\'):gsub('"', '\\"'):gsub('\n', ' '):gsub('\r', ''))
+end
+
+local function inject_seo_jsonld(doc)
+  if not quarto or not quarto.doc or not quarto.doc.include_text then return end
+  local title = "Edva Documentation"
+  if doc.meta.title then
+    title = pandoc.utils.stringify(doc.meta.title)
+  elseif doc.blocks and #doc.blocks > 0 and doc.blocks[1].t == "Header" then
+    title = pandoc.utils.stringify(doc.blocks[1])
+  end
+  local desc = "Official reference and specification for Edva — a zero-bare-keyword, expression-oriented systems language targeting Linux, Apple Silicon (macOS), and WebAssembly via LLVM."
+  if doc.meta.description then
+    desc = pandoc.utils.stringify(doc.meta.description)
+  end
+  local input_file = (quarto.doc.input_file or ""):gsub("\\", "/")
+  local rel = input_file:match("/doc/(.+)%.qmd$") or "index"
+  local page_url = "https://edva-lang.github.io/edva/" .. (rel == "index" and "" or (rel .. ".html"))
+  local jsonld = string.format([[
+<link rel="canonical" href="%s">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "headline": "%s",
+      "description": "%s",
+      "url": "%s",
+      "image": "https://edva-lang.github.io/og-card.png",
+      "inLanguage": "en-US",
+      "author": {
+        "@type": "Person",
+        "name": "baldgeorge",
+        "url": "https://github.com/baldgeorge"
+      },
+      "isPartOf": {
+        "@id": "https://edva-lang.github.io/#website"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "edva", "item": "https://edva-lang.github.io/" },
+        { "@type": "ListItem", "position": 2, "name": "Docs", "item": "https://edva-lang.github.io/edva/" },
+        { "@type": "ListItem", "position": 3, "name": "%s", "item": "%s" }
+      ]
+    }
+  ]
+}
+</script>]], json_escape(page_url), json_escape(title), json_escape(desc), json_escape(page_url), json_escape(title), json_escape(page_url))
+  quarto.doc.include_text("in-header", jsonld)
+end
+
 function Pandoc(doc)
+  inject_seo_jsonld(doc)
   local meta = doc.meta.meta
   if meta then
     local audience = inlines_to_html(meta.audience)
