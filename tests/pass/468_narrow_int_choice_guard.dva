@@ -1,0 +1,24 @@
+#use io
+
+u8_guard: u8, Int => Int
+u8_guard = a, b => a [b] 1 | 0
+
+i8_guard: i8, Int => Int
+i8_guard = a, b => a [b] 1 | 0
+
+u16_guard: u16, Int => Int
+u16_guard = a, b => a [b] 1 | 0
+
+i16_guard: i16, Int => Int
+i16_guard = a, b => a [b] 1 | 0
+
+io::out $ u8_guard(1u8, 1)
+io::out $ u8_guard(1u8, 257)
+io::out $ (1u8 == 257 | 1 | 0)
+io::out $ u8_guard(255u8, -1)
+io::out $ i8_guard(-1i8, -1)
+io::out $ i8_guard(-1i8, 255)
+io::out $ i8_guard(-1i8, -257)
+io::out $ u16_guard(1u16, 65537)
+io::out $ i16_guard(-2i16, -2)
+io::out $ i16_guard(-2i16, 65534)

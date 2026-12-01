@@ -708,7 +708,7 @@ codegen_emit_runtime_module = cg =>
 
 codegen_emit_runtime: types::Cg => Addr
 codegen_emit_runtime = cg =>
-   cg.opts.no_main
+   cg.opts.no_main && !cg.opts.is_shared
       | codegen_emit_runtime_module(cg)
       | codegen_emit_runtime_full(cg)
 

@@ -1,0 +1,21 @@
+#use io
+
+#type Leaf < Num(Int), Empty >
+#type Mid < Box(Leaf), Nil >
+#type Top < Outer(Mid), End >
+#type Root < Wrap(Top), Stop >
+
+a = Top(Outer, Mid(Box, Leaf(Num, 7)))
+b = Top(Outer, Mid(Box, Leaf(Num, 7)))
+c = Top(Outer, Mid(Box, Leaf(Num, 8)))
+x = Root(Wrap, a)
+y = Root(Wrap, b)
+z = Root(Wrap, c)
+
+io::out $ (a == b | "eq" | "ne")
+io::out $ (x == y | "eq" | "ne")
+io::out $ (x != y | "ne" | "eq")
+io::out $ (x == z | "eq" | "ne")
+io::out $ (x != z | "ne" | "eq")
+io::out $ (x [y] "hit" | "miss")
+io::out $ (x [z] "hit" | "miss")

@@ -1,0 +1,17 @@
+#use io
+
+later: Int => <>
+later = x =>
+   io::out("later")
+   x == 2
+
+g: Int => Int
+g = x => x [1, later] 7 | 0
+
+h: Int => Int
+h = x => x [1] 7 [later] 7 | 0
+
+io::out $ g(1)
+io::out $ h(1)
+io::out $ g(2)
+io::out $ g(3)

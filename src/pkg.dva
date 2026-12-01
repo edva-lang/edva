@@ -1895,6 +1895,17 @@
          str::ends_with(lib, ".so") ||
          str::ends_with(lib, ".dylib")
 
+   resolve_lib_in_search_paths: Strings, String => < String | >
+   resolve_lib_in_search_paths = search_paths, lib =>
+      search_paths @ ldir =>
+         c_so = path_join(ldir, "lib${lib}.so")
+         file_exists(c_so) | --| <+ c_so +>
+         c_dy = path_join(ldir, "lib${lib}.dylib")
+         file_exists(c_dy) | --| <+ c_dy +>
+         c_a = path_join(ldir, "lib${lib}.a")
+         file_exists(c_a) | --| <+ c_a +>
+      <-->
+
    compute_ir_cache_key: String, Strings, Strings, Strings, String, String,
       CacheCodegenFlags, String => BuildKeyResult
    compute_ir_cache_key = target, loaded_files, nat_libs, nat_pkg, triple, opt, flags, ast_summary =>
@@ -1938,6 +1949,13 @@
             b += "native =\n"
             ?nat_libs > 0
                |
+                  local_sp = load_local_search_paths(".")
+                  ?local_sp > 0
+                     |
+                        b += "  search_paths =\n"
+                        local_sp @ sp =>
+                           csp = dir_exists(sp) | canonical_path(sp) | sp
+                           b += "    = ${csp}\n"
                   b += "  libs =\n"
                   ccl::sort_strings(nat_libs) @ l =>
                      (is_file_link_input(l) && file_exists(l))
@@ -1945,7 +1963,13 @@
                            cl = canonical_path(l)
                            lh = hash_file(cl)
                            b += "    = ${cl}:${lh}\n"
-                        | b += "    = " + l + "\n"
+                        |
+                           resolve_lib_in_search_paths(local_sp, l)
+                              | resolved =>
+                                 cr = canonical_path(resolved)
+                                 rh = hash_file(cr)
+                                 b += "    = ${l} -> ${cr}:${rh}\n"
+                              | b += "    = ${l}\n"
             ?nat_pkg > 0
                |
                   b += "  pkg-config =\n"

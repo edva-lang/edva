@@ -339,6 +339,74 @@ codegen_error_pay_eq = cg, l_val, r_val =>
    stmt::llvm_add_incoming1(cg, phi, eq_acc, fields_end_b)
    phi
 
+enum_eq_fn_name: ast::TypeInfo, ast::EnumSlots => String
+enum_eq_fn_name = pay_ti, slots =>
+   pay_ti
+      [TypeVar name] "__dva_enum_eq_${name}"
+      |
+         b = {64}
+         b += "__dva_enum_eq_anon"
+         slots @ sl, si =>
+            pflag = sl.has_payload | "p" | "u"
+            b += "_${sl.label}_${str::from_int(si)}${pflag}"
+         +b
+
+codegen_emit_enum_eq_call: types::Cg, Addr, Addr, ast::TypeInfo, ast::EnumSlots => Addr
+codegen_emit_enum_eq_call = cg, l_val, r_val, pay_ti, slots =>
+   i1t = LLVMInt1Type!
+   i64t = LLVMInt64Type!
+   i8p = LLVMPointerType(LLVMInt8Type!, 0)
+   params = types::Addrs()
+   params += i8p
+   params += i8p
+   fty = stmt::fn_type_n(cg, i1t, params, 2)
+   fname = enum_eq_fn_name(pay_ti, slots)
+   fn = LLVMGetNamedFunctionNullable(cg.module, fname)
+      | existing => existing
+      |
+         saved_bb = LLVMGetInsertBlock(cg.builder)
+         saved_fn = cg.active_fn
+         nf = LLVMAddFunction(cg.module, fname, fty)
+         LLVMSetLinkage(nf, 8)
+         runtime::mark_nounwind(cg, nf)
+         cg.active_fn = <+ nf +>
+         entry = LLVMAppendBasicBlock(nf, "entry")
+         ptr_neq_b = LLVMAppendBasicBlock(nf, "enum.ptr.neq")
+         cmp_b = LLVMAppendBasicBlock(nf, "enum.deep.cmp")
+         ret_true_b = LLVMAppendBasicBlock(nf, "enum.ret.true")
+         ret_false_b = LLVMAppendBasicBlock(nf, "enum.ret.false")
+         LLVMPositionBuilderAtEnd(cg.builder, entry)
+         LLVMSetCurrentDebugLocation2(cg.builder, <-->)
+         la = LLVMGetParam(nf, 0)
+         ra = LLVMGetParam(nf, 1)
+         li = LLVMBuildPtrToInt(cg.builder, la, i64t, "enum.l.i")
+         ri = LLVMBuildPtrToInt(cg.builder, ra, i64t, "enum.r.i")
+         peq = LLVMBuildICmp(cg.builder, 32, li, ri, "enum.ptr.eq")
+         LLVMBuildCondBr(cg.builder, peq, ret_true_b, ptr_neq_b)
+
+         LLVMPositionBuilderAtEnd(cg.builder, ret_true_b)
+         LLVMBuildRet(cg.builder, LLVMConstInt(i1t, 1, 0))
+
+         LLVMPositionBuilderAtEnd(cg.builder, ptr_neq_b)
+         l_null = LLVMBuildICmp(cg.builder, 32, li, LLVMConstInt(i64t, 0, 0), "l.null")
+         r_null = LLVMBuildICmp(cg.builder, 32, ri, LLVMConstInt(i64t, 0, 0), "r.null")
+         any_null = LLVMBuildOr(cg.builder, l_null, r_null, "any.null")
+         LLVMBuildCondBr(cg.builder, any_null, ret_false_b, cmp_b)
+
+         LLVMPositionBuilderAtEnd(cg.builder, ret_false_b)
+         LLVMBuildRet(cg.builder, LLVMConstInt(i1t, 0, 0))
+
+         LLVMPositionBuilderAtEnd(cg.builder, cmp_b)
+         deep = codegen_emit_enum_deep_cmp_depth(cg, ast::BinaryOp(Eq),
+           (la, ast::ValueType(Enum)), (ra, ast::ValueType(Enum)), slots, 0)
+         LLVMBuildRet(cg.builder, deep.0)
+
+         cg.active_fn = saved_fn
+         LLVMPositionBuilderAtEnd(cg.builder, saved_bb)
+         nf
+   call_args = (l_val, r_val)
+   LLVMBuildCall2(cg.builder, fty, fn, &call_args, 2, "enum.eq.call")
+
 codegen_compare_payload = cg, l_val, r_val, pay_vt, pay_ti, depth =>
    types::is_int_vt(pay_vt)
       | LLVMBuildICmp(cg.builder, 32, l_val, r_val, "pay.int.eq")
@@ -352,45 +420,32 @@ codegen_compare_payload = cg, l_val, r_val, pay_vt, pay_ti, depth =>
                      types::is_str_vt(pay_vt)
                         | stmt::codegen_string_eq(cg, l_val, r_val)
                         |
-                           depth > 1
+                           types::is_enum_vt(pay_vt)
                               |
-                                 i64t = LLVMInt64Type!
-                                 l_i = LLVMBuildPtrToInt(cg.builder, l_val, i64t, "pay.ptr.l")
-                                 r_i = LLVMBuildPtrToInt(cg.builder, r_val, i64t, "pay.ptr.r")
-                                 LLVMBuildICmp(cg.builder, 32, l_i, r_i, "pay.ptr.eq")
-                              |
-                                 types::is_enum_vt(pay_vt)
+                                 nested_slots = find_enum_slots_from_ti(cg, pay_ti)
+                                 ?nested_slots > 0
+                                    | codegen_emit_enum_eq_call(cg, l_val, r_val, pay_ti, nested_slots)
                                     |
-                                       nested_slots = find_enum_slots_from_ti(cg, pay_ti)
-                                       ?nested_slots > 0
+                                       i64t = LLVMInt64Type!
+                                       l_i = LLVMBuildPtrToInt(cg.builder, l_val, i64t, "pay.ptr.l")
+                                       r_i = LLVMBuildPtrToInt(cg.builder, r_val, i64t, "pay.ptr.r")
+                                       LLVMBuildICmp(cg.builder, 32, l_i, r_i, "pay.ptr.eq")
+                              |
+                                 (pay_vt [Error])
+                                    | codegen_error_pay_eq(cg, l_val, r_val)
+                                    |
+                                       (pay_vt [Record]) && depth !> 32
                                           |
-                                             deep = codegen_emit_enum_deep_cmp_depth(cg,
-                                               ast::BinaryOp(Eq), (l_val, ast::ValueType(Enum)),
-                                               (r_val, ast::ValueType(Enum)), nested_slots, depth + 1)
-                                             deep.0
+                                             rec_ti = types::resolve_record_ti(cg, pay_ti)
+                                             rm = runtime::record_meta_from_ti(cg, rec_ti)
+                                             rec_fields = rec_ti [Rec rr] rr.0 | ast::FieldTypes()
+                                             rm_rt_opt = rm | m => <+ m.0 +> | <-->
+                                             codegen_record_pay_eq(cg, l_val, r_val, rm_rt_opt, rec_fields, depth + 1)
                                           |
                                              i64t = LLVMInt64Type!
                                              l_i = LLVMBuildPtrToInt(cg.builder, l_val, i64t, "pay.ptr.l")
                                              r_i = LLVMBuildPtrToInt(cg.builder, r_val, i64t, "pay.ptr.r")
                                              LLVMBuildICmp(cg.builder, 32, l_i, r_i, "pay.ptr.eq")
-                                    |
-                                       is_err = pay_vt [Error]
-                                       is_err
-                                          | codegen_error_pay_eq(cg, l_val, r_val)
-                                          |
-                                             is_rec = pay_vt [Record]
-                                             is_rec
-                                                |
-                                                   rec_ti = types::resolve_record_ti(cg, pay_ti)
-                                                   rm = runtime::record_meta_from_ti(cg, rec_ti)
-                                                   rec_fields = rec_ti [Rec rr] rr.0 | ast::FieldTypes()
-                                                   rm_rt_opt = rm | m => <+ m.0 +> | <-->
-                                                   codegen_record_pay_eq(cg, l_val, r_val, rm_rt_opt, rec_fields, depth + 1)
-                                                |
-                                                   i64t = LLVMInt64Type!
-                                                   l_i = LLVMBuildPtrToInt(cg.builder, l_val, i64t, "pay.ptr.l")
-                                                   r_i = LLVMBuildPtrToInt(cg.builder, r_val, i64t, "pay.ptr.r")
-                                                   LLVMBuildICmp(cg.builder, 32, l_i, r_i, "pay.ptr.eq")
 
 codegen_emit_enum_deep_cmp = cg, op, lr, rr, slots =>
    codegen_emit_enum_deep_cmp_depth(cg, op, lr, rr, slots, 0)
@@ -4586,28 +4641,52 @@ codegen_typed_choice_case_match = cg, cond_val, cond_vt, cond_ti, cve =>
                                        cond_ll = types::llvm_val_opt(cond_val)
                                           | cv => cv
                                           | LLVMConstNull(types::llvm_type_of_vt(cond_vt))
-                                       tgt_ty = LLVMTypeOf(cond_ll)
-                                       cint = stmt::coerce_int_ext(cg, cval.0, tgt_ty,
-                                         types::is_unsigned_vt(cval.1))
-                                       cint_safe = types::llvm_val_opt(cint)
+                                       i64t = LLVMInt64Type!
+                                       u_l = types::is_unsigned_vt(cond_vt)
+                                       u_r = types::is_unsigned_vt(cval.1)
+                                       l_ptr = types::is_ptr_vt(cond_vt) ||
+                                         LLVMGetTypeKind(LLVMTypeOf(cond_ll)) == 12
+                                       l_wide = l_ptr
+                                          | LLVMBuildPtrToInt(cg.builder, cond_ll, i64t, "val.l.ptr")
+                                          | stmt::coerce_int_ext(cg, cond_ll, i64t, u_l)
+                                       cval_ll = types::llvm_val_opt(cval.0)
                                           | ci => ci
-                                          | LLVMConstNull(tgt_ty)
-                                       LLVMBuildICmp(cg.builder, 32, cond_ll,
-                                         cint_safe, "val.match")
+                                          | LLVMConstNull(i64t)
+                                       r_ptr = types::is_ptr_vt(cval.1) ||
+                                         LLVMGetTypeKind(LLVMTypeOf(cval_ll)) == 12
+                                       r_wide = r_ptr
+                                          | LLVMBuildPtrToInt(cg.builder, cval_ll, i64t, "val.r.ptr")
+                                          | stmt::coerce_int_ext(cg, cval_ll, i64t, u_r)
+                                       LLVMBuildICmp(cg.builder, 32, l_wide,
+                                         r_wide, "val.match")
 
 codegen_typed_choice_case_match_step: types::Cg, Addr, ast::ValueType, ast::TypeInfo, tast::TypedExprs,
   Int, Int, <Addr|> => Addr
 codegen_typed_choice_case_match_step = cg, cond_val, cond_vt, cond_ti, cvals, j, ncv, acc_opt =>
-   j == ncv
-      | (acc_opt | _ | LLVMConstInt(LLVMInt1Type!, 0, 0))
+   j !< ncv
+      | LLVMConstInt(LLVMInt1Type!, 0, 0)
       |
          cve = cvals(j).expect("missing cvals")
          m = codegen_typed_choice_case_match(cg, cond_val, cond_vt, cond_ti, cve)
-         new_match = acc_opt
-            | acc => LLVMBuildOr(cg.builder, acc, m, "case.or")
+         j + 1 == ncv
             | m
-         codegen_typed_choice_case_match_step(cg, cond_val, cond_vt, cond_ti, cvals,
-           j + 1, ncv, <+ new_match +>)
+            |
+               i1t = LLVMInt1Type!
+               m_bb = LLVMGetInsertBlock(cg.builder)
+               fn = LLVMGetBasicBlockParent(m_bb)
+               next_bb = LLVMAppendBasicBlock(fn, "case.next")
+               done_bb = LLVMAppendBasicBlock(fn, "case.done")
+               LLVMBuildCondBr(cg.builder, m, done_bb, next_bb)
+               LLVMPositionBuilderAtEnd(cg.builder, next_bb)
+               rest = codegen_typed_choice_case_match_step(cg, cond_val, cond_vt, cond_ti,
+                 cvals, j + 1, ncv, <-->)
+               rest_bb = LLVMGetInsertBlock(cg.builder)
+               stmt::branch_to(cg, done_bb)
+               LLVMPositionBuilderAtEnd(cg.builder, done_bb)
+               phi = LLVMBuildPhi(cg.builder, i1t, "case.or")
+               stmt::llvm_add_incoming1(cg, phi, LLVMConstInt(i1t, 1, 0), m_bb)
+               stmt::llvm_add_incoming1(cg, phi, rest, rest_bb)
+               phi
 
 codegen_typed_eval_predicate: types::Cg, <tast::TypedExpr|>, Addr, ast::ValueType => Addr
 codegen_typed_eval_predicate = cg, pred_opt, cond_val, cond_vt =>

@@ -2500,10 +2500,25 @@ c_header_guard = p =>
    res = has_h | s | s + "_H"
    ?s0 == 0 | "DVA_EXPORTS_H" | res
 
-c_type_of_ti: ast::ValueType, ast::TypeInfo => String
-c_type_of_ti = vt, ti =>
+is_record_type_decl: ast::Exprs, String => <>
+is_record_type_decl = stmts, bare_name =>
+   stmts @ st =>
+      st
+         [TypeDecl td]
+            codegen::decl_bare_name(td.name, 0) == bare_name
+               |
+                  td_ti = td.type_info [Align a] a.1 | td.type_info
+                  --| (td_ti [Rec])
+   <->
+
+c_type_of_ti_ctx: ast::Exprs, ast::ValueType, ast::TypeInfo, <> => String
+c_type_of_ti_ctx = stmts, vt, ti, is_const_param =>
    ti
-      [TypeVar name] codegen::decl_bare_name(name, 0)
+      [TypeVar name]
+         bare = codegen::decl_bare_name(name, 0)
+         is_record_type_decl(stmts, bare)
+            | (is_const_param | "const ${bare}*" | "${bare}*")
+            | bare
       |
          vt
             [Int, I64] "int64_t"
@@ -2595,33 +2610,32 @@ collect_used_record_types = stmts, exports =>
       ?used == prev_count | -->
    used
 
-format_record_c_struct: ast::TypeDeclExpr => String
-format_record_c_struct = td =>
+format_record_c_struct: ast::Exprs, ast::TypeDeclExpr => String
+format_record_c_struct = stmts, td =>
    b = {256}
    td_align = td.type_info [Align a] a.0 | 0
    td_ti = td.type_info [Align a] a.1 | td.type_info
-   align_attr = td_align > 0 | " __attribute__((aligned(" + str::from_int(td_align) + ")))" | ""
+   align_attr = td_align > 0 | " __attribute__((aligned(${str::from_int(td_align)})))" | ""
    td_ti
       [Rec r]
          b += "typedef struct {\n"
          flds = r.0
          flds @ f, i =>
-            f_type = c_type_of_ti(f.val_type, f.rec_type)
-            f_name = f.name != "" | f.name | ("_" + str::from_int(i))
-            b += "    " + f_type + " " + f_name + ";\n"
+            f_type = c_type_of_ti_ctx(stmts, f.val_type, f.rec_type, <->)
+            f_name = f.name != "" | f.name | "_${str::from_int(i)}"
+            b += "    ${f_type} ${f_name};\n"
          b_name = codegen::decl_bare_name(td.name, 0)
          packed_attr = r.5 | " __attribute__((packed))" | ""
-         b += "}" + packed_attr + align_attr + " " + b_name + ";\n\n"
+         b += "}${packed_attr}${align_attr} ${b_name};\n\n"
          +b
       [Bitfield bf]
          b += "typedef struct {\n"
-         f_type_bf = c_type_of_ti(bf.backing_type,
-           ast::TypeInfo(Prim, bf.backing_type))
+         f_type_bf = c_type_of_ti_ctx(stmts, bf.backing_type,
+           ast::TypeInfo(Prim, bf.backing_type), <->)
          bf.fields @ f_bf =>
-            b += "    " + f_type_bf + " " + f_bf.name + " : " +
-              str::from_int(f_bf.bit_width) + ";\n"
+            b += "    ${f_type_bf} ${f_bf.name} : ${str::from_int(f_bf.bit_width)};\n"
          b_name_bf = codegen::decl_bare_name(td.name, 0)
-         b += "} __attribute__((packed))" + align_attr + " " + b_name_bf + ";\n\n"
+         b += "} __attribute__((packed))${align_attr} ${b_name_bf};\n\n"
          +b
       | ""
 
@@ -2649,9 +2663,10 @@ generate_c_header = prog, exports, header_path =>
                |
                   !loaded_has(emitted_structs, b_name)
                      |
-                        td.type_info
+                        td_ti = td.type_info [Align a] a.1 | td.type_info
+                        td_ti
                            [Rec, Bitfield]
-                              hdr += format_record_c_struct(td)
+                              hdr += format_record_c_struct(stmts, td)
                               emitted_structs += b_name
    has_error' = <->
    emitted_symbols = ast::Names()
@@ -2675,27 +2690,27 @@ generate_c_header = prog, exports, header_path =>
                   sig_ti = sig_res'.ti
                   sig_ti
                      [Fn fn_info]
-                        ret_c = c_type_of_ti(fn_info.2, fn_info.3)
+                        ret_c = c_type_of_ti_ctx(stmts, fn_info.2, fn_info.3, <->)
                         pnames' = find_assign_params(stmts, dva_name)
                         ?pnames' == 0 |
                            pnames' = find_assign_params(stmts, bare)
                         params_vt = fn_info.0
                         params_ti = fn_info.1
                         proto = {128}
-                        proto += ret_c + " " + c_name + "("
+                        proto += "${ret_c} ${c_name}("
                         ?params_vt == 0
                            | proto += "void"
                            |
                               params_vt @ p_vt, j =>
                                  p_ti = params_ti(j).expect("missing params ti")
-                                 p_type = c_type_of_ti(p_vt, p_ti)
+                                 p_type = c_type_of_ti_ctx(stmts, p_vt, p_ti, <+>)
                                  p_name' = j < ?pnames'
                                     | pnames'(j).expect("missing pnames")
                                     | ""
                                  p_name' == "" || p_name' == "_"
-                                    | p_name' = "arg" + str::from_int(j)
+                                    | p_name' = "arg${str::from_int(j)}"
                                  j > 0 | proto += ", "
-                                 proto += p_type + " " + p_name'
+                                 proto += "${p_type} ${p_name'}"
                         proto += ");\n"
                         s_proto = +proto
                         hdr += s_proto
@@ -3079,7 +3094,7 @@ compile_with_backend = raw, exports, opts, out_ll, out_bin, dmods, dpaths, nlibs
          opts.header_path != ""
             |
                hdr_ok = generate_c_header(prog, exports, opts.header_path)
-               !hdr_ok | <- 1 ->
+               !hdr_ok | --| <- 1 ->
          opts.ir_only
             |
                want_timings

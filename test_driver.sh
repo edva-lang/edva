@@ -275,8 +275,8 @@ if ! grep -q "TEST_EXPORT_H" "$TMPDIR/test_export.h"; then
     echo "FAILED: header guard missing or incorrect in test_export.h"
     exit 1
 fi
-if ! grep -q "Point add_points(Point p1, Point p2);" "$TMPDIR/test_export.h"; then
-    echo "FAILED: expected prototype 'Point add_points(Point p1, Point p2);' in header"
+if ! grep -q "Point\* add_points(const Point\* p1, const Point\* p2);" "$TMPDIR/test_export.h"; then
+    echo "FAILED: expected prototype 'Point* add_points(const Point* p1, const Point* p2);' in header"
     cat "$TMPDIR/test_export.h"
     exit 1
 fi
@@ -288,6 +288,102 @@ fi
 if ! clang -fsyntax-only "$TMPDIR/test_export.h" 2>/dev/null; then
     echo "FAILED: generated header is not valid C99"
     cat "$TMPDIR/test_export.h"
+    exit 1
+fi
+# DVA-139: compile, link and execute a C consumer against the generated shared library
+timeout 30 ./edva --no-cache --shared --header "$TMPDIR/test_export.h" "$TMPDIR/test_export.dva" -o "$TMPDIR/libtestexport.so" \
+    >"$TMPDIR/t7_so.out" 2>"$TMPDIR/t7_so.err"
+cat <<'EOF' > "$TMPDIR/t7_consumer.c"
+#include <assert.h>
+#include <stddef.h>
+#include "test_export.h"
+int main(void) {
+    Point a = { 13, 29 };
+    Point b = { 41, 71 };
+    Point *sum = add_points(&a, &b);
+    assert(sum != NULL);
+    assert(sum->x == 54);
+    assert(sum->y == 100);
+    assert(mul_int(6, 7) == 42);
+    return 0;
+}
+EOF
+clang -I"$TMPDIR" "$TMPDIR/t7_consumer.c" -L"$TMPDIR" -ltestexport -Wl,-rpath,"$TMPDIR" -o "$TMPDIR/t7_consumer"
+"$TMPDIR/t7_consumer"
+echo "PASS"
+
+# --- Test 7b: Aligned record C header (DVA-144) and failed --header exit status (DVA-145) ---
+echo -n "Testing aligned record C header (DVA-144) and failed --header write (DVA-145)... "
+cat <<'EOF' > "$TMPDIR/test_aligned.dva"
+#type(align = 32) Packet (x: Int, y: Int)
+#export read_packet: Packet => Int
+read_packet = p => p.x
+EOF
+timeout 30 ./edva --no-cache --shared --header "$TMPDIR/test_aligned.h" "$TMPDIR/test_aligned.dva" -o "$TMPDIR/libtestaligned.so" \
+    >"$TMPDIR/t7b.out" 2>"$TMPDIR/t7b.err"
+cat <<'EOF' > "$TMPDIR/t7b_consumer.c"
+#include <assert.h>
+#include "test_aligned.h"
+_Static_assert(_Alignof(Packet) == 32, "Packet alignment must be 32");
+int main(void) {
+    Packet p = { 42, 99 };
+    assert(read_packet(&p) == 42);
+    return 0;
+}
+EOF
+clang -std=c11 -I"$TMPDIR" "$TMPDIR/t7b_consumer.c" -L"$TMPDIR" -ltestaligned -Wl,-rpath,"$TMPDIR" -o "$TMPDIR/t7b_consumer"
+"$TMPDIR/t7b_consumer"
+
+echo "value = 1" > "$TMPDIR/t7b_minimal.dva"
+set +e
+timeout 30 ./edva --no-cache --ir --header "$TMPDIR/no_such_dir/out.h" "$TMPDIR/t7b_minimal.dva" \
+    >"$TMPDIR/t7b_e1.out" 2>"$TMPDIR/t7b_e1.err"
+rc_h1=$?
+timeout 30 ./edva --no-cache --header "$TMPDIR/no_such_dir/out.h" "$TMPDIR/t7b_minimal.dva" -o "$TMPDIR/t7b_app" \
+    >"$TMPDIR/t7b_e2.out" 2>"$TMPDIR/t7b_e2.err"
+rc_h2=$?
+set -e
+if [ $rc_h1 -eq 0 ] || [ $rc_h2 -eq 0 ] || [ -e "$TMPDIR/t7b_app" ]; then
+    echo "FAILED: unwritable --header must fail nonzero and skip binary emission (rc1=$rc_h1 rc2=$rc_h2)"
+    exit 1
+fi
+if ! grep -q "E5021" "$TMPDIR/t7b_e1.err" "$TMPDIR/t7b_e1.out" || ! grep -q "E5021" "$TMPDIR/t7b_e2.err" "$TMPDIR/t7b_e2.out"; then
+    echo "FAILED: expected E5021 diagnostic on unwritable --header"
+    exit 1
+fi
+echo "PASS"
+
+# --- Test 7c: Build cache invalidation on EDVA_LIB_PATH and archive changes (DVA-140) ---
+echo -n "Testing build cache invalidation for EDVA_LIB_PATH (DVA-140)... "
+mkdir -p "$TMPDIR/lib_a" "$TMPDIR/lib_b" "$TMPDIR/lib_cache"
+echo "long audit_value(void) { return 11; }" > "$TMPDIR/lib_a/lib.c"
+clang -c "$TMPDIR/lib_a/lib.c" -o "$TMPDIR/lib_a/lib.o"
+ar rcs "$TMPDIR/lib_a/libauditvalue.a" "$TMPDIR/lib_a/lib.o"
+echo "long audit_value(void) { return 22; }" > "$TMPDIR/lib_b/lib.c"
+clang -c "$TMPDIR/lib_b/lib.c" -o "$TMPDIR/lib_b/lib.o"
+ar rcs "$TMPDIR/lib_b/libauditvalue.a" "$TMPDIR/lib_b/lib.o"
+cat <<'EOF' > "$TMPDIR/t7c_native.dva"
+#use io
+#foreign("auditvalue")
+   audit_value: () => Int
+io::out $ audit_value!
+EOF
+t7c_1=$(EDVA_LIB_PATH="$TMPDIR/lib_a" ./edva --cache "$TMPDIR/lib_cache" -r "$TMPDIR/t7c_native.dva" -o "$TMPDIR/t7c_native" | grep -v '^\[INFO\]' | tail -n 1)
+t7c_2=$(EDVA_LIB_PATH="$TMPDIR/lib_b" ./edva --cache "$TMPDIR/lib_cache" -r "$TMPDIR/t7c_native.dva" -o "$TMPDIR/t7c_native" | grep -v '^\[INFO\]' | tail -n 1)
+t7c_3=$(EDVA_LIB_PATH="$TMPDIR/lib_a:$TMPDIR/lib_b" ./edva --cache "$TMPDIR/lib_cache" -r "$TMPDIR/t7c_native.dva" -o "$TMPDIR/t7c_native" | grep -v '^\[INFO\]' | tail -n 1)
+t7c_4=$(EDVA_LIB_PATH="$TMPDIR/lib_b:$TMPDIR/lib_a" ./edva --cache "$TMPDIR/lib_cache" -r "$TMPDIR/t7c_native.dva" -o "$TMPDIR/t7c_native" | grep -v '^\[INFO\]' | tail -n 1)
+echo "long audit_value(void) { return 33; }" > "$TMPDIR/lib_a/lib.c"
+clang -c "$TMPDIR/lib_a/lib.c" -o "$TMPDIR/lib_a/lib.o"
+ar rcs "$TMPDIR/lib_a/libauditvalue.a" "$TMPDIR/lib_a/lib.o"
+t7c_5=$(EDVA_LIB_PATH="$TMPDIR/lib_a" ./edva --cache "$TMPDIR/lib_cache" -r "$TMPDIR/t7c_native.dva" -o "$TMPDIR/t7c_native" | grep -v '^\[INFO\]' | tail -n 1)
+t7c_6_timings=$(EDVA_LIB_PATH="$TMPDIR/lib_a" ./edva --cache "$TMPDIR/lib_cache" --timings -r "$TMPDIR/t7c_native.dva" -o "$TMPDIR/t7c_native" 2>&1)
+if [ "$t7c_1" != "11" ] || [ "$t7c_2" != "22" ] || [ "$t7c_3" != "11" ] || [ "$t7c_4" != "22" ] || [ "$t7c_5" != "33" ]; then
+    echo "FAILED: unexpected EDVA_LIB_PATH cache outputs: $t7c_1 $t7c_2 $t7c_3 $t7c_4 $t7c_5"
+    exit 1
+fi
+if ! echo "$t7c_6_timings" | grep -q '"artifact_cache_hit":true'; then
+    echo "FAILED: expected warm artifact cache hit when native inputs are unchanged"
+    echo "$t7c_6_timings"
     exit 1
 fi
 echo "PASS"
