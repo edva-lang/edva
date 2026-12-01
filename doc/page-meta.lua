@@ -33,7 +33,7 @@ local function inject_seo_jsonld(doc)
   end
   local input_file = (quarto.doc.input_file or ""):gsub("\\", "/")
   local rel = input_file:match("/doc/(.+)%.qmd$") or "index"
-  local page_url = "https://edva-lang.github.io/edva/" .. (rel == "index" and "" or (rel .. ".html"))
+  local page_url = "https://edva.dev/edva/" .. (rel == "index" and "" or (rel .. ".html"))
   local jsonld = string.format([[
 <link rel="canonical" href="%s">
 <script type="application/ld+json">
@@ -45,7 +45,7 @@ local function inject_seo_jsonld(doc)
       "headline": "%s",
       "description": "%s",
       "url": "%s",
-      "image": "https://edva-lang.github.io/og-card.png",
+      "image": "https://edva.dev/og-card.png",
       "inLanguage": "en-US",
       "author": {
         "@type": "Person",
@@ -53,14 +53,14 @@ local function inject_seo_jsonld(doc)
         "url": "https://github.com/baldgeorge"
       },
       "isPartOf": {
-        "@id": "https://edva-lang.github.io/#website"
+        "@id": "https://edva.dev/#website"
       }
     },
     {
       "@type": "BreadcrumbList",
       "itemListElement": [
-        { "@type": "ListItem", "position": 1, "name": "edva", "item": "https://edva-lang.github.io/" },
-        { "@type": "ListItem", "position": 2, "name": "Docs", "item": "https://edva-lang.github.io/edva/" },
+        { "@type": "ListItem", "position": 1, "name": "edva", "item": "https://edva.dev/" },
+        { "@type": "ListItem", "position": 2, "name": "Docs", "item": "https://edva.dev/edva/" },
         { "@type": "ListItem", "position": 3, "name": "%s", "item": "%s" }
       ]
     }
