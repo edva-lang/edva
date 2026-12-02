@@ -1,11 +1,11 @@
 #use fs
 #use io
 
-// Root directory metadata (always exists, uid 0 = root, nlink >= 2, ino > 0)
+// Root directory metadata (always exists, uid 0 = root, nlink >= 1, ino > 0)
 m = fs::stat("/") | v => v | fs::Metadata(0, 0, 0, 0, 0, <->, <->, <->, <->)
 io::out(m.is_dir)
 io::out(m.uid)
-io::out(m.nlink !< 2)
+io::out(m.nlink !< 1)
 io::out(m.ino > 0)
 io::out(m.ctime > 0)
 

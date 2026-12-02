@@ -143,14 +143,17 @@ def measure_runs [probe_bin: string, meta_path: string, cmd_args: list<string>, 
     mut lats = []
     mut max_rss = $warm.maxrss_kb
     mut out_text = $warm.stdout
-    for _ in 0..<$runs {
-        let m = (measure_cmd $probe_bin $meta_path $cmd_args)
-        if $m.stdout != $out_text {
-            error make { msg: $"non-deterministic output across runs: '($out_text)' vs '($m.stdout)'" }
-        }
-        $lats = ($lats | append $m.elapsed_ns)
-        if $m.maxrss_kb > $max_rss {
-            $max_rss = $m.maxrss_kb
+    let last_run = ($runs - 1)
+    if $last_run >= 0 {
+        for _ in 0..$last_run {
+            let m = (measure_cmd $probe_bin $meta_path $cmd_args)
+            if $m.stdout != $out_text {
+                error make { msg: $"non-deterministic output across runs: '($out_text)' vs '($m.stdout)'" }
+            }
+            $lats = ($lats | append $m.elapsed_ns)
+            if $m.maxrss_kb > $max_rss {
+                $max_rss = $m.maxrss_kb
+            }
         }
     }
     let summary = (summarize_samples $lats $items $max_rss)
