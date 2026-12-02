@@ -3140,6 +3140,7 @@ compile_with_backend = raw, exports, opts, out_ll, out_bin, dmods, dpaths, nlibs
                            clang_args += "-w"
                            clang_args += (opts.opt != "" | opts.opt | "-O2")
                            clang_args += "--target=" + target_triple
+                           clang_args += "-mbulk-memory"
                            opts.debug_info | clang_args += "-g"
                            opts.cflags @ cf =>
                               clang_args += cf
