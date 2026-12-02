@@ -112,6 +112,7 @@
    LLVMSetGlobalConstant: (GlobalVar: Addr, IsConstant: Int) => ()
    LLVMSetUnnamedAddr: (GlobalVar: Addr, HasUnnamedAddr: Int) => ()
    LLVMSetLinkage: (GlobalVar: Addr, Linkage: Int) => ()
+   LLVMSetVisibility: (GlobalVar: Addr, Viz: Int) => ()
    LLVMSetSection: (GlobalVar: Addr, Section: String) => ()
    LLVMSetThreadLocal: (GlobalVar: Addr, IsThreadLocal: Int) => ()
    LLVMBuildAlloca: (Builder: Addr, Ty: Addr, Name: String) => Addr
