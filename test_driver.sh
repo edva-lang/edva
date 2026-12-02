@@ -2598,12 +2598,20 @@ fi
 echo -n "Testing coverage-guided fuzzing (--fuzz-cov, edva test --fuzz, 4-way diff)... "
 T54_DIR="$TMPDIR/t54_fuzz"
 mkdir -p "$T54_DIR"
-timeout 60 ./edva tests/pass/447_fuzz_and_property_testing.dva --fuzz-cov --ir --no-cache -o "$T54_DIR/cov447" < /dev/null >"$T54_DIR/ir.out" 2>"$T54_DIR/ir.err"
+if ! timeout 60 ./edva tests/pass/447_fuzz_and_property_testing.dva --fuzz-cov --ir --no-cache -o "$T54_DIR/cov447" < /dev/null >"$T54_DIR/ir.out" 2>"$T54_DIR/ir.err"; then
+    echo "FAILED: 447_fuzz_and_property_testing --fuzz-cov --ir failed"
+    cat "$T54_DIR/ir.out" "$T54_DIR/ir.err"
+    exit 1
+fi
 if ! grep -q "dva_cov_trace" "$T54_DIR/cov447.ll"; then
     echo "FAILED: --fuzz-cov did not emit dva_cov_trace calls"
     exit 1
 fi
-timeout 60 ./edva test --fuzz tests/pass/447_fuzz_and_property_testing.dva --no-cache < /dev/null >"$T54_DIR/et.out" 2>"$T54_DIR/et.err"
+if ! timeout 60 ./edva test --fuzz tests/pass/447_fuzz_and_property_testing.dva --no-cache < /dev/null >"$T54_DIR/et.out" 2>"$T54_DIR/et.err"; then
+    echo "FAILED: edva test --fuzz exited nonzero"
+    cat "$T54_DIR/et.out" "$T54_DIR/et.err"
+    exit 1
+fi
 if ! grep -q "1 passed, 0 failed" "$T54_DIR/et.out"; then
     echo "FAILED: edva test --fuzz did not pass 447_fuzz_and_property_testing"
     cat "$T54_DIR/et.out" "$T54_DIR/et.err"
@@ -2614,20 +2622,36 @@ if ! (ulimit -S -v 8388608 2>/dev/null || true; timeout 90 ./edva tests/fuzz/fuz
     cat "$T54_DIR/ff.log"
     exit 1
 fi
-EDVA_FUZZ_CORPUS="$(pwd)/tests/fuzz/corpus" timeout 60 "$T54_DIR/fuzz_frontend" >"$T54_DIR/ff.run" 2>&1
+if ! EDVA_FUZZ_CORPUS="$(pwd)/tests/fuzz/corpus" timeout 60 "$T54_DIR/fuzz_frontend" >"$T54_DIR/ff.run" 2>&1; then
+    echo "FAILED: Tier 1 fuzz_frontend exited nonzero"
+    cat "$T54_DIR/ff.run"
+    exit 1
+fi
 if ! grep -q "PASS: 4 passed, 0 failed" "$T54_DIR/ff.run"; then
     echo "FAILED: Tier 1 fuzz_frontend failed"
     cat "$T54_DIR/ff.run"
     exit 1
 fi
-timeout 90 ./edva tests/fuzz/fuzz_codecs.dva --fuzz-cov --no-cache -O2 -o "$T54_DIR/fuzz_codecs" < /dev/null >"$T54_DIR/fc.log" 2>&1
-EDVA_FUZZ_CORPUS="$(pwd)/tests/fuzz/corpus" timeout 60 "$T54_DIR/fuzz_codecs" >"$T54_DIR/fc.run" 2>&1
+if ! timeout 90 ./edva tests/fuzz/fuzz_codecs.dva --fuzz-cov --no-cache -O2 -o "$T54_DIR/fuzz_codecs" < /dev/null >"$T54_DIR/fc.log" 2>&1; then
+    echo "FAILED: Tier 3 fuzz_codecs build failed"
+    cat "$T54_DIR/fc.log"
+    exit 1
+fi
+if ! EDVA_FUZZ_CORPUS="$(pwd)/tests/fuzz/corpus" timeout 60 "$T54_DIR/fuzz_codecs" >"$T54_DIR/fc.run" 2>&1; then
+    echo "FAILED: Tier 3 fuzz_codecs exited nonzero"
+    cat "$T54_DIR/fc.run"
+    exit 1
+fi
 if ! grep -q "PASS: 15 passed, 0 failed" "$T54_DIR/fc.run"; then
     echo "FAILED: Tier 3 fuzz_codecs failed"
     cat "$T54_DIR/fc.run"
     exit 1
 fi
-timeout 120 nu tools/fuzz_diff.nu --runs 2 --seed 42 --self-test-shrink >"$T54_DIR/fd.run" 2>&1
+if ! timeout 120 nu tools/fuzz_diff.nu --runs 2 --seed 42 --self-test-shrink >"$T54_DIR/fd.run" 2>&1; then
+    echo "FAILED: Tier 2 4-way differential harness exited nonzero"
+    cat "$T54_DIR/fd.run"
+    exit 1
+fi
 if ! grep -q "PASS diff shrinker self-test:" "$T54_DIR/fd.run"; then
     echo "FAILED: Tier 2 4-way differential harness failed"
     cat "$T54_DIR/fd.run"
@@ -3784,12 +3808,14 @@ for target in native wasm; do
     ir="$T69_DIR/$target.ll"
     sed -n '/^define .* @parse(/,/^}/p' "$ir" >"$T69_DIR/parse.ir"
     sed -n '/^define .* @shared_view(/,/^}/p' "$ir" >"$T69_DIR/shared.ir"
-    if ! grep -Eq '^define internal i64 @measure\(i64 [^,]+, ptr [^,]+, i64' "$ir" ||
-       ! grep -Fq 'define i64 @inspect(ptr ' "$ir" ||
-       [ "$(grep -c 'call ptr @dva_record_string_slot' "$T69_DIR/parse.ir")" -ne 3 ] ||
-       grep -Eq 'str\.view.* = call ptr @dva_arena_alloc' "$T69_DIR/parse.ir" ||
-       ! grep -Eq 'str\.view.* = call ptr @dva_arena_alloc' "$T69_DIR/shared.ir"; then
+    if ! grep -Eq '^define internal (fastcc )?(noundef )?i64 @measure\(i64 [^,]+, ptr [^,]+, i64' "$ir" ||
+       ! grep -Eq '^define (dso_local )?(noundef )?i64 @inspect\(ptr ' "$ir" ||
+       [ "$(grep -Ec 'call ([^@]* )?ptr @dva_record_string_slot' "$T69_DIR/parse.ir")" -ne 3 ] ||
+       grep -Eq 'str\.view.* = (tail )?call ([^@]* )?ptr @dva_arena_alloc' "$T69_DIR/parse.ir" ||
+       ! grep -Eq 'str\.view.* = (tail )?call ([^@]* )?ptr @dva_arena_alloc' "$T69_DIR/shared.ir"; then
         echo "FAILED: unexpected String descriptor representation on $target"
+        grep -E '^define .* @(measure|inspect|parse|shared_view)\(' "$ir" || true
+        cat "$T69_DIR/parse.ir" "$T69_DIR/shared.ir"
         exit 1
     fi
 done
