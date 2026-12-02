@@ -185,16 +185,19 @@ def main [
          shrink_self_test $gen_bin
       }
 
-      for i in 0..<$runs {
-         let s = ($seed + $i)
-         let case_dir = ($tmp | path join $"case_($s)")
-         let gr = (do { ^$gen_bin --seed $s --out-dir $case_dir } | complete)
-         if $gr.exit_code != 0 {
-            error make {msg: $"diff_gen failed for seed ($s): ($gr.stderr)"}
+      let last_idx = ($runs - 1)
+      if $last_idx >= 0 {
+         for i in 0..$last_idx {
+            let s = ($seed + $i)
+            let case_dir = ($tmp | path join $"case_($s)")
+            let gr = (do { ^$gen_bin --seed $s --out-dir $case_dir } | complete)
+            if $gr.exit_code != 0 {
+               error make {msg: $"diff_gen failed for seed ($s): ($gr.stderr)"}
+            }
+            let choices = ($gr.stdout | str trim)
+            let val = (eval_case_dir $edva_bin $case_dir)
+            print $"PASS diff seed=($s) choices=[($choices)] -> 4-way=($val)"
          }
-         let choices = ($gr.stdout | str trim)
-         let val = (eval_case_dir $edva_bin $case_dir)
-         print $"PASS diff seed=($s) choices=[($choices)] -> 4-way=($val)"
       }
       ^rm -rf $tmp
    } catch {|err|

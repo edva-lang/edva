@@ -3808,8 +3808,8 @@ for target in native wasm; do
     ir="$T69_DIR/$target.ll"
     sed -n '/^define .* @parse(/,/^}/p' "$ir" >"$T69_DIR/parse.ir"
     sed -n '/^define .* @shared_view(/,/^}/p' "$ir" >"$T69_DIR/shared.ir"
-    if ! grep -Eq '^define internal (fastcc )?(noundef )?i64 @measure\(i64 [^,]+, ptr [^,]+, i64' "$ir" ||
-       ! grep -Eq '^define (dso_local )?(noundef )?i64 @inspect\(ptr ' "$ir" ||
+    if ! grep -Eq '^define internal ([^@]* )?i64 @measure\(i64 [^,]+, ptr [^,]+, i64' "$ir" ||
+       ! grep -Eq '^define ([^@]* )?i64 @inspect\(ptr ' "$ir" ||
        [ "$(grep -Ec 'call ([^@]* )?ptr @dva_record_string_slot' "$T69_DIR/parse.ir")" -ne 3 ] ||
        grep -Eq 'str\.view.* = (tail )?call ([^@]* )?ptr @dva_arena_alloc' "$T69_DIR/parse.ir" ||
        ! grep -Eq 'str\.view.* = (tail )?call ([^@]* )?ptr @dva_arena_alloc' "$T69_DIR/shared.ir"; then
