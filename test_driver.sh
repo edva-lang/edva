@@ -2773,8 +2773,12 @@ echo "PASS"
 
 # --- Test 56: Reproducible cross-language & Wasm benchmark harness (DVA-79 / DVA-103) ---
 echo -n "Testing reproducible benchmark smoke suite (tools/bench.nu --smoke)... "
+set +e
 T56_OUT=$(ulimit -S -v 8388608 2>/dev/null || true; timeout 180 nu tools/bench.nu --smoke 2>&1)
-if ! grep -Fq 'cli_log_json' <<<"$T56_OUT" || \
+t56_rc=$?
+set -e
+if [ $t56_rc -ne 0 ] || \
+   ! grep -Fq 'cli_log_json' <<<"$T56_OUT" || \
    ! grep -Fq 'server_http_router' <<<"$T56_OUT" || \
    ! grep -Fq 'wasm_numeric_kernel' <<<"$T56_OUT" || \
    ! grep -Fq 'collections_closures_generics' <<<"$T56_OUT" || \
