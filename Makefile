@@ -175,7 +175,7 @@ gen-operators: src/operators.dva
 # `#use` (transitively). Regenerated whenever any .dva source changes; GNU make
 # then restarts with the fresh rules.
 
-$(DEPS_MK): $(SCAN_SRCS) tools/gendeps.nu
+$(DEPS_MK): $(filter-out src/version.dva,$(SCAN_SRCS)) tools/gendeps.nu
 	$(NU) tools/gendeps.nu $@ $(ALL_SRCS)
 
 NODEPS_GOALS := clean uninstall
