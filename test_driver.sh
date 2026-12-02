@@ -2572,11 +2572,11 @@ if printf 'int main(void){return 0;}\n' | clang -Qunused-arguments -Wno-unused-c
     rc=$?
     set -e
     if [ $rc -ne 0 ] && \
-       grep -Fq "Program is run with limited virtual address space" "$T53_DIR/run.err" && \
-       grep -Fq "ThreadSanitizer setrlimit() failed" "$T53_DIR/run.err"; then
-        echo "SKIP (ThreadSanitizer cannot start under the caller's address-space limit)"
+       (grep -Fq "ThreadSanitizer setrlimit() failed" "$T53_DIR/run.err" || \
+        grep -Fq "FATAL: ThreadSanitizer: unexpected memory mapping" "$T53_DIR/run.err"); then
+        echo "SKIP (ThreadSanitizer cannot start under the host kernel/address-space configuration)"
     else
-        if [ $rc -ne 0 ] || grep -q "ThreadSanitizer" "$T53_DIR/run.err"; then
+        if [ $rc -ne 0 ] || grep -v "which wouldn't work with ThreadSanitizer" "$T53_DIR/run.err" | grep -q "ThreadSanitizer"; then
             echo "FAILED: ThreadSanitizer detected an error or race (rc=$rc)"
             cat "$T53_DIR/run.out" "$T53_DIR/run.err"
             exit 1
