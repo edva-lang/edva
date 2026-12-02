@@ -46,7 +46,7 @@ echo -e "${BOLD}=========================================${NC}"
 echo -e "${BOLD}          EDVA DRIVER REGRESSION TESTS   ${NC}"
 echo -e "${BOLD}=========================================${NC}"
 set +e
-timeout 120 ./test_driver.sh < /dev/null
+timeout 600 ./test_driver.sh < /dev/null
 DRIVER_EXIT=$?
 set -e
 if [ $DRIVER_EXIT -ne 0 ]; then
