@@ -159,7 +159,7 @@ document.addEventListener("DOMContentLoaded", function() {
       outBox.style.display = "block";
       outBox.style.color = "#cdd6f4";
       outBox.textContent = "Compiling & running via edva-play...";
-      fetch(PLAY_BASE + "/api/run", {
+      fetch([PLAY_BASE.replace(/\/+$/, ""), "api", "run"].join("/"), {
         method: "POST",
         headers: {"Content-Type": "application/json"},
         body: JSON.stringify({code: codeText(), target: "native"})
