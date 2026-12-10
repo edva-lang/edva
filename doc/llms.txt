@@ -137,7 +137,7 @@ types and cannot be implicitly coerced between one another.
 # 5. Documentation Index
 
 - [Curated Full Guide](llms-full.txt): Extended language guide, grammar, and standard library modules.
-- [Quickstart](start/quickstart.qmd): Introduction to syntax and essential concepts.
-- [Operators](reference/language/operators.qmd): Detailed operator documentation.
-- [Ramifications & Error Reference](reference/types/ram.qmd): Comprehensive ramification and error specification.
-- [Standard Library](reference/stdlib/index.qmd): Complete 44-module reference (`ascii`, `base64`, `bench`, `binary`, `ccl`, `cli`, `color`, `const`, `crypto`, `csv`, `deque`, `dom`, `event`, `flate`, `fmt`, `fp`, `fs`, `hash`, `heap`, `hex`, `http`, `img`, `in`, `io`, `json`, `kv`, `libc`, `log`, `math`, `mem`, `net`, `os`, `path`, `rand`, `regex`, `set`, `sort`, `str`, `sys`, `test`, `time`, `type`, `unicode`, `uring`, `url`, `utf`).
+- [Quickstart](/edva/start/quickstart.html): Introduction to syntax and essential concepts.
+- [Operators](/edva/reference/language/operators.html): Detailed operator documentation.
+- [Ramifications & Error Reference](/edva/reference/types/ram.html): Comprehensive ramification and error specification.
+- [Standard Library](/edva/reference/stdlib/index.html): Complete 44-module reference (`ascii`, `base64`, `bench`, `binary`, `ccl`, `cli`, `color`, `const`, `crypto`, `csv`, `deque`, `dom`, `event`, `flate`, `fmt`, `fp`, `fs`, `hash`, `heap`, `hex`, `http`, `img`, `in`, `io`, `json`, `kv`, `libc`, `log`, `math`, `mem`, `net`, `os`, `path`, `rand`, `regex`, `set`, `sort`, `str`, `sys`, `test`, `time`, `type`, `unicode`, `uring`, `url`, `utf`).

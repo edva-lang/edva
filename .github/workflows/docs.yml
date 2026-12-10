@@ -59,6 +59,7 @@ jobs:
         run: |
           cd doc
           quarto render
+          sed -i 's|<loc>https://edva\.dev/edva/index\.html</loc>|<loc>https://edva.dev/edva/</loc>|g' _build/sitemap.xml
           touch _build/.nojekyll
 
       - name: Setup Pages
