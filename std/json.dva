@@ -842,12 +842,6 @@ stringify_pretty_into = b, val, indent, depth =>
       n = ?vs
       Value(Array, vs(0..n))
 
-   kv: #param V: Type, String, V => Value
-   kv = key, val =>
-      ps = Pairs()
-      ps += (key, to_value(V, val))
-      Value(Object, ps(0..1))
-
    arr1: #param V: Type, V => Value
    arr1 = val =>
       vs = Values()

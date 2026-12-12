@@ -1,6 +1,6 @@
 // Regression test for DVA-170: ergonomic std/json construction helpers
-// (obj/set/set_opt/build, arr/push/build_arr, kv, arr1, scalar constructors,
-// and Value passthrough in to_value/encode).
+// (obj/set/set_opt/build, arr/push/build_arr, arr1, scalar constructors,
+// 1-field records, and Value passthrough in to_value/encode).
 
 #use io
 #use json
@@ -20,11 +20,11 @@ io::out $ json::stringify(json::flag(<+>))
 io::out $ json::stringify(json::flag(<->))
 io::out $ json::stringify(json::null!)
 
-// 2. 1-key object & 1-element array shorthands (polymorphic)
-io::out $ json::stringify(json::kv("text", "hi"))
-io::out $ json::stringify(json::kv("count", 7))
+// 2. 1-field records & 1-element array shorthand (polymorphic)
+io::out $ json::encode((text = "hi"))
+io::out $ json::encode((count = 7))
 io::out $ json::stringify(json::arr1("only"))
-io::out $ json::stringify(json::kv("parts", json::arr1(json::kv("text", "nested"))))
+io::out $ json::encode((parts = json::arr1((text = "nested"))))
 
 // 3. Fluent pipe object builder with set & set_opt
 some_sig: <String|>
@@ -45,20 +45,20 @@ items = json::arr!
    $> json::push("a")
    $> json::push(2)
    $> json::push(<+>)
-   $> json::push(json::kv("k", "v"))
+   $> json::push((k = "v"))
    $> json::build_arr
 io::out $ json::stringify(items)
 
 // 5. Value passthrough inside to_value / encode (direct + embedded in typed record)
-io::out $ json::encode(json::kv("direct", 9))
+io::out $ json::encode((direct = 9))
 
 ex = json::Values()
 ex += json::int(1)
-ex += json::kv("ok", <+>)
+ex += json::to_value((ok = <+>))
 env = Envelope(
    kind = "req",
    payload = msg1,
-   meta = <+ json::kv("v", 2) +>,
+   meta = <+ json::to_value((v = 2)) +>,
    extras = ex
 )
 io::out $ json::encode(env)
