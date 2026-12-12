@@ -248,6 +248,21 @@ write_tz_iso_into = b, utc_off =>
          b += ':
          pad2(b, (abs_off % 3600) / 60)
 
+write_tz_colon_into: Builder, Int => ()
+write_tz_colon_into = b, utc_off =>
+   b += (utc_off < 0 | '- | '+)
+   abs_off = utc_off < 0 | -utc_off | utc_off
+   pad2(b, abs_off / 3600)
+   b += ':
+   pad2(b, (abs_off % 3600) / 60)
+
+pad_n: Builder, Int, Int => ()
+pad_n = b, v, width =>
+   s = str::from_int(v < 0 | -v | v)
+   pad = width - ?s
+   pad > 0 | pad @ b += '0
+   b += s
+
 write_tz_compact_into: Builder, Int => ()
 write_tz_compact_into = b, utc_off =>
    b += (utc_off < 0 | '- | '+)
@@ -494,6 +509,53 @@ format_dt_pattern = fmt, dt =>
       ch == '% && (i' + 1 < len)
          |
             spec = fmt(i' + 1)
+            // GNU / Chrono 3-char extensions: `%:z`, `%-X`, `%3f`, `%6f`, `%9f`
+            spec == ': && (i' + 2 < len) && fmt(i' + 2) == 'z
+               |
+                  write_tz_colon_into(b, dt.utc_off)
+                  i' = i' + 3
+                  --^
+            spec == '- && (i' + 2 < len)
+               |
+                  s2 = fmt(i' + 2)
+                  s2
+                     ['m]
+                        b += str::from_int(dt.month)
+                        i' = i' + 3
+                        --^
+                     ['d, 'e]
+                        b += str::from_int(dt.day)
+                        i' = i' + 3
+                        --^
+                     ['H]
+                        b += str::from_int(dt.hour)
+                        i' = i' + 3
+                        --^
+                     ['I]
+                        h12 = dt.hour % 12
+                        b += str::from_int(h12 == 0 | 12 | h12)
+                        i' = i' + 3
+                        --^
+                     ['M]
+                        b += str::from_int(dt.min)
+                        i' = i' + 3
+                        --^
+                     ['S]
+                        b += str::from_int(dt.sec)
+                        i' = i' + 3
+                        --^
+                     ['j]
+                        b += str::from_int(dt.yearday)
+                        i' = i' + 3
+                        --^
+            spec ['3, '6, '9] && (i' + 2 < len) && fmt(i' + 2) == 'f
+               |
+                  spec
+                     ['3] pad_n(b, dt.nsec / 1000000, 3)
+                     ['6] pad_n(b, dt.nsec / 1000, 6)
+                     | pad_n(b, dt.nsec, 9)
+                  i' = i' + 3
+                  --^
             spec
                ['Y] pad4(b, dt.year)
                ['y] pad2(b, dt.year % 100)
@@ -511,6 +573,7 @@ format_dt_pattern = fmt, dt =>
                   pad2(b, h12 == 0 | 12 | h12)
                ['M] pad2(b, dt.min)
                ['S] pad2(b, dt.sec)
+               ['f] pad_n(b, dt.nsec, 9)
                ['p] b += (dt.hour < 12 | "AM" | "PM")
                ['P] b += (dt.hour < 12 | "am" | "pm")
                ['F] write_date_into(b, dt)
@@ -547,6 +610,10 @@ format_dt_pattern = fmt, dt =>
 // Local DateTime: call as `time::local!` for now, or `time::local(ts)`
 local: #param T: Type, T => DateTime
 local = #param T, x => resolve_local_dt(x)
+
+// Converts any DateTime instant to the system's local timezone (preserving nanoseconds).
+to_local: DateTime => DateTime
+to_local = dt => local_from_sec(epoch(dt), dt.nsec)
 
 // UTC DateTime: call as `time::utc!` for now, or `time::utc(ts)`
 utc: #param T: Type, T => DateTime
@@ -630,6 +697,26 @@ parse_tm_os = #param OS, value, fmt_pat =>
 // `mon` is 0-based).
 parse_tm: String, String => < TmRaw | >
 parse_tm = value, fmt_pat => parse_tm_os(TimeOsTarget, value, fmt_pat)
+
+// Parses `value` with a strptime(3) `format` into a `DateTime`.
+// Unspecified date fields default to 1970-01-01, time fields to 00:00:00, and
+// timezone offset uses `tm.gmtoff` (0 / UTC if not parsed).
+parse: String, String => < DateTime | >
+parse = value, fmt_pat =>
+   tm = parse_tm(value, fmt_pat) | _ |-->
+   has_year = str::contains(fmt_pat, "%Y") || str::contains(fmt_pat, "%y") || str::contains(fmt_pat, "%F")
+   year = (Int(tm.year) == 0 && !has_year) | 1970 | Int(tm.year) + 1900
+   month = Int(tm.mon) + 1
+   day = Int(tm.mday) == 0 | 1 | Int(tm.mday)
+   month ![1...12] |-->
+   dim = days_in_month(year, month)
+   day ![1...dim] |-->
+   hour = Int(tm.hour)
+   min = Int(tm.min)
+   sec = Int(tm.sec)
+   z = days_from_civil(year, month, day)
+   (_yr, _mo, _dy, wday, yday) = civil_from_days(z)
+   <+ DateTime(year, month, day, hour, min, sec, 0, wday, yday, Int(tm.gmtoff)) +>
 
 #private
 
