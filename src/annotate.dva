@@ -4224,7 +4224,7 @@ annotate_expr = ctx, env, expr =>
                            elem_ut = elem_fld.ut
                            flen = ?fname'
                            flen == 1
-                              | (fld_ut = elem_ut)
+                              | fld_ut = elem_ut
                               |
                                  res_fields' = unify::UFields()
                                  flen @ res_fields' += unify::UField("", elem_ut)
@@ -6323,7 +6323,7 @@ annotate_record_ctor_fields = ctx, env, ce, udef, flds, fields, nf, is_bitfield,
    pre_stmts = tast::TypedExprs()
    new_args = ast::Exprs()
    !needs_eval_temps
-      | (new_args = effective_args)
+      | new_args = effective_args
       |
          effective_args @ arg, ai =>
             arg
@@ -6474,8 +6474,12 @@ annotate_record_ctor = ctx, env, ce, udef, flds =>
                   [Prim p]
                      p
                         [RawPtr, NullablePtr]
-                           is_raw_cast' = <+>
-                           raw_te' = a0_te
+                           f0_is_ptr = nf == 1 &&
+                             (fields(0) | f0 => (f0.val_type [RawPtr, NullablePtr]) | <->)
+                           !f0_is_ptr
+                              |
+                                 is_raw_cast' = <+>
+                                 raw_te' = a0_te
                         [Int, I8, I16, I32, I64, U8, U16, U32, U64]
                            <>(bf_opt)
                               |

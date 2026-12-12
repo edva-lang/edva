@@ -1,0 +1,73 @@
+// Regression test for DVA-171: named single-field records
+// ((k = v), (k: T), #type Box (val: Int), indented #type, reflection, json/ccl).
+
+#use io
+#use str
+#use json
+#use ccl
+
+#type Box (val: Int)
+
+#type UserId
+   id: Int
+
+#type(packed) PackedOne (x: i32)
+
+unwrap_anon: (v: Int) => Int
+unwrap_anon = r => r.v
+
+unwrap_box: Box => Int
+unwrap_box = b => b.val
+
+check_rec_kind: #param T: Type => String
+check_rec_kind = !=>
+   T
+      [(..)] "rec:" + str::from_int(#arity T)
+      | "other"
+
+field_names: #param T: Type => String
+field_names = !=>
+   out = {32}
+   #members T @ f =>
+      out += f.name
+   +out
+
+// 1. Anonymous 1-field named record
+r = (text = "hi")
+io::out $ r.text
+n = (v = 17)
+io::out $ str::from_int(unwrap_anon(n))
+
+// 2. Nominal 1-field records: positional, named, copy-with-update, indented, packed
+b1 = Box(42)
+b2 = Box(val = 58)
+b3 = b1(val = 99)
+u = UserId(7)
+p = PackedOne(12i32)
+io::out $ str::from_int(unwrap_box(b1))
+io::out $ str::from_int(b2.val)
+io::out $ str::from_int(b3.val)
+io::out $ str::from_int(u.id)
+io::out $ str::from_int(Int(p.x))
+
+// 3. Destructuring a 1-field named record
+(val = dv) = b2
+io::out $ str::from_int(dv)
+
+// 4. Reflection: #arity, #members, [(..)]
+io::out $ check_rec_kind(Box)
+io::out $ field_names(Box)
+io::out $ field_names(UserId)
+
+// 5. json::encode / json::decode & ccl::encode
+io::out $ json::encode((text = "hi"))
+io::out $ json::encode(b1)
+dec = json::decode(Box, "{\"val\":123}") | b => b.val | -1
+io::out $ str::from_int(dec)
+io::out $ str::trim(ccl::encode(b1))
+
+// 6. Grouping and primed parenthesized assignment still work
+io::out $ str::from_int((1 + 2) * 3)
+acc' = 0
+<+> | (acc' = 11)
+io::out $ str::from_int(acc')

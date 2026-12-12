@@ -2308,7 +2308,8 @@ atom_paren = p =>
                   |
                      is_multi_hash = p.curr.kind [Id] &&
                        (p.curr.text ["#member", "#has_member"])
-                     !is_multi_hash && !is_fn_start(p) && paren_has_comma(p)
+                     !is_multi_hash && !is_fn_start(p) &&
+                       (paren_has_comma(p) || paren_is_named_single_record(p))
                         | parse_paren_record(p)
                         | parse_paren_group(p)
    p.cycle_depth = saved_cd
@@ -2417,6 +2418,42 @@ paren_has_comma = p =>
    c = lexer::clone_lx(p.lx)
    paren_has_comma_step(c, p.curr, 0, <->)
 
+paren_has_semi_at_zero: lexer::Lx, lexer::Tok, Int => <>
+paren_has_semi_at_zero = c, t, depth =>
+   t.kind
+      [Eof] <->
+      [LParen, LBracket, LBrace]
+         paren_has_semi_at_zero(c, lexer::next_tok(c, 0), depth + 1)
+      [RParen, RBracket, RBrace]
+         depth > 0
+            | paren_has_semi_at_zero(c, lexer::next_tok(c, 0), depth - 1)
+            | <->
+      [Semi]
+         depth == 0 | <+> | paren_has_semi_at_zero(c, lexer::next_tok(c, 0), depth)
+      | paren_has_semi_at_zero(c, lexer::next_tok(c, 0), depth)
+
+// Whether "(name = val)" is a single-field named record literal: an unprimed
+// identifier followed by '=' with no ';' at depth 0 before the closing ')'.
+paren_is_named_single_record: Parser => <>
+paren_is_named_single_record = p =>
+   (p.curr.kind [Id]) && p.curr.text != "_" && !name_is_primed(p.curr.text)
+      |
+         c = lexer::clone_lx(p.lx)
+         t1 = peek_non_layout(c)
+         (t1.kind [Op]) && t1.text == "="
+            | !paren_has_semi_at_zero(c, lexer::next_tok(c, 0), 0)
+            | <->
+      | <->
+
+// Named 1-field records are valid; unnamed (positional) tuples require >= 2 fields.
+is_valid_record_fields: ast::Fields => <>
+is_valid_record_fields = fields =>
+   ?fields !< 2 || (?fields == 1 && (fields(0) | f => f.has_name && f.name != "" | <->))
+
+is_valid_record_ftypes: ast::FieldTypes => <>
+is_valid_record_ftypes = fields =>
+   ?fields !< 2 || (?fields == 1 && (fields(0) | f => f.name != "" | <->))
+
 // "(expr1, expr2, ...)" — a positional record literal. Fields may be named
 // ("name = value"); a field value that is itself a repetition ("1 {3}")
 // splices its copies flat into THIS record.
@@ -2439,7 +2476,7 @@ is_destructure_field = f =>
       | <->
 
 is_destructure_record = fields =>
-   ?fields < 2
+   !is_valid_record_fields(fields)
       | <->
       |
          ok' = <+>
@@ -2497,7 +2534,7 @@ record_closed = p, fields =>
          parser_error(p, 2037, diag::E2037_params_parenthesized!)
          <-->
       |
-         ?fields < 2
+         !is_valid_record_fields(fields)
             |
                parser_error(p, 2084,
                  "Single-field records are not allowed: a record must have at least 2 fields")
@@ -2691,7 +2728,7 @@ group_closed = p, inner =>
                   |
                      inner
                         [Record r]
-                           ?r.fields < 2
+                           !is_valid_record_fields(r.fields)
                               |
                                  parser_error(p, 2084,
                                    "Single-field records are not allowed: a record must have at least 2 fields")
@@ -3992,7 +4029,7 @@ rfields_packed_after_comma = p, fields, layout =>
 rfields_packed_finish: Parser, ast::FieldTypes => (ast::ValueType, ast::TypeInfo, <>)
 rfields_packed_finish = p, fields =>
    parser_advance(p)
-   ?fields < 2
+   !is_valid_record_ftypes(fields)
       |
          parser_error(p, 2084,
            "Single-field records are not allowed: a record must have at least 2 fields")
@@ -4538,7 +4575,7 @@ rfields = p, fields, allow_single, is_repeated, layout =>
    p.curr.kind
       [RParen]
          parser_advance(p)
-         ?fields < 2
+         !is_valid_record_ftypes(fields)
             |
                parser_error(p, 2084,
                  "Single-field records are not allowed: a record must have at least 2 fields")
@@ -4681,7 +4718,7 @@ rfield_close_rparen = p, fields, rf, flags =>
                   | mk_tp(rf.val_type, rf.rec_type, <+>)
       |
          fields += rf
-         ?fields < 2
+         !is_valid_record_ftypes(fields)
             |
                parser_error(p, 2084,
                  "Single-field records are not allowed: a record must have at least 2 fields")
@@ -5721,7 +5758,7 @@ indent_fields = p, fields, block_indent =>
 // simplification the paren form uses: heterogeneous, elem_type Unknown).
 mk_tp_rec: Parser, ast::FieldTypes => <ast::TypeInfo|>
 mk_tp_rec = p, fields =>
-   ?fields < 2
+   !is_valid_record_ftypes(fields)
       |
          parser_error(p, 2084,
            "Single-field records are not allowed: a record must have at least 2 fields")
