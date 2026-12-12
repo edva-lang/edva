@@ -1,0 +1,44 @@
+// Regression test for DVA-169: std/os spawn helpers must size their argv arena
+// dynamically so arguments > 512 / > 1024 bytes do not trigger E4004.
+
+#use io
+#use os
+#use str
+
+run: () => ()
+run = !=>
+   b = {1200}
+   0..1200 @ _i => b += "a"
+   big = +b
+   args = os::Args()
+   args += "%s"
+   args += big
+
+   os::spawn_piped("printf", args)
+      | ch =>
+         os::communicate_child_timeout(ch, "", -1)
+            | res => io::out("piped:${str::from_int(res.status)}:${str::from_int(?res.stdout)}")
+            | io::out("piped:timeout")
+      | io::out("piped:spawn_err")
+
+   os::pipe!
+      | p =>
+         os::spawn_fds("printf", args, os::spawn_opts!, -1, p.w, -1)
+            | pid =>
+               os::close(p.w)
+               buf = {1280}
+               0.. @
+                  chunk = os::read(p.r, 4096)
+                  ?chunk == 0 | -->
+                  buf += chunk
+               out = +buf
+               os::close(p.r)
+               st = os::wait_pid(pid) |_| -1
+               io::out("fds:${str::from_int(st)}:${str::from_int(?out)}")
+            |
+               os::close(p.w)
+               os::close(p.r)
+               io::out("fds:spawn_err")
+      | io::out("fds:pipe_err")
+
+run!

@@ -175,6 +175,13 @@ append_bytes = b, src, n =>
       rev2: i16
    )
 
+   argv_arena_cap: String, Args => Int
+   argv_arena_cap = prog, args =>
+      total' = (?prog + 1) + 16 + (?args + 2) * 8 + 16
+      args @ arg =>
+         total' = total' + (?arg + 1) + 16
+      %max(1024, total' + 64)
+
    build_argv_args: mem::Arena, String, Args => (Addr, Addr)
    build_argv_args = ar, prog, args =>
       n = ?args
@@ -404,7 +411,7 @@ append_bytes = b, src, n =>
       exec_r = Int(exec_p.r)
       exec_w = Int(exec_p.w)
       libc::fcntl(exec_w, 2, 1)
-      ar = mem::arena(512)
+      ar = mem::arena(argv_arena_cap(prog, args))
       (c_prog, c_argv) = build_argv_args(ar, prog, args)
       child_pid = Int(c_fork!)
       child_pid < 0
@@ -490,7 +497,7 @@ append_bytes = b, src, n =>
       exec_r = Int(exec_p.r)
       exec_w = Int(exec_p.w)
       libc::fcntl(exec_w, 2, 1)
-      ar = mem::arena(512)
+      ar = mem::arena(argv_arena_cap(prog, args))
       (c_prog, c_argv) = build_argv_args(ar, prog, args)
       child_pid = Int(c_fork!)
       child_pid == 0
@@ -750,7 +757,7 @@ append_bytes = b, src, n =>
                   exec_r = Int(exec_p.r)
                   exec_w = Int(exec_p.w)
                   libc::fcntl(exec_w, 2, 1)
-                  ar = mem::arena(512)
+                  ar = mem::arena(argv_arena_cap(prog, args))
                   built = build_argv_args(ar, prog, args)
                   child_pid = Int(c_fork!)
                   child_pid < 0
@@ -1140,7 +1147,7 @@ append_bytes = b, src, n =>
       exec_r = Int(exec_p.r)
       exec_w = Int(exec_p.w)
       set_cloexec(exec_w)
-      ar = mem::arena(1024)
+      ar = mem::arena(argv_arena_cap(prog, args))
       (c_prog, c_argv) = build_argv_args(ar, prog, args)
       child_pid = Int(c_fork!)
       child_pid < 0
