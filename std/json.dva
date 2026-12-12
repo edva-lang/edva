@@ -794,6 +794,66 @@ stringify_pretty_into = b, val, indent, depth =>
    encode_pretty = val, indent =>
       stringify_pretty(to_value(T, val), indent)
 
+   // --- Ergonomic JSON value constructors & pipe builders (DVA-170) ---------
+
+   str: String => Value
+   str = s => Value(String, s)
+
+   num: Float => Value
+   num = n => Value(Number, n)
+
+   int: Int => Value
+   int = n => Value(Number, Float(n))
+
+   flag: <> => Value
+   flag = b => Value(Boolean, b)
+
+   null: () => Value
+   null = !=> Value(Null)
+
+   obj: () => Pairs
+   obj = !=> Pairs()
+
+   set: #param V: Type, Pairs, String, V => Pairs
+   set = ps, key, val =>
+      ps += (key, to_value(V, val))
+      ps
+
+   set_opt: #param V: Type, Pairs, String, < V | > => Pairs
+   set_opt = ps, key, opt =>
+      opt | v => ps += (key, to_value(V, v))
+      ps
+
+   build: Pairs => Value
+   build = ps =>
+      n = ?ps
+      Value(Object, ps(0..n))
+
+   arr: () => Values
+   arr = !=> Values()
+
+   push: #param V: Type, Values, V => Values
+   push = vs, val =>
+      vs += to_value(V, val)
+      vs
+
+   build_arr: Values => Value
+   build_arr = vs =>
+      n = ?vs
+      Value(Array, vs(0..n))
+
+   kv: #param V: Type, String, V => Value
+   kv = key, val =>
+      ps = Pairs()
+      ps += (key, to_value(V, val))
+      Value(Object, ps(0..1))
+
+   arr1: #param V: Type, V => Value
+   arr1 = val =>
+      vs = Values()
+      vs += to_value(V, val)
+      Value(Array, vs(0..1))
+
    is_valid_int_value: Value => <>
    is_valid_int_value = val =>
       val

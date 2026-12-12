@@ -1,0 +1,15 @@
+"hello"
+42
+1.5
+true
+false
+null
+{"text":"hi"}
+{"count":7}
+["only"]
+{"parts":[{"text":"nested"}]}
+{"role":"model","tokens":128,"thoughtSignature":"sig-abc"}
+["a",2,true,{"k":"v"}]
+{"direct":9}
+{"kind":"req","payload":{"role":"model","tokens":128,"thoughtSignature":"sig-abc"},"meta":{"v":2},"extras":[1,{"ok":true}]}
+{"kind":"empty","payload":null,"meta":null,"extras":[]}

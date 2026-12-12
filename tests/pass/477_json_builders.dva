@@ -1,0 +1,72 @@
+// Regression test for DVA-170: ergonomic std/json construction helpers
+// (obj/set/set_opt/build, arr/push/build_arr, kv, arr1, scalar constructors,
+// and Value passthrough in to_value/encode).
+
+#use io
+#use json
+
+#type Envelope (
+   kind: String
+   payload: json::Value
+   meta: <json::Value|>
+   extras: json::Value{}
+)
+
+// 1. Scalar constructors
+io::out $ json::stringify(json::str("hello"))
+io::out $ json::stringify(json::int(42))
+io::out $ json::stringify(json::num(1.5))
+io::out $ json::stringify(json::flag(<+>))
+io::out $ json::stringify(json::flag(<->))
+io::out $ json::stringify(json::null!)
+
+// 2. 1-key object & 1-element array shorthands (polymorphic)
+io::out $ json::stringify(json::kv("text", "hi"))
+io::out $ json::stringify(json::kv("count", 7))
+io::out $ json::stringify(json::arr1("only"))
+io::out $ json::stringify(json::kv("parts", json::arr1(json::kv("text", "nested"))))
+
+// 3. Fluent pipe object builder with set & set_opt
+some_sig: <String|>
+some_sig = <+ "sig-abc" +>
+no_sig: <String|>
+no_sig = <-->
+
+msg1 = json::obj!
+   $> json::set("role", "model")
+   $> json::set("tokens", 128)
+   $> json::set_opt("thoughtSignature", some_sig)
+   $> json::set_opt("omitted", no_sig)
+   $> json::build
+io::out $ json::stringify(msg1)
+
+// 4. Fluent pipe array builder with push & build_arr
+items = json::arr!
+   $> json::push("a")
+   $> json::push(2)
+   $> json::push(<+>)
+   $> json::push(json::kv("k", "v"))
+   $> json::build_arr
+io::out $ json::stringify(items)
+
+// 5. Value passthrough inside to_value / encode (direct + embedded in typed record)
+io::out $ json::encode(json::kv("direct", 9))
+
+ex = json::Values()
+ex += json::int(1)
+ex += json::kv("ok", <+>)
+env = Envelope(
+   kind = "req",
+   payload = msg1,
+   meta = <+ json::kv("v", 2) +>,
+   extras = ex
+)
+io::out $ json::encode(env)
+
+env_none = Envelope(
+   kind = "empty",
+   payload = json::null!,
+   meta = <--> ,
+   extras = json::Values()
+)
+io::out $ json::encode(env_none)
