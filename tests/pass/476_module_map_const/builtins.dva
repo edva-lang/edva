@@ -1,0 +1,40 @@
+// Regression test for DVA-151: module-level map constants (runtime and #const)
+// referenced by functions declared earlier or compiled lazily before the map's
+// top-level binding statement is emitted.
+
+#public
+   early_lookup: String => Int
+   early_lookup = k =>
+      lookup_dyn(k)
+
+   early_const_lookup: String => Int
+   early_const_lookup = k =>
+      lookup_const(k)
+
+   early_scalar: () => Int
+   early_scalar = !=>
+      OFFSET
+
+   sum_const_before: () => Int
+   sum_const_before = !=>
+      total' = 0
+      CONST_MAP @ v =>
+         total' = total' + v
+      total'
+
+DYN_MAP = ("echo" ^= 1, "cd" ^= 2, "pwd" ^= 3)
+CONST_MAP = #const ("echo" ^= 10, "cd" ^= 20, "pwd" ^= 30)
+OFFSET = 42
+
+#public
+   lookup_dyn: String => Int
+   lookup_dyn = k =>
+      DYN_MAP ^ k | _ | -1
+
+   lookup_const: String => Int
+   lookup_const = k =>
+      CONST_MAP ^ k | _ | -1
+
+   has_const: String => <>
+   has_const = k =>
+      CONST_MAP ^? k

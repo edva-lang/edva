@@ -1,0 +1,12 @@
+#use io
+#use str
+#use ./builtins
+
+io::out $ str::from_int(builtins::early_lookup("echo"))
+io::out $ str::from_int(builtins::early_lookup("missing"))
+io::out $ str::from_int(builtins::early_const_lookup("cd"))
+io::out $ str::from_int(builtins::early_const_lookup("missing"))
+io::out $ builtins::has_const("pwd") | "yes" | "no"
+io::out $ builtins::has_const("nope") | "yes" | "no"
+io::out $ str::from_int(builtins::sum_const_before!)
+io::out $ str::from_int(builtins::early_scalar!)

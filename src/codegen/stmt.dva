@@ -8530,7 +8530,7 @@ codegen_typed_eval_assign = cg, name, mut, cmp, glob, len, val, ti, new_local =>
                                             | coerce_int_ext(cg, raw_store_val, llvm_ty,
                                               types::is_unsigned_vt(ev.1))
                                             | raw_store_val
-                                       !is_loc && is_fresh &&
+                                       !is_loc && (is_fresh || !mut) &&
                                          (types::is_int_vt(vt) || types::is_float_vt(vt) || types::is_flag_vt(vt)) &&
                                          (LLVMIsConstant(store_val) != 0) &&
                                          (LLVMTypeOf(store_val) == llvm_ty) &&
@@ -9764,7 +9764,59 @@ declare_external_var = cg, name, ti =>
                   codegen_typed_eval_assign(cg, name, is_mut, <->, is_glob, <->, val, ti, <->)
                   cg.current_module = saved_mod
 
+// Pre-declares LLVM global slots for top-level non-lambda bindings before statement
+// emission so functions compiled earlier (or lazily via calls) can reference module
+// constants/maps/globals declared later in the file.
+   predeclare_typed_global_one: types::Cg, String, ast::TypeInfo, tast::TypedExpr => ()
+   predeclare_typed_global_one = cg, name, ti, val =>
+      (name == "" || name == "_") | --|
+      (val.kind [Lambda]) | --|
+      is_fwd = val.kind [Var v] (v.0 == "<fwd>") | <->
+      is_fwd | --|
+      (cg.opts.is_module && !types::name_is_in_current_module(cg, name) &&
+        !types::is_external_module_name(cg, name)) | --|
+      <>(types::var_slot(cg, name)) | --|
+      eff_ti = ti
+         [Prim p]
+            p [Unknown, Unit] val.ti | ti
+         | ti
+      bf_opt = types::ti_get_bitfield(cg, eff_ti)
+      vt0 = types::vt_from_ti_cg(cg, eff_ti)
+      vt = bf_opt | b => b.backing_type | vt0
+      (vt [Unknown, Unit, Type]) | --|
+      is_sp = val.kind [Spawn]
+      i8p = LLVMPointerType(LLVMInt8Type!, 0)
+      llvm_ty = is_sp | i8p | types::llvm_abi_type_of_ti(cg, eff_ti)
+      slot = types::codegen_get_global(cg, name, llvm_ty)
+      global_ram = vt [Ram]
+      dt0 = eff_ti [TypeVar tv] tv | (global_ram | types::ensure_ti_dtype(cg, eff_ti) | "")
+      dt' = dt0
+      (eff_ti [Array])
+         |
+            anon_dt = "#arr_" + name
+            !types::has_type_name(cg, anon_dt) | runtime::add_type(cg, anon_dt, eff_ti)
+            dt' = anon_dt
+      rec_m = runtime::record_meta_from_ti(cg, eff_ti)
+      rec_m0_opt = rec_m | m => <+ m.0 +> | <-->
+      rec_m1 = rec_m | m => m.1 | ast::Names()
+      cg.vars += types::CgVar(name, vt, is_sp, dt', rec_m0_opt, rec_m1,
+        <+ slot +>, <->, <->, types::field_vts(cg, eff_ti), <-->)
+
 #public
+predeclare_typed_globals: types::Cg, tast::TypedStmts => ()
+predeclare_typed_globals = cg, stmts =>
+   stmts @ st =>
+      st
+         [Binding b]
+            predeclare_typed_global_one(cg, b.0, b.1, b.2)
+         [GlobalBinding b]
+            predeclare_typed_global_one(cg, b.0, b.1, b.2)
+         [Expr e]
+            e.kind
+               [Assign a]
+                  !a.2 && !a.4 && !a.6
+                     | predeclare_typed_global_one(cg, a.0, e.ti, a.5)
+
 codegen_typed_emit_stmt: types::Cg, tast::TypedStmt => ()
 codegen_typed_emit_stmt = cg, stmt =>
    stmt
