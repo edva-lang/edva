@@ -4363,6 +4363,7 @@ codegen_typed_eval_cond_choice_tail = cg, cond, branches, ti, tail_k =>
          exit_bb' = LLVMAppendBasicBlock(types::current_function(cg), "choice.exit")
          LLVMBuildCondBr(cg.builder, cval, then_bb', exit_bb')
          LLVMPositionBuilderAtEnd(cg.builder, then_bb')
+         cg.exited = <->
          types::emit_cov_edge(cg)
          saved_val_strs_1 = types::g.validated_str_vals
          saved_vars_1 = ?cg.vars
@@ -4414,8 +4415,11 @@ codegen_typed_eval_cond_choice_tail = cg, cond, branches, ti, tail_k =>
                types::g.unboxed_ret_tail = 0
                res_b0
          stmt::truncate_vars(cg.vars, saved_vars_1)
-         stmt::branch_to(cg, exit_bb')
+         then1_term = cg.exited || stmt::block_is_terminated(cg)
+         !then1_term | stmt::branch_to(cg, exit_bb')
+         (then1_term && !stmt::block_is_terminated(cg)) | LLVMBuildUnreachable(cg.builder)
          LLVMPositionBuilderAtEnd(cg.builder, exit_bb')
+         cg.exited = <->
          next_v1 = stmt::fn_body_has_arena_restore(cg, b0.body) | types::Addrs() | saved_val_strs_1
          types::g.validated_str_vals = next_v1
          (LLVMConstNull(LLVMInt64Type!), ast::ValueType(Unit))
@@ -4436,6 +4440,7 @@ codegen_typed_eval_cond_choice_tail = cg, cond, branches, ti, tail_k =>
 
          saved_val_strs_2 = types::g.validated_str_vals
          LLVMPositionBuilderAtEnd(cg.builder, then_bb')
+         cg.exited = <->
          types::emit_cov_edge(cg)
          saved_vars_then = ?cg.vars
          pv_then_opt = typed_branch_pay(cg, cv.0, is_unboxed, pay_ptr_opt, pos_vt, pos_ti)
@@ -4495,17 +4500,22 @@ codegen_typed_eval_cond_choice_tail = cg, cond, branches, ti, tail_k =>
                            types::g.unboxed_ret_tail = 0
                            res_tb
          stmt::truncate_vars(cg.vars, saved_vars_then)
+         then_term = cg.exited || stmt::block_is_terminated(cg)
          tv_opt = types::llvm_val_opt(tv.0)
-         tv_val_opt = phi_ty_opt
-            | pty =>
-               tv_raw = tv_opt | _ | LLVMConstNull(pty)
-               <+ expr::coerce_phi_incoming(cg, tv_raw, tv.1, pty, vt) +>
+         tv_val_opt = !then_term
+            |
+               phi_ty_opt
+                  | pty =>
+                     tv_raw = tv_opt | _ | LLVMConstNull(pty)
+                     <+ expr::coerce_phi_incoming(cg, tv_raw, tv.1, pty, vt) +>
+                  | <-->
             | <-->
-         then_term = stmt::block_is_terminated(cg)
          then_end = LLVMGetInsertBlock(cg.builder)
-         stmt::branch_to(cg, exit_bb')
+         !then_term | stmt::branch_to(cg, exit_bb')
+         (then_term && !stmt::block_is_terminated(cg)) | LLVMBuildUnreachable(cg.builder)
 
          LLVMPositionBuilderAtEnd(cg.builder, else_bb)
+         cg.exited = <->
          types::emit_cov_edge(cg)
          types::g.validated_str_vals = saved_val_strs_2
          saved_vars_else = ?cg.vars
@@ -4567,17 +4577,23 @@ codegen_typed_eval_cond_choice_tail = cg, cond, branches, ti, tail_k =>
                            types::g.unboxed_ret_tail = 0
                            res_eb
          stmt::truncate_vars(cg.vars, saved_vars_else)
+         else_term = cg.exited || stmt::block_is_terminated(cg)
          ev_opt = types::llvm_val_opt(ev.0)
-         ev_val_opt = phi_ty_opt
-            | pty =>
-               ev_raw = ev_opt | _ | LLVMConstNull(pty)
-               <+ expr::coerce_phi_incoming(cg, ev_raw, ev.1, pty, vt) +>
+         ev_val_opt = !else_term
+            |
+               phi_ty_opt
+                  | pty =>
+                     ev_raw = ev_opt | _ | LLVMConstNull(pty)
+                     <+ expr::coerce_phi_incoming(cg, ev_raw, ev.1, pty, vt) +>
+                  | <-->
             | <-->
-         else_term = stmt::block_is_terminated(cg)
          else_end = LLVMGetInsertBlock(cg.builder)
-         stmt::branch_to(cg, exit_bb')
+         !else_term | stmt::branch_to(cg, exit_bb')
+         (else_term && !stmt::block_is_terminated(cg)) | LLVMBuildUnreachable(cg.builder)
 
          LLVMPositionBuilderAtEnd(cg.builder, exit_bb')
+         both_term = then_term && else_term
+         cg.exited = both_term
          next_v2 = (stmt::fn_body_has_arena_restore(cg, b0.body) ||
            stmt::fn_body_has_arena_restore(cg, b1.body))
             | types::Addrs()
@@ -4585,10 +4601,13 @@ codegen_typed_eval_cond_choice_tail = cg, cond, branches, ti, tail_k =>
          types::g.validated_str_vals = next_v2
          phi_ty_opt
             | pty =>
-               phi = LLVMBuildPhi(cg.builder, pty, "choice.res")
-               !then_term | stmt::llvm_add_incoming1(cg, phi, tv_val_opt.expect("missing tv val opt"), then_end)
-               !else_term | stmt::llvm_add_incoming1(cg, phi, ev_val_opt.expect("missing ev val opt"), else_end)
-               (phi, vt)
+               (then_term && else_term)
+                  | (LLVMConstNull(pty), vt)
+                  |
+                     phi = LLVMBuildPhi(cg.builder, pty, "choice.res")
+                     !then_term | stmt::llvm_add_incoming1(cg, phi, tv_val_opt.expect("missing tv val opt"), then_end)
+                     !else_term | stmt::llvm_add_incoming1(cg, phi, ev_val_opt.expect("missing ev val opt"), else_end)
+                     (phi, vt)
             | (LLVMConstNull(LLVMInt64Type!), ast::ValueType(Unit))
 
 codegen_typed_eval_cond_choice: types::Cg, tast::TypedExpr, tast::TypedBranches,
@@ -4823,6 +4842,7 @@ codegen_typed_eval_guarded_choice_slow_tail = cg, cond, branches, ti, tail_k =>
    incoming_vts = ast::VTypes()
    incoming_bbs = types::Addrs()
    saved_val_strs_g = types::g.validated_str_vals
+   any_reached_exit' = <->
    nbranches = ?branches
    nbranches @ k =>
       types::g.validated_str_vals = saved_val_strs_g
@@ -4830,10 +4850,11 @@ codegen_typed_eval_guarded_choice_slow_tail = cg, cond, branches, ti, tail_k =>
       br.kind
          [Bare]
             types::emit_cov_edge(cg)
+            cg.exited = <->
             types::g.unboxed_ret_tail = tail_k
             bv' = main::codegen_typed_eval(cg, br.body)
             types::g.unboxed_ret_tail = 0
-            b_term = stmt::block_is_terminated(cg)
+            b_term = cg.exited || stmt::block_is_terminated(cg)
             !is_void && !b_term
                |
                   bv_opt' = types::llvm_val_opt(bv'.0)
@@ -4843,7 +4864,11 @@ codegen_typed_eval_guarded_choice_slow_tail = cg, cond, branches, ti, tail_k =>
                   incoming_vals += bv_val'
                   incoming_vts += bv'.1
                   incoming_bbs += LLVMGetInsertBlock(cg.builder)
-            stmt::branch_to(cg, exit_bb)
+            !b_term
+               |
+                  any_reached_exit' = <+>
+                  stmt::branch_to(cg, exit_bb)
+            (b_term && !stmt::block_is_terminated(cg)) | LLVMBuildUnreachable(cg.builder)
          |
             case_bb = LLVMAppendBasicBlock(types::current_function(cg), "choice.case")
             next_bb = LLVMAppendBasicBlock(types::current_function(cg), "choice.next")
@@ -4950,11 +4975,12 @@ codegen_typed_eval_guarded_choice_slow_tail = cg, cond, branches, ti, tail_k =>
                            LLVMBuildStore(cg.builder, pv, slot)
                            cg.vars += types::CgVar(pname, ptype, <->, v_dtype, rec_info_0_opt,
                              rec_info.1, <+ slot +>, <+>, <->, rec_info.2, <-->)
+            cg.exited = <->
             types::g.unboxed_ret_tail = tail_k
             bv' = main::codegen_typed_eval(cg, br.body)
             types::g.unboxed_ret_tail = 0
             stmt::truncate_vars(cg.vars, saved_nvars)
-            c_term = stmt::block_is_terminated(cg)
+            c_term = cg.exited || stmt::block_is_terminated(cg)
             !is_void && !c_term
                |
                   bv_opt' = types::llvm_val_opt(bv'.0)
@@ -4964,8 +4990,13 @@ codegen_typed_eval_guarded_choice_slow_tail = cg, cond, branches, ti, tail_k =>
                   incoming_vals += bv_val'
                   incoming_vts += bv'.1
                   incoming_bbs += LLVMGetInsertBlock(cg.builder)
-            stmt::branch_to(cg, exit_bb)
+            !c_term
+               |
+                  any_reached_exit' = <+>
+                  stmt::branch_to(cg, exit_bb)
+            (c_term && !stmt::block_is_terminated(cg)) | LLVMBuildUnreachable(cg.builder)
             LLVMPositionBuilderAtEnd(cg.builder, next_bb)
+            cg.exited = <->
    !stmt::block_is_terminated(cg)
       |
          phi_ty_opt
@@ -4973,8 +5004,10 @@ codegen_typed_eval_guarded_choice_slow_tail = cg, cond, branches, ti, tail_k =>
                incoming_vals += LLVMConstNull(pty)
                incoming_vts += vt
                incoming_bbs += LLVMGetInsertBlock(cg.builder)
+         any_reached_exit' = <+>
          stmt::branch_to(cg, exit_bb)
    LLVMPositionBuilderAtEnd(cg.builder, exit_bb)
+   cg.exited = !any_reached_exit'
    next_vg = stmt::typed_branches_have_restore(cg, branches, 0, nbranches)
       | types::Addrs()
       | saved_val_strs_g

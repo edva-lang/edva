@@ -1,0 +1,77 @@
+// Regression test for DVA-168: cg.exited must be reset at choice/cycle/logical
+// merge blocks so an earlier conditional `--|` or `-->` does not leak and mark
+// subsequent reachable branches unreachable.
+
+#use io
+
+// 1. Guarded choice whose case arm runs a 1-branch early return and falls through
+guarded_with_early: Int, <> => Int
+guarded_with_early = x, stop =>
+   x
+      [1]
+         stop | --| 100
+         10
+      [2] 20
+      | 30
+
+// 2. 2-branch choice whose then-arm runs a 1-branch early return and falls through
+two_branch_with_early: <>, <> => String
+two_branch_with_early = take_then, stop =>
+   take_then
+      |
+         stop | --| "early"
+         "fell_through"
+      | "else_branch"
+
+// 3. Guarded choice with exiting bare fallback, nested inside an outer choice
+inner_bare_exits: Int => Int
+inner_bare_exits = x =>
+   x
+      [1] 111
+      | --| 999
+
+outer_over_guarded: <>, Int => Int
+outer_over_guarded = cond, x =>
+   res = cond
+      | inner_bare_exits(x)
+      | 222
+   res + 1
+
+// 4. Loop with 1-branch break inside a choice arm that falls through
+choice_with_loop_break: <> => Int
+choice_with_loop_break = cond =>
+   v = cond
+      |
+         sum' = 0
+         0..5 @ i =>
+            i == 2 | -->
+            sum' = sum' + i
+         sum'
+      | 50
+   v + 5
+
+// 5. Short-circuit logical RHS with 1-branch early return inside outer choice
+logical_with_early: <>, <> => String
+logical_with_early = a, b =>
+   (a && (b | --| "short_early" | <->))
+      | "both_true"
+      | "not_both"
+
+run: () => ()
+run = !=>
+   io::out(guarded_with_early(1, <+>))
+   io::out(guarded_with_early(1, <->))
+   io::out(guarded_with_early(2, <->))
+   io::out(two_branch_with_early(<+>, <+>))
+   io::out(two_branch_with_early(<+>, <->))
+   io::out(two_branch_with_early(<->, <->))
+   io::out(outer_over_guarded(<+>, 1))
+   io::out(outer_over_guarded(<+>, 9))
+   io::out(outer_over_guarded(<->, 1))
+   io::out(choice_with_loop_break(<+>))
+   io::out(choice_with_loop_break(<->))
+   io::out(logical_with_early(<+>, <+>))
+   io::out(logical_with_early(<+>, <->))
+   io::out(logical_with_early(<->, <+>))
+
+run!

@@ -5628,28 +5628,43 @@ codegen_typed_eval_logical_evaled = cg, is_and, lv, lhs_ti, rhs, ti =>
          LLVMBuildCondBr(cg.builder, cond_val, then_bb, else_bb)
 
          LLVMPositionBuilderAtEnd(cg.builder, then_bb)
+         cg.exited = <->
          then_val0 = is_and | main::codegen_typed_eval(cg, rhs) | lv
-         tv_c = types::is_ram_vt(then_val0.1)
-            | match::coerce_ram_repr(cg, then_val0.0, eff_ti)
-            | stmt::coerce_int(cg, then_val0.0, res_lt)
+         t_term = cg.exited || stmt::block_is_terminated(cg)
+         tv_c = !t_term
+            |
+               types::is_ram_vt(then_val0.1)
+                  | match::coerce_ram_repr(cg, then_val0.0, eff_ti)
+                  | stmt::coerce_int(cg, then_val0.0, res_lt)
+            | LLVMConstNull(res_lt)
          t_end = LLVMGetInsertBlock(cg.builder)
-         t_term = stmt::block_is_terminated(cg)
          !t_term | stmt::branch_to(cg, exit_bb)
+         (t_term && !stmt::block_is_terminated(cg)) | LLVMBuildUnreachable(cg.builder)
 
          LLVMPositionBuilderAtEnd(cg.builder, else_bb)
+         cg.exited = <->
          else_val0 = is_and | lv | main::codegen_typed_eval(cg, rhs)
-         ev_c = types::is_ram_vt(else_val0.1)
-            | match::coerce_ram_repr(cg, else_val0.0, eff_ti)
-            | stmt::coerce_int(cg, else_val0.0, res_lt)
+         e_term = cg.exited || stmt::block_is_terminated(cg)
+         ev_c = !e_term
+            |
+               types::is_ram_vt(else_val0.1)
+                  | match::coerce_ram_repr(cg, else_val0.0, eff_ti)
+                  | stmt::coerce_int(cg, else_val0.0, res_lt)
+            | LLVMConstNull(res_lt)
          e_end = LLVMGetInsertBlock(cg.builder)
-         e_term = stmt::block_is_terminated(cg)
          !e_term | stmt::branch_to(cg, exit_bb)
+         (e_term && !stmt::block_is_terminated(cg)) | LLVMBuildUnreachable(cg.builder)
 
          LLVMPositionBuilderAtEnd(cg.builder, exit_bb)
-         phi = LLVMBuildPhi(cg.builder, res_lt, pre + ".phi")
-         !t_term | stmt::llvm_add_incoming1(cg, phi, tv_c, t_end)
-         !e_term | stmt::llvm_add_incoming1(cg, phi, ev_c, e_end)
-         (phi, res_vt)
+         both_term = t_term && e_term
+         cg.exited = both_term
+         both_term
+            | (LLVMConstNull(res_lt), res_vt)
+            |
+               phi = LLVMBuildPhi(cg.builder, res_lt, pre + ".phi")
+               !t_term | stmt::llvm_add_incoming1(cg, phi, tv_c, t_end)
+               !e_term | stmt::llvm_add_incoming1(cg, phi, ev_c, e_end)
+               (phi, res_vt)
 
 codegen_typed_eval_logical: types::Cg, <>, tast::TypedExpr, tast::TypedExpr,
   ast::TypeInfo => (Addr, ast::ValueType)

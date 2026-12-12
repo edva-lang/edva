@@ -1,0 +1,36 @@
+// Regression test for DVA-163: assigning a String-valued binary ramification choice
+// where one branch diverges via '--|' must not emit E3065 (RawPtr -> String).
+
+#use io
+
+unwrap_res: < String | String > => < String | String >
+unwrap_res = r =>
+   s = r
+      | _
+      | _err => --| <- "fail" +>
+   <+ "ok:${s}" ->
+
+unwrap_opt: < String | > => String
+unwrap_opt = opt =>
+   s = opt
+      | _
+      | --| "missing"
+   "got:${s}"
+
+diverge_then: < String | String > => String
+diverge_then = r =>
+   s = r
+      | _v => --| "early"
+      | _
+   "err:${s}"
+
+run: () => ()
+run = !=>
+   unwrap_res(<+ "hi" ->) | v => io::out(v) | e => io::out(e)
+   unwrap_res(<- "bad" +>) | v => io::out(v) | e => io::out(e)
+   io::out(unwrap_opt(<+ "abc" +>))
+   io::out(unwrap_opt(<-->))
+   io::out(diverge_then(<+ "x" ->))
+   io::out(diverge_then(<- "oops" +>))
+
+run!
