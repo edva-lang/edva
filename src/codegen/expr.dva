@@ -5002,6 +5002,13 @@ is_temp_stack_call = cg, te =>
       [Call c] !types::fn_uses_c_ret_abi(cg, c.0)
       | <->
 
+is_temp_stack_rec_target: types::Cg, tast::TypedExpr => <>
+is_temp_stack_rec_target = cg, te =>
+   !cg.in_fn || (cg.in_restore_scope > 0) | --| <->
+   te.kind
+      [Call c] !types::fn_uses_c_ret_abi(cg, c.0)
+      | <->
+
 unpack_unboxed_call_ret: types::Cg, Addr, ast::ValueType, <> => Addr
 unpack_unboxed_call_ret = cg, raw_res, ret_vt, want_stack =>
    (ret_vt [Unit]) || ! <>(types::llvm_val_opt(raw_res)) | --| raw_res
@@ -6864,7 +6871,7 @@ codegen_typed_eval_member_val = cg, target, vname, fname, idx, ti =>
    saved_msa = types::g.stack_alloc_next
    tgt_vt_m = types::vt_from_ti_cg(cg, target.ti)
    mem_vt_m = types::vt_from_ti_cg(cg, ti)
-   m_sa = is_temp_stack_call(cg, target) && types::is_record_vt(tgt_vt_m) &&
+   m_sa = is_temp_stack_rec_target(cg, target) && types::is_record_vt(tgt_vt_m) &&
      !types::is_slice_vt(tgt_vt_m) && !types::is_record_vt(mem_vt_m) &&
      !types::is_slice_vt(mem_vt_m)
    types::g.stack_alloc_next = m_sa
@@ -7148,7 +7155,7 @@ eval_call_arg_sync_clo = cg, rname, param_idx, arg_e =>
    can_arg_str = cg.in_fn && (cg.in_restore_scope == 0) && no_fn_res &&
      arg_is_str && !(arg_e.kind [Var, LitStr]) &&
      stmt::callee_param_str_safe_d(cg, rname, param_idx, 0)
-   can_arg_rec = cg.in_fn && (cg.in_restore_scope == 0) && no_fn_res &&
+   can_arg_rec = cg.in_fn && (cg.in_restore_scope == 0) &&
      (arg_is_rec || arg_is_niche_rec) && (arg_e.kind [Record, Call, Choice, RamConstruct]) &&
      !(arg_e.kind [Call c] types::fn_uses_c_ret_abi(cg, c.0) | <->) &&
      stmt::callee_param_only_projects(cg, rname, param_idx)
@@ -7196,6 +7203,8 @@ rec_factory_expr_pure = te =>
             !rec_factory_expr_pure(f.val) | ok' = <->
          ok'
       [Block es] rec_factory_exprs_pure(es, 0, ?es)
+      [Assign a]
+         !a.1 && !a.2 && !a.3 && !a.4 && rec_factory_expr_pure(a.5)
       [Copy cp] rec_factory_expr_pure(cp)
       [RamConstruct rc] (rc.2 | p => rec_factory_expr_pure(p) | <+>)
       [EnumConstruct ec] (ec.1 | p => rec_factory_expr_pure(p) | <+>)
@@ -7264,7 +7273,12 @@ find_typed_rec_factory = cg, rname, fname, nargs, is_niche_rec =>
          rec_body = body.kind
             [Block exprs] (?exprs == 1 | exprs(0).expect("missing exprs") | body)
             | body
-         !is_niche_rec && !(rec_body.kind [Record]) | --| <-->
+         is_plain_rec_body = rec_body.kind
+            [Record] <+>
+            [Block exprs]
+               ?exprs > 0 && (exprs(?exprs - 1).expect("missing last expr").kind [Record])
+            | <->
+         !is_niche_rec && !is_plain_rec_body | --| <-->
          stmt::typed_refs_name(rec_body, rname) ||
            stmt::typed_refs_name(rec_body, fname) ||
            stmt::typed_refs_name(rec_body, tname) | --| <-->
@@ -7287,7 +7301,6 @@ try_inline_rec_factory_call = cg, rname, fname, args, ti, is_generic, want_stack
    is_niche_rec = niche_ret.0 && (niche_ret.2 [Record])
    is_plain_rec = types::is_record_vt(ret_vt) && !types::is_slice_vt(ret_vt)
    !(is_plain_rec || is_niche_rec) | --| <-->
-   !is_niche_rec && (?cg.cycle_breaks > 0) | --| <-->
    res_call_ti = types::resolve_record_ti(cg, ti)
    !is_niche_rec && <>(types::ti_get_bitfield(cg, res_call_ti)) | --| <-->
    fac_opt = find_typed_rec_factory(cg, rname, fname, ?args, is_niche_rec)
@@ -7390,9 +7403,22 @@ try_inline_rec_factory_call = cg, rname, fname, args, ti, is_generic, want_stack
          stmt::truncate_vars(cg.vars, saved_nvars)
          <+ (out_val, ret_vt) +>
       |
-         types::g.stack_alloc_next = <+>
-         res = main::codegen_typed_eval(cg, rec_body)
-         types::g.stack_alloc_next = <->
+         cg.fn_var_start = saved_nvars
+         res = rec_body.kind
+            [Block exprs]
+               ne = ?exprs
+               0..(ne - 1) @ bi =>
+                  main::codegen_typed_eval(cg, exprs(bi).expect("missing block expr"))
+               types::g.stack_alloc_next = <+>
+               last_r = main::codegen_typed_eval(cg, exprs(ne - 1).expect("missing block last"))
+               types::g.stack_alloc_next = <->
+               last_r
+            |
+               types::g.stack_alloc_next = <+>
+               r0 = main::codegen_typed_eval(cg, rec_body)
+               types::g.stack_alloc_next = <->
+               r0
+         cg.fn_var_start = saved_fn_var_start
          cg.current_module = saved_mod
          stmt::truncate_vars(cg.vars, saved_nvars)
          <+ res +>

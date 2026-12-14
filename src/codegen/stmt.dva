@@ -7276,6 +7276,14 @@ rec_var_safe_expr = cg, name, te, in_mem =>
          rec_ok && rec_var_call_args_safe(cg, name, c.0, c.2, 0, ?c.2, <>(c.1))
       [Block exprs] rec_var_exprs_safe(cg, name, exprs, 0, ?exprs)
       [Assign a]
+         is_safe_destr_alias = !a.2 && !a.3 && !a.4 &&
+           str::starts_with(a.0, "_dp_") &&
+           (a.5.kind [Var v] (v.0 == name) | <->) &&
+           (types::g.current_fn_body
+              | fb =>
+                 count_var_assigns(a.0, fb) == 1 && rec_var_safe_expr(cg, a.0, fb, <->)
+              | <->)
+         is_safe_destr_alias | --| <+>
          is_safe_loc_lam = (a.5.kind [Lambda]) && !a.2 && !a.3 && !a.4 &&
            typed_refs_name(a.5, name) &&
            (types::g.current_fn_body
@@ -8456,7 +8464,7 @@ codegen_typed_eval_assign = cg, name, mut, cmp, glob, len, val, ti, new_local =>
                  !(val.kind [Call c] types::fn_uses_c_ret_abi(cg, c.0) | <->) &&
                  types::is_record_vt(val_vt_pre) && !types::is_slice_vt(val_vt_pre)
                can_stack_rec = is_fresh && !mut && !is_glob && cg.in_fn &&
-                 cg.in_restore_scope == 0 && no_fn_restore &&
+                 cg.in_restore_scope == 0 &&
                  (val_is_plain_rec || val_is_niche_rec) &&
                  rec_var_non_escaping(cg, name)
                b_info = (is_fresh && !mut && !is_glob && cg.in_fn &&

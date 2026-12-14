@@ -1,0 +1,61 @@
+// Regression test for DVA-180: stack-promote non-escaping small records (packed, 8-Int, 10-Int)
+#use mem
+#use io
+
+#type(packed) Cell (ch: u32, fg: u32, bg: u32, attrs: u32)
+#type Event (kind: Int, code: Int, mods: Int, row: Int, col: Int, btn: Int, x: Int, y: Int)
+#type Layout (a: Int, b: Int, c: Int, d: Int, split_r: Int, split_c: Int, vis_h: Int, h: Int, k: Int, m: Int)
+
+make_cell: Int => Cell
+make_cell = i => Cell(u32(65 + (i % 26)), u32(i), u32(i + 1), 1u32)
+
+poll_event: Int => Event
+poll_event = i => Event(1, i, 0, i % 24, i % 80, 0, i * 2, i * 3)
+
+compute_layout: Int => Layout
+compute_layout = i => Layout(1, 2, 3, 4, i + 10, i + 20, i + 30, 8, 9, 10)
+
+run_bench: () => ()
+run_bench = !=>
+   scratch = mem::arena(4096)
+   g = mem::global_arena!
+   // Force arena-restore flag in this function (mirrors vade's main event loop)
+   mem::reset(scratch)
+
+   // 0. Even mem::stats(g).bytes_allocated itself allocates 0 bytes now!
+   b0 = mem::stats(g).bytes_allocated
+   b1 = mem::stats(g).bytes_allocated
+   io::out("stats_delta=${b1 - b0}")
+
+   // 1. Packed Cell (16B): direct construction + factory return
+   s0 = mem::stats(g).bytes_allocated
+   cell_sum' = 0
+   200 @ i =>
+      c1 = Cell(u32(i), 1u32, 2u32, 3u32)
+      c2 = make_cell(i)
+      cell_sum' = cell_sum' + Int(c1.ch) + Int(c2.fg) + Int(c2.attrs)
+   s1 = mem::stats(g).bytes_allocated
+   io::out("cell_delta=${s1 - s0} sum=${cell_sum'}")
+
+   // 2. 8-Int Event (64B) returned from function
+   s2 = mem::stats(g).bytes_allocated
+   ev_sum' = 0
+   200 @ i =>
+      ev = poll_event(i)
+      ev_sum' = ev_sum' + ev.code + ev.x + ev.y
+   s3 = mem::stats(g).bytes_allocated
+   io::out("event_delta=${s3 - s2} sum=${ev_sum'}")
+
+   // 3. 10-Int Layout (80B) returned from function and destructured
+   s4 = mem::stats(g).bytes_allocated
+   lay_sum' = 0
+   200 @ i =>
+      lay = compute_layout(i)
+      (_, _, _, _, sr, sc, vh, _, _, _) = lay
+      lay_sum' = lay_sum' + sr + sc + vh
+   s5 = mem::stats(g).bytes_allocated
+   io::out("layout_delta=${s5 - s4} sum=${lay_sum'}")
+
+   mem::destroy(scratch)
+
+run_bench!
