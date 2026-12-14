@@ -1,0 +1,13 @@
+// Regression test for DVA-164: std/io newline-free stdout/stderr helpers.
+
+#use io
+
+run: () => ()
+run = !=>
+   io::puts("hello ")
+   io::put(42)
+   io::puts(" ")
+   io::put((1, 2))
+   io::out("!")
+
+run!
