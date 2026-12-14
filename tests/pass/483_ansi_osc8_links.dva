@@ -1,0 +1,98 @@
+// Regression test for DVA-181: std/ansi OSC 8 terminal hyperlink helpers
+// (link, link_id, link_open, link_close), control-byte sanitization, and
+// ansi::strip / ansi::visible_len preservation.
+
+#use ansi
+#use io
+
+osc8: String, String => String
+osc8 = params, url =>
+   b = {?params + ?url + 12}
+   b += 27
+   b += "]8;"
+   b += params
+   b += ';
+   b += url
+   b += 27
+   b += '\\
+   +b
+
+run: () => ()
+run = !=>
+   st_close = osc8("", "")
+   url = "https://edva.dev/docs"
+
+   // 1. ansi::link
+   l1 = ansi::link(url, "Edva Docs")
+   io::out(l1 == "${osc8("", url)}Edva Docs${st_close}")
+
+   // 2. ansi::link_id (non-empty and empty id)
+   l2 = ansi::link_id("doc-1", url, "Wrapped")
+   io::out(l2 == "${osc8("id=doc-1", url)}Wrapped${st_close}")
+   l2_empty = ansi::link_id("", url, "Plain")
+   io::out(l2_empty == "${osc8("", url)}Plain${st_close}")
+
+   // 3. ansi::link_open and ansi::link_close! for streaming builders
+   io::out(ansi::link_open(url, "") == osc8("", url))
+   io::out(ansi::link_open(url, "sec2") == osc8("id=sec2", url))
+   io::out(ansi::link_close! == st_close)
+
+   stream = {128}
+   stream += "See "
+   stream += ansi::link_open(url, "s1")
+   stream += "line 1"
+   stream += ansi::link_close!
+   stream += "!"
+   s_str = +stream
+   io::out(s_str == "See ${osc8("id=s1", url)}line 1${st_close}!")
+
+   // 4. Sanitization of control bytes (< 0x20, 0x7F, ESC, BEL) in url and id
+   dirty_url_b = {64}
+   dirty_url_b += "https://a.test/"
+   dirty_url_b += 27
+   dirty_url_b += "]52;c"
+   dirty_url_b += 7
+   dirty_url_b += "\n\r\t"
+   dirty_url_b += 0
+   dirty_url_b += "ok"
+   dirty_url_b += 127
+   dirty_url = +dirty_url_b
+
+   dirty_id_b = {32}
+   dirty_id_b += "id"
+   dirty_id_b += 27
+   dirty_id_b += 7
+   dirty_id_b += 127
+   dirty_id_b += "1"
+   dirty_id = +dirty_id_b
+
+   clean_l = ansi::link_id(dirty_id, dirty_url, "Safe")
+   io::out(clean_l == "${osc8("id=id1", "https://a.test/]52;cok")}Safe${st_close}")
+
+   only_ctrl_b = {8}
+   only_ctrl_b += 27
+   only_ctrl_b += 7
+   only_ctrl_b += 127
+   only_ctrl_id = +only_ctrl_b
+   io::out(ansi::link_open("https://a.test", only_ctrl_id) == osc8("", "https://a.test"))
+
+   // 5. UTF-8 URLs preserved (bytes >= 0x80 must not be stripped)
+   utf_url = "https://example.org/café"
+   io::out(ansi::link_open(utf_url, "") == osc8("", utf_url))
+
+   // 6. ansi::strip and ansi::visible_len preserve visible link text
+   io::out(ansi::strip(l1) == "Edva Docs")
+   io::out(ansi::visible_len(l1) == 9)
+
+   utf_link = ansi::link_id("u1", url, "café")
+   io::out(ansi::strip(utf_link) == "café")
+   io::out(ansi::visible_len(utf_link) == 4)
+
+   styled_link = ansi::link(url, "Bold Link" $> ansi::bold)
+   io::out(ansi::strip(styled_link) == "Bold Link")
+   io::out(ansi::visible_len(styled_link) == 9)
+
+   io::out(ansi::strip(s_str) == "See line 1!")
+   io::out(ansi::visible_len(s_str) == 11)
+
+run!

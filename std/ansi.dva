@@ -2,7 +2,7 @@
 //
 // Inline SGR text styling (16-color, 256-color, 24-bit TrueColor, std/color &
 // std/color/palette integration), lightweight cursor/line control sequences,
-// TTY/NO_COLOR/COLORTERM capability detection, and ANSI stripping.
+// OSC 8 terminal hyperlinks, TTY/NO_COLOR/COLORTERM capability detection, and ANSI stripping.
 
 #use color
 #use os
@@ -265,6 +265,41 @@
    restore_cursor: () => String
    restore_cursor = !=> csi("u")
 
+   // --- OSC 8 Terminal Hyperlinks --------------------------------------------
+
+   // Emits an OSC 8 hyperlink: ESC]8;;<url>ESC\<text>ESC]8;;ESC\
+   link: String, String => String
+   link = url, text =>
+      b = {?url + ?text + 24}
+      append_link_open(b, url, "")
+      b += text
+      append_link_close(b)
+      +b
+
+   // Emits an OSC 8 hyperlink with an explicit id parameter for wrapped/multi-line links:
+   // ESC]8;id=<id>;<url>ESC\<text>ESC]8;;ESC\
+   link_id: String, String, String => String
+   link_id = id, url, text =>
+      b = {?id + ?url + ?text + 32}
+      append_link_open(b, url, id)
+      b += text
+      append_link_close(b)
+      +b
+
+   // Opening OSC 8 sequence for streaming builders (pass "" for id if none).
+   link_open: String, String => String
+   link_open = url, id =>
+      b = {?url + ?id + 16}
+      append_link_open(b, url, id)
+      +b
+
+   // Closing OSC 8 sequence (ESC]8;;ESC\) for streaming builders.
+   link_close: () => String
+   link_close = !=>
+      b = {8}
+      append_link_close(b)
+      +b
+
    // --- ANSI Stripping & Visible Length --------------------------------------
 
    // Strips ANSI CSI (ESC[...final) and OSC (ESC]...BEL/ST) escape sequences.
@@ -328,6 +363,40 @@
       b += '[
       b += body
       +b
+
+   append_osc_clean: Builder, String => ()
+   append_osc_clean = b, s =>
+      s @ c =>
+         (c !< 32 && c != 127) | b += c
+
+   sanitize_osc: String => String
+   sanitize_osc = s =>
+      b = {?s}
+      append_osc_clean(b, s)
+      +b
+
+   append_link_open: Builder, String, String => ()
+   append_link_open = b, url, id =>
+      b += 27
+      b += "]8;"
+      ?id > 0
+         |
+            clean_id = sanitize_osc(id)
+            ?clean_id > 0
+               |
+                  b += "id="
+                  b += clean_id
+      b += ';
+      append_osc_clean(b, url)
+      b += 27
+      b += '\\
+
+   append_link_close: Builder => ()
+   append_link_close = b =>
+      b += 27
+      b += "]8;;"
+      b += 27
+      b += '\\
 
    style_has_any: Style => <>
    style_has_any = st =>
