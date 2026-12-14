@@ -1,0 +1,59 @@
+// Regression test for DVA-165: std/ansi inline styling, TrueColor/256/16,
+// palette integration, cursor/line control, and strip/visible_len.
+
+#use ansi
+#use color
+#use color/palette
+#use io
+#use str
+
+esc: String => String
+esc = s =>
+   b = {?s + 4}
+   b += 27
+   b += s
+   +b
+
+run: () => ()
+run = !=>
+   // 1. Shorthand pipe helpers
+   b_txt = "hi" $> ansi::bold
+   io::out(b_txt == "${esc("[1m")}hi${esc("[0m")}")
+
+   c16 = "ok" $> ansi::fg(ansi::Ansi16(BrightGreen))
+   io::out(c16 == "${esc("[92m")}ok${esc("[0m")}")
+
+   c256 = "ix" $> ansi::fg(ansi::ansi256(196))
+   io::out(c256 == "${esc("[38;5;196m")}ix${esc("[0m")}")
+
+   // 2. Packed 24-bit Int (palette) & std/color::Color
+   pal_s = "cat" $> ansi::fg(palette::CATPPUCCIN.cyan)
+   io::out(pal_s == "${esc("[38;2;148;226;213m")}cat${esc("[0m")}")
+
+   col_s = "rgb" $> ansi::fg(color::rgb(1.0, 0.0, 0.5))
+   io::out(col_s == "${esc("[38;2;255;0;128m")}rgb${esc("[0m")}")
+
+   // 3. Composable Style record (single combined SGR sequence)
+   st = ansi::style! $> ansi::with_bold $> ansi::with_fg(ansi::Ansi16(Cyan)) $> ansi::with_bg(ansi::Ansi16(Black))
+   comb = ansi::paint(st, "msg")
+   io::out(comb == "${esc("[1;36;40m")}msg${esc("[0m")}")
+
+   // 4. ColorLevel degradation & None passthrough
+   io::out(ansi::paint_level(ansi::ColorLevel(None), st, "plain") == "plain")
+   down256 = ansi::fg_level(ansi::ColorLevel(Ansi256), "x", 0xff0000)
+   io::out(str::contains(down256, "[38;5;196m"))
+   down16 = ansi::fg_level(ansi::ColorLevel(Basic16), "x", 0xff0000)
+   io::out(down16 == "${esc("[91m")}x${esc("[0m")}")
+
+   // 5. Builder streaming
+   buf = {64}
+   ansi::paint_into(buf, st, "stream")
+   io::out(+buf == "${esc("[1;36;40m")}stream${esc("[0m")}")
+
+   // 6. Cursor/line control & strip / visible_len
+   io::out(ansi::clear_line! == "\r${esc("[2K")}")
+   io::out(ansi::cursor_up(3) == esc("[3A"))
+   io::out(ansi::strip(comb) == "msg")
+   io::out(ansi::visible_len(pal_s) == 3)
+
+run!
