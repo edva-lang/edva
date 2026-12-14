@@ -316,6 +316,28 @@ codegen_string_data = cg, val, name =>
    LLVMBuildLoad2(cg.builder,
      LLVMPointerType(LLVMInt8Type!, 0), gp, name)
 
+// Acquires a hoisted [4096 x i8] stack buffer slot in the enclosing LLVM
+// function for short C-string NUL-termination. Slots are indexed by active
+// call-argument depth so sequential FFI calls share one slot while multi-arg
+// or nested FFI calls never alias.
+alloc_cstr_stack_buf: types::Cg, Addr => Addr
+alloc_cstr_stack_buf = cg, parent =>
+   same_fn = types::g.cstr_sbuf_fn | f => Int(f) == Int(parent) | <->
+   !same_fn
+      |
+         types::g.cstr_sbuf_fn = <+ parent +>
+         types::g.cstr_sbufs = types::Addrs()
+         types::g.cstr_sbuf_depth = 0
+   idx = types::g.cstr_sbuf_depth
+   types::g.cstr_sbuf_depth = idx + 1
+   idx < ?types::g.cstr_sbufs
+      | types::g.cstr_sbufs(idx).expect("missing cstr_sbuf")
+      |
+         arr_t = LLVMArrayType(LLVMInt8Type!, 4096)
+         slot = types::hoisted_alloca_in_fn(cg, parent, arr_t, "cstr.sbuf.${idx}")
+         types::g.cstr_sbufs += slot
+         slot
+
 codegen_ensure_nul_terminated: types::Cg, Addr, String => Addr
 codegen_ensure_nul_terminated = cg, str_val, name =>
    data = codegen_string_data(cg, str_val, name)
@@ -331,23 +353,38 @@ codegen_ensure_nul_terminated = cg, str_val, name =>
    parent = LLVMGetBasicBlockParent(cur_bb)
    pass_bb = LLVMAppendBasicBlock(parent, name)
    copy_bb = LLVMAppendBasicBlock(parent, "nulcopy")
+   stack_bb = LLVMAppendBasicBlock(parent, "nulcopy.stack")
+   arena_bb = LLVMAppendBasicBlock(parent, "nulcopy.arena")
+   docopy_bb = LLVMAppendBasicBlock(parent, "nulcopy.do")
    merge_bb = LLVMAppendBasicBlock(parent, "nulmerge")
    LLVMBuildCondBr(cg.builder, is_nul, pass_bb, copy_bb)
    LLVMPositionBuilderAtEnd(cg.builder, pass_bb)
    LLVMBuildBr(cg.builder, merge_bb)
    LLVMPositionBuilderAtEnd(cg.builder, copy_bb)
+   stack_cap = LLVMConstInt(i64t, 4096, 0)
+   fits_stack = LLVMBuildICmp(cg.builder, 36, len, stack_cap, "nulcopy.fits")
+   LLVMBuildCondBr(cg.builder, fits_stack, stack_bb, arena_bb)
+   LLVMPositionBuilderAtEnd(cg.builder, stack_bb)
+   sbuf = alloc_cstr_stack_buf(cg, parent)
+   LLVMBuildBr(cg.builder, docopy_bb)
+   LLVMPositionBuilderAtEnd(cg.builder, arena_bb)
    one = LLVMConstInt(i64t, 1, 0)
    buf_len = stmt::codegen_add_checked_u64(cg, len, one, "nulcopy.len")
-   buf_ptr = codegen_call_arena_alloc(cg, buf_len, "nulcopy.buf")
+   arena_buf = codegen_call_arena_alloc(cg, buf_len, "nulcopy.buf")
+   arena_ok_bb = LLVMGetInsertBlock(cg.builder)
+   LLVMBuildBr(cg.builder, docopy_bb)
+   LLVMPositionBuilderAtEnd(cg.builder, docopy_bb)
+   buf_ptr = LLVMBuildPhi(cg.builder, i8p, "nulcopy.ptr")
+   stmt::llvm_add_incoming1(cg, buf_ptr, sbuf, stack_bb)
+   stmt::llvm_add_incoming1(cg, buf_ptr, arena_buf, arena_ok_bb)
    LLVMBuildMemCpy(cg.builder, buf_ptr, 1, data, 1, len, 0)
    nul_gep = types::gep1(cg, i8t, buf_ptr, len, "nulcopy.nul")
    LLVMBuildStore(cg.builder, zero_i8, nul_gep)
-   copy_ok_bb = LLVMGetInsertBlock(cg.builder)
    LLVMBuildBr(cg.builder, merge_bb)
    LLVMPositionBuilderAtEnd(cg.builder, merge_bb)
    phi = LLVMBuildPhi(cg.builder, i8p, name)
    stmt::llvm_add_incoming1(cg, phi, data, pass_bb)
-   stmt::llvm_add_incoming1(cg, phi, buf_ptr, copy_ok_bb)
+   stmt::llvm_add_incoming1(cg, phi, buf_ptr, docopy_bb)
    phi
 
 // Reads the { len, data } words of a String value (a pointer to the struct).
@@ -5157,10 +5194,12 @@ codegen_eval_named_call_emit: types::Cg, ast::CallExpr, String, Addr, Addr,
   ast::ValueType, ast::VTypes => (Addr, ast::ValueType)
 codegen_eval_named_call_emit = cg, t, fname, fn, fty, ret, ptypes =>
    is_for = stmt::is_foreign_fn(fname)
+   saved_cstr_depth = types::g.cstr_sbuf_depth
    args = eval_named_args_step(cg, t, fname, fn, is_for, ptypes, 0, types::Addrs())
    n = ?args
    res_name = ret [Unit] "" | "call.res"
    res = LLVMBuildCall2(cg.builder, fty, fn, &types::addrs_buf(args), n, res_name)
+   types::g.cstr_sbuf_depth = saved_cstr_depth
    is_void = ret [Unit]
    is_void
       | (LLVMConstInt(LLVMInt64Type!, 0, 0), ret)
@@ -7417,6 +7456,7 @@ codegen_typed_eval_fn_call = cg, fname, args, ti =>
          catis' = ast::VInfos()
          param_tys' = types::Addrs()
          is_for' = stmt::is_foreign_fn(fname)
+         saved_cstr_depth = types::g.cstr_sbuf_depth
          (nargs - arg_idx') @ r_i =>
             j = r_i + arg_idx'
             arg_e' = args(j) | _ | tast::mk_lit_unit(0, 0)
@@ -7484,18 +7524,21 @@ codegen_typed_eval_fn_call = cg, fname, args, ti =>
          !has_kidx
             | compile_mono_fn(cg, rname, key, ct_names, b_vts, b_tis, b_dts,
               b_ct_vals)
-         types::fninfo_index(cg, key)
+         mono_res = types::fninfo_index(cg, key)
             | kidx2 =>
                kfi = cg.fninfos(kidx2).expect("missing fninfos")
                named_call_emit_pre_opt(cg, key, kfi.llvm_fn.expect("missing llvm fn"), kfi.llvm_type.expect("missing llvm type"),
                  kfi.ret_vt, cargs', cavts', want_stack)
             | (LLVMConstInt(LLVMInt64Type!, 0, 0), ast::ValueType(Unknown))
+         types::g.cstr_sbuf_depth = saved_cstr_depth
+         mono_res
       |
          cargs' = types::Addrs()
          cavts' = ast::VTypes()
          catis' = ast::VInfos()
          param_tys' = types::Addrs()
          is_for' = stmt::is_foreign_fn(fname)
+         saved_cstr_depth = types::g.cstr_sbuf_depth
          nargs @ j =>
             arg_e' = args(j) | _ | tast::mk_lit_unit(0, 0)
             aev' = eval_call_arg_sync_clo(cg, rname, j, arg_e')
@@ -7539,7 +7582,7 @@ codegen_typed_eval_fn_call = cg, fname, args, ti =>
                      types::llvm_find_function(cg.module, fname)
                         | f => <+ (f, <-->) +>
                         | <-->
-         fn_target_opt
+         call_res = fn_target_opt
             | fn_target =>
                fn_val = fn_target.0
                fty_opt = fn_target.1
@@ -7559,6 +7602,8 @@ codegen_typed_eval_fn_call = cg, fname, args, ti =>
                types::init_error(cg, "E3004", "Undefined function '" + fname +
                  "'", 0, 0)
                (LLVMConstInt(LLVMInt64Type!, 0, 0), ast::ValueType(Unknown))
+         types::g.cstr_sbuf_depth = saved_cstr_depth
+         call_res
 
 codegen_typed_eval_indirect_call_opt: types::Cg, Addr, tast::TypedExprs,
   ast::TypeInfo, <> => (Addr, ast::ValueType)

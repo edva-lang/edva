@@ -299,7 +299,10 @@ param_clo_tys: Addrs,
    inline_ret_slot: < Addr | > = <-->,
    validated_str_vals: Addrs = Addrs(),
    escape_check_depth: Int = 0,
-   analyzing_str_header: <> = <->
+   analyzing_str_header: <> = <->,
+   cstr_sbuf_fn: < Addr | > = <-->,
+   cstr_sbufs: Addrs = Addrs(),
+   cstr_sbuf_depth: Int = 0
 )
 
 ::g = GlobalState(
@@ -937,11 +940,11 @@ struct_type_packed_n = cg, types, n, is_packed =>
    p_flag = is_packed | 1 | 0
    LLVMStructType(&addrs_buf(types), n, p_flag)
 
-// An alloca hoisted into the current function's entry block (so it dominates
-// every use), leaving the builder position untouched.
-hoisted_alloca: Cg, Addr, String => Addr
-hoisted_alloca = cg, ty, name =>
-   entry = LLVMGetEntryBasicBlock(current_function(cg))
+// An alloca hoisted into a specific LLVM function's entry block (so it
+// dominates every use), leaving the builder position untouched.
+hoisted_alloca_in_fn: Cg, Addr, Addr, String => Addr
+hoisted_alloca_in_fn = cg, fn, ty, name =>
+   entry = LLVMGetEntryBasicBlock(fn)
    saved_opt = LLVMGetInsertBlockNullable(cg.builder)
    first_opt = llvm_val_opt(LLVMGetFirstInstruction(entry))
    first_opt
@@ -950,6 +953,12 @@ hoisted_alloca = cg, ty, name =>
    a = LLVMBuildAlloca(cg.builder, ty, name)
    saved_opt | saved => LLVMPositionBuilderAtEnd(cg.builder, saved)
    a
+
+// An alloca hoisted into the current function's entry block (so it dominates
+// every use), leaving the builder position untouched.
+hoisted_alloca: Cg, Addr, String => Addr
+hoisted_alloca = cg, ty, name =>
+   hoisted_alloca_in_fn(cg, current_function(cg), ty, name)
 
 // A variable's storage slot: a function-local alloca, or a named global.
 create_slot: Cg, String, Addr, <> => Addr

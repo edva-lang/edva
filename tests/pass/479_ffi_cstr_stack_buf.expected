@@ -1,0 +1,4 @@
+loop=1
+multi=1
+b0=1 b4095=1 b4096=1 b5000=1
+mtime_ok=1

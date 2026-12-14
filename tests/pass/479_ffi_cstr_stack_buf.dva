@@ -1,0 +1,89 @@
+#use fs
+#use io
+#use libc
+#use mem
+
+#foreign("c")
+   c_strlen = strlen: (s: String) => Int
+   c_strcmp = strcmp: (s1: String, s2: String) => i32
+
+check_loop_opendir: String, mem::Arena => Int
+check_loop_opendir = sub, ar =>
+   before = mem::stats(ar).bytes_allocated
+   prev = mem::set_current(ar.raw)
+   ok_cnt' = 0
+   200 @
+      libc::opendir(sub)
+         | raw =>
+            libc::closedir(raw)
+            ok_cnt' = ok_cnt' + 1
+   mem::set_current(prev)
+   after = mem::stats(ar).bytes_allocated
+   ok_cnt' == 200 && after == before | 1 | 0
+
+check_multi_arg: String, String, mem::Arena => Int
+check_multi_arg = a, b, ar =>
+   before = mem::stats(ar).bytes_allocated
+   prev = mem::set_current(ar.raw)
+   r1 = Int(c_strcmp(a, a))
+   r2 = Int(c_strcmp(a, b))
+   r3 = Int(c_strcmp(b, a))
+   mem::set_current(prev)
+   after = mem::stats(ar).bytes_allocated
+   r1 == 0 && r2 < 0 && r3 > 0 && after == before | 1 | 0
+
+check_boundaries: String, String, String, String, mem::Arena => (Int, Int, Int, Int)
+check_boundaries = s0, s4095, s4096, s5000, ar =>
+   b0 = mem::stats(ar).bytes_allocated
+   p0 = mem::set_current(ar.raw)
+   l0 = c_strlen(s0)
+   mem::set_current(p0)
+   a0 = mem::stats(ar).bytes_allocated
+   ok0 = l0 == 0 && a0 == b0 | 1 | 0
+
+   b1 = mem::stats(ar).bytes_allocated
+   p1 = mem::set_current(ar.raw)
+   l1 = c_strlen(s4095)
+   mem::set_current(p1)
+   a1 = mem::stats(ar).bytes_allocated
+   ok1 = l1 == 4095 && a1 == b1 | 1 | 0
+
+   b2 = mem::stats(ar).bytes_allocated
+   p2 = mem::set_current(ar.raw)
+   l2 = c_strlen(s4096)
+   mem::set_current(p2)
+   a2 = mem::stats(ar).bytes_allocated
+   ok2 = l2 == 4096 && a2 > b2 | 1 | 0
+
+   p3 = mem::set_current(ar.raw)
+   l3 = c_strlen(s5000)
+   mem::set_current(p3)
+   ok3 = l3 == 5000 | 1 | 0
+   (ok0, ok1, ok2, ok3)
+
+run = !=>
+   sub = "/tmp/extra"(0..4)
+   a = "alpha_tail"(0..5)
+   b = "beta_tail"(0..4)
+   buf = {5005}
+   5005 @
+      buf += 'a
+   big = +buf
+   s0 = big(0..0)
+   s4095 = big(0..4095)
+   s4096 = big(0..4096)
+   s5000 = big(0..5000)
+
+   ar = mem::arena(65536)
+   r_loop = check_loop_opendir(sub, ar)
+   r_multi = check_multi_arg(a, b, ar)
+   r_bnd = check_boundaries(s0, s4095, s4096, s5000, ar)
+   mem::destroy(ar)
+
+   mt = fs::path_mtime(sub)
+   io::out $ "loop=${r_loop}"
+   io::out $ "multi=${r_multi}"
+   io::out $ "b0=${r_bnd.0} b4095=${r_bnd.1} b4096=${r_bnd.2} b5000=${r_bnd.3}"
+   io::out $ "mtime_ok=${mt > 0 | 1 | 0}"
+
+run!

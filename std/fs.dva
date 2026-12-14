@@ -398,8 +398,8 @@ read_link = p => readlink_path(p)
 
 mtime: String => Int
 mtime = path =>
-   m = stat(path)
-   m | info => info.mtime | 0
+   s' = empty_stat!
+   libc::stat(path, &s') == 0 | stat_mtime_sec(s') | 0
 
 mtime_ns: String => Int
 mtime_ns = path =>
@@ -410,8 +410,8 @@ mtime_ns = path =>
 
 size: String => Int
 size = path =>
-   m = stat(path)
-   m | info => info.size | 0
+   s' = empty_stat!
+   libc::stat(path, &s') == 0 | stat_size(s') | 0
 
 readlink_path: String => <String | >
 readlink_path = path =>

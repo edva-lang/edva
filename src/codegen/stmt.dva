@@ -3986,6 +3986,7 @@ codegen_emit_reload_so_body = cg, name, fn =>
    dargs = (clean_path, rtld_now)
    handle = LLVMBuildCall2(cg.builder, dlopen_fty, dlopen_fn,
      &dargs, 2, "so_handle")
+   types::g.cstr_sbuf_depth = 0
    is_null = LLVMBuildICmp(cg.builder, 32, handle,
      LLVMConstNull(i8p), "handle.is_null")
    null_bb = LLVMAppendBasicBlock(fn, "reload.fail")
@@ -4007,11 +4008,13 @@ codegen_emit_reload_so_body = cg, name, fn =>
             sargs = (handle, clean_sname)
             sym = LLVMBuildCall2(cg.builder, dlsym_fty, dlsym_fn,
               &sargs, 2, "sym")
+            types::g.cstr_sbuf_depth = 0
             bare_name = fname(pfx_len..)
             clean_bname = codegen_c_str(cg, bare_name)
             sargs_bare = (handle, clean_bname)
             sym_bare = LLVMBuildCall2(cg.builder, dlsym_fty, dlsym_fn,
               &sargs_bare, 2, "sym_bare")
+            types::g.cstr_sbuf_depth = 0
             sym_is_null = LLVMBuildICmp(cg.builder, 32, sym,
               LLVMConstNull(i8p), "sym.is_null")
             chosen_sym = LLVMBuildSelect(cg.builder, sym_is_null,
@@ -4045,6 +4048,7 @@ codegen_emit_reload_body = cg, name, fn =>
      so_path + "\" > /dev/null 2>&1"
    clean_cmd = codegen_c_str(cg, cmd)
    res = types::call1(cg, system_fty, system_fn, clean_cmd, "sys.res")
+   types::g.cstr_sbuf_depth = 0
    is_ok = LLVMBuildICmp(cg.builder, 32, res,
      LLVMConstInt(i32t, 0, 0), "cmd.ok")
    fail_bb = LLVMAppendBasicBlock(fn, "reload.cmd_fail")

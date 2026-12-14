@@ -3557,6 +3557,9 @@ codegen_typed_program_opts = prog, raw, out_path, exports, src_file, opts =>
    types::g.lambda_env_infos = types::LambdaEnvInfos()
    types::g.marked_globals = ast::Names()
    types::g.restore_scope_var_starts = types::IntArr()
+   types::g.cstr_sbuf_fn = <-->
+   types::g.cstr_sbufs = types::Addrs()
+   types::g.cstr_sbuf_depth = 0
    cg = types::codegen_init(opts)
    cg.source_file = src_file
    raw_exprs = raw
