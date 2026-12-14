@@ -2,11 +2,14 @@
 //
 // Inline SGR text styling (16-color, 256-color, 24-bit TrueColor, std/color &
 // std/color/palette integration), lightweight cursor/line control sequences,
-// OSC 8 terminal hyperlinks, TTY/NO_COLOR/COLORTERM capability detection, and ANSI stripping.
+// OSC 8 terminal hyperlinks, ANSI-preserving Unicode wrapping, URL linkification,
+// TTY/NO_COLOR/COLORTERM capability detection, and ANSI stripping.
 
 #use color
 #use os
 #use str
+#use unicode
+#use utf
 
 #public
    #type Ansi16 <
@@ -354,6 +357,213 @@
          cnt' = cnt' + 1
       cnt'
 
+   // --- ANSI-Preserving Wrapping & URL Linkification -------------------------
+
+   // Wraps a single ANSI-styled line to fit within `max_w` display columns
+   // (using Unicode display width), preserving active SGR styles and OSC 8
+   // hyperlinks across wrapped continuation lines.
+   wrap_ansi_line: String, Int => String{}
+   wrap_ansi_line = line, max_w =>
+      out = String{}()
+      w_lim = %max(1, max_w)
+      n = ?line
+      n == 0
+         |
+            out += ""
+            --| out
+      cur' = {w_lim + 32}
+      col' = 0
+      cur_sgr' = ++""
+      cur_link' = ++""
+      cur_link_params' = ++""
+      i' = 0
+      0.. @
+         i' !< n | -->
+         b = line(i')
+         (b == 27 && i' + 1 < n)
+            |
+               nxt = line(i' + 1)
+               nxt == '[
+                  |
+                     j' = i' + 2
+                     0.. @
+                        j' !< n | -->
+                        cb = line(j')
+                        j' = j' + 1
+                        cb [0x40...0x7E] -->
+                     seq = line(i'..j')
+                     cur' += seq
+                     (j' > i' + 2 && line(j' - 1) == 'm)
+                        | cur_sgr' = ++apply_sgr_params(cur_sgr', line((i' + 2)..(j' - 1)))
+                     i' = j'
+                     --^
+               nxt == ']
+                  |
+                     j' = i' + 2
+                     end_payload' = i' + 2
+                     0.. @
+                        j' !< n | -->
+                        ob = line(j')
+                        ob == 7
+                           |
+                              end_payload' = j'
+                              j' = j' + 1
+                              -->
+                        (ob == 27 && j' + 1 < n && line(j' + 1) == '\\)
+                           |
+                              end_payload' = j'
+                              j' = j' + 2
+                              -->
+                        j' = j' + 1
+                        end_payload' = j'
+                     osc = line((i' + 2)..end_payload')
+                     parse_osc8(osc)
+                        | (params, url) =>
+                           ?url > 0
+                              |
+                                 cur_link' = ++url
+                                 cur_link_params' = ++params
+                                 append_osc8_raw(cur', params, url)
+                              |
+                                 cur_link' = ++""
+                                 cur_link_params' = ++""
+                                 append_link_close(cur')
+                     i' = j'
+                     --^
+         b == '\r
+            |
+               i' = i' + 1
+               --^
+         b == '\t
+            |
+               spaces = 4 - (col' % 4)
+               0..spaces @ _k =>
+                  col' !< w_lim
+                     |
+                        ?cur_link' > 0 | append_link_close(cur')
+                        ?cur_sgr' > 0 | cur' += "\e[0m"
+                        out += +cur'
+                        cur' = {w_lim + 32}
+                        ?cur_sgr' > 0 | cur' += "\e[${cur_sgr'}m"
+                        ?cur_link' > 0 | append_osc8_raw(cur', cur_link_params', cur_link')
+                        col' = 0
+                  cur' += " "
+                  col' = col' + 1
+               i' = i' + 1
+               --^
+         dec = utf::decode_str_at(line, i')
+         step = dec.1 > 0 | dec.1 | 1
+         end_i = %min(n, i' + step)
+         rw = unicode::display_width(dec.0)
+         (rw > 0 && col' > 0 && col' + rw > w_lim)
+            |
+               ?cur_link' > 0 | append_link_close(cur')
+               ?cur_sgr' > 0 | cur' += "\e[0m"
+               out += +cur'
+               cur' = {w_lim + 32}
+               ?cur_sgr' > 0 | cur' += "\e[${cur_sgr'}m"
+               ?cur_link' > 0 | append_osc8_raw(cur', cur_link_params', cur_link')
+               col' = 0
+         cur' += line(i'..end_i)
+         col' = col' + rw
+         i' = end_i
+      ?cur_link' > 0 | append_link_close(cur')
+      ?cur_sgr' > 0 | cur' += "\e[0m"
+      out += +cur'
+      out
+
+   // Wraps multi-line ANSI text (splitting on '\n' and normalizing '\r\n') to
+   // `max_w` display columns.
+   wrap_ansi_text: String, Int => String{}
+   wrap_ansi_text = text, max_w =>
+      out = String{}()
+      norm = str::replace(text, "\r\n", "\n")
+      lines = str::split(norm, "\n")
+      lines @ ln =>
+         wrapped = wrap_ansi_line(ln, max_w)
+         wrapped @ wln =>
+            out += wln
+      out
+
+   // Scans plain or ANSI-styled text and wraps bare `http://` / `https://` URLs
+   // in underlined OSC 8 hyperlinks, skipping existing CSI/OSC sequences and
+   // trimming trailing sentence punctuation.
+   linkify_urls: String => String
+   linkify_urls = text =>
+      (!str::contains(text, "http://") && !str::contains(text, "https://")) | --| text
+      n = ?text
+      out = {n + 64}
+      i' = 0
+      in_osc8' = <->
+      0.. @
+         i' !< n | -->
+         b = text(i')
+         (b == 27 && i' + 1 < n)
+            |
+               nxt = text(i' + 1)
+               nxt == '[
+                  |
+                     j' = i' + 2
+                     0.. @
+                        j' !< n | -->
+                        cb = text(j')
+                        j' = j' + 1
+                        cb [0x40...0x7E] -->
+                     out += text(i'..j')
+                     i' = j'
+                     --^
+               nxt == ']
+                  |
+                     j' = i' + 2
+                     end_p' = i' + 2
+                     0.. @
+                        j' !< n | -->
+                        ob = text(j')
+                        ob == 7
+                           |
+                              end_p' = j'
+                              j' = j' + 1
+                              -->
+                        (ob == 27 && j' + 1 < n && text(j' + 1) == '\\)
+                           |
+                              end_p' = j'
+                              j' = j' + 2
+                              -->
+                        j' = j' + 1
+                        end_p' = j'
+                     parse_osc8(text((i' + 2)..end_p')) | (_p, u) => in_osc8' = ?u > 0
+                     out += text(i'..j')
+                     i' = j'
+                     --^
+         (!in_osc8' && b == 'h &&
+            (str::starts_with(text(i'..), "https://") ||
+               str::starts_with(text(i'..), "http://")))
+            |
+               j' = i'
+               0.. @
+                  j' !< n | -->
+                  c = text(j')
+                  (c !> 32 || c == 127 || c ['", '', '<, '>]) | -->
+                  j' = j' + 1
+               // Trim trailing sentence punctuation not belonging to URL
+               end_u' = j'
+               0.. @
+                  end_u' !> i' | -->
+                  tc = text(end_u' - 1)
+                  !(tc ['., ',, ';, '), ']]) | -->
+                  end_u' = end_u' - 1
+               u_str = text(i'..end_u')
+               ?u_str > 8
+                  |
+                     out += link_open(u_str, "")
+                     out += "\e[4m${u_str}\e[24m"
+                     out += link_close!
+                     i' = end_u'
+                     --^
+         out += b
+         i' = i' + 1
+      +out
+
 #private
 
    csi: String => String
@@ -397,6 +607,32 @@
       b += "]8;;"
       b += 27
       b += '\\
+
+   append_osc8_raw: Builder, String, String => ()
+   append_osc8_raw = b, params, url =>
+      b += 27
+      b += "]8;"
+      b += params
+      b += ';
+      b += url
+      b += 27
+      b += '\\
+
+   // Parses an OSC payload (`8;params;url`) into `<+ (params, url) +>`.
+   parse_osc8: String => < (String, String) | >
+   parse_osc8 = osc =>
+      !str::starts_with(osc, "8;") | --| <-->
+      rest = osc(2..)
+      str::find(rest, ";")
+         | semi => <+ (rest(0..semi), rest((semi + 1)..)) +>
+
+   // Updates active SGR parameter string given a CSI ...m parameter slice.
+   apply_sgr_params: String, String => String
+   apply_sgr_params = cur, params =>
+      (?params == 0 || params == "0") | --| ""
+      str::starts_with(params, "0;") | --| params(2..)
+      ?cur == 0 | --| params
+      "${cur};${params}"
 
    style_has_any: Style => <>
    style_has_any = st =>

@@ -1,0 +1,98 @@
+// Regression test for DVA-182: std/ansi wrap_ansi_line, wrap_ansi_text, and linkify_urls.
+
+#use ansi
+#use io
+#use str
+
+run: () => ()
+run = !=>
+   // 1. wrap_ansi_line: empty string and plain ASCII
+   empty_w = ansi::wrap_ansi_line("", 10)
+   io::out(?empty_w == 1 && (empty_w(0) |_| "x") == "")
+
+   plain_w = ansi::wrap_ansi_line("abcdef", 4)
+   io::out(?plain_w == 2 && (plain_w(0) |_| "") == "abcd" && (plain_w(1) |_| "") == "ef")
+
+   // 2. wrap_ansi_line: SGR style preserved across wrap (closed before break, reopened after)
+   sgr_w = ansi::wrap_ansi_line("\e[36mabcdef\e[0m", 4)
+   io::out(?sgr_w == 2)
+   io::out((sgr_w(0) |_| "") == "\e[36mabcd\e[0m")
+   io::out((sgr_w(1) |_| "") == "\e[36mef\e[0m")
+
+   // Unterminated SGR closes cleanly at end of last wrapped line
+   sgr_open = ansi::wrap_ansi_line("\e[1;33mabcde", 3)
+   io::out(?sgr_open == 2)
+   io::out((sgr_open(0) |_| "") == "\e[1;33mabc\e[0m")
+   io::out((sgr_open(1) |_| "") == "\e[1;33mde\e[0m")
+
+   // 3. wrap_ansi_line: Unicode wide characters (CJK) and combining marks
+   cjk_w = ansi::wrap_ansi_line("中文测试", 5)
+   io::out(?cjk_w == 2 && (cjk_w(0) |_| "") == "中文" && (cjk_w(1) |_| "") == "测试")
+
+   // Wide char at col 0 with max_w <= 1 emits without infinite loop
+   cjk_min = ansi::wrap_ansi_line("中文", 0)
+   io::out(?cjk_min == 2 && (cjk_min(0) |_| "") == "中" && (cjk_min(1) |_| "") == "文")
+
+   // Combining acute accent (U+0301, width 0) stays attached to base char
+   comb_w = ansi::wrap_ansi_line("e\u{0301}ab", 2)
+   io::out(?comb_w == 2 && (comb_w(0) |_| "") == "e\u{0301}a" && (comb_w(1) |_| "") == "b")
+
+   // 4. wrap_ansi_line: OSC 8 hyperlinks preserved across wrap (plain and id=...)
+   url = "https://edva.dev/docs"
+   link_w = ansi::wrap_ansi_line(ansi::link(url, "abcdef"), 4)
+   io::out(?link_w == 2)
+   io::out((link_w(0) |_| "") == ansi::link(url, "abcd"))
+   io::out((link_w(1) |_| "") == ansi::link(url, "ef"))
+
+   link_id_w = ansi::wrap_ansi_line(ansi::link_id("L1", url, "abcdef"), 4)
+   io::out(?link_id_w == 2)
+   io::out((link_id_w(0) |_| "") == ansi::link_id("L1", url, "abcd"))
+   io::out((link_id_w(1) |_| "") == ansi::link_id("L1", url, "ef"))
+
+   // Combined SGR + OSC 8 across wrap
+   both_in = "\e[32m${ansi::link(url, "abcdef")}\e[0m"
+   both_w = ansi::wrap_ansi_line(both_in, 4)
+   io::out(?both_w == 2)
+   io::out((both_w(0) |_| "") == "\e[32m${ansi::link(url, "abcd")}\e[0m")
+   io::out((both_w(1) |_| "") == "\e[32m${ansi::link(url, "ef")}\e[0m")
+
+   // 5. wrap_ansi_line: tab expansion and CR stripping
+   tab_w = ansi::wrap_ansi_line("a\tb\r", 4)
+   io::out(?tab_w == 2 && (tab_w(0) |_| "") == "a   " && (tab_w(1) |_| "") == "b")
+
+   // 6. wrap_ansi_text: multi-line with \r\n and empty lines
+   multi = ansi::wrap_ansi_text("\e[31mabcd\e[0m\r\n\nxyz", 3)
+   io::out(?multi == 4)
+   io::out(ansi::strip(multi(0) |_| "") == "abc" && ansi::strip(multi(1) |_| "") == "d")
+   io::out((multi(2) |_| "") == "" && (multi(3) |_| "") == "xyz")
+
+   // 7. linkify_urls: plain text without URLs returned untouched
+   io::out(ansi::linkify_urls("hello world") == "hello world")
+
+   // Bare https URL with trailing punctuation trimmed
+   l1 = ansi::linkify_urls("See (https://edva.dev/a?x=1&y=2).")
+   open1 = ansi::link_open("https://edva.dev/a?x=1&y=2", "")
+   close = ansi::link_close!
+   io::out(l1 == "See (${open1}\e[4mhttps://edva.dev/a?x=1&y=2\e[24m${close}).")
+   io::out(ansi::strip(l1) == "See (https://edva.dev/a?x=1&y=2).")
+
+   // Bare http URL inside ANSI SGR styling
+   l2 = ansi::linkify_urls("\e[36mhttp://example.org/p,\e[0m ok")
+   open2 = ansi::link_open("http://example.org/p", "")
+   io::out(l2 == "\e[36m${open2}\e[4mhttp://example.org/p\e[24m${close},\e[0m ok")
+
+   // Existing OSC 8 hyperlink is preserved untouched (not double-wrapped)
+   existing = ansi::link("https://edva.dev", "https://edva.dev")
+   io::out(ansi::linkify_urls(existing) == existing)
+
+   // Bare scheme without host is not linkified
+   io::out(ansi::linkify_urls("prefix https:// and http://.") == "prefix https:// and http://.")
+
+   // 8. Composition: linkify_urls -> wrap_ansi_line preserves OSC 8 across lines
+   long_u = "https://auth.example.com/oauth/authorize?a=1&b=2"
+   composed = ansi::wrap_ansi_line(ansi::linkify_urls("Visit ${long_u}."), 20)
+   io::out(?composed !< 3)
+   io::out(str::contains(composed(1) |_| "", ansi::link_open(long_u, "")))
+   io::out(str::contains(composed(1) |_| "", close))
+
+run!
