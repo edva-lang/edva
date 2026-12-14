@@ -1,0 +1,4 @@
+with_delta=0
+with_value_rec_delta=0 sum=40000
+with_value_early_delta=0 sum=1503
+outer_x=7

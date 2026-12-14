@@ -1,0 +1,69 @@
+// Regression test for DVA-178: mem::with / mem::with_value allocate 0 bytes in outer arena
+#use mem
+#use io
+
+#type Pair (a: Int, b: Int)
+
+mk_pair: Int => Pair
+mk_pair = x => Pair(x, x + 1)
+
+run_tests: () => ()
+run_tests = !=>
+   scratch = mem::arena(65536)
+   g = mem::global_arena!
+   tag = "item"
+   base = 10
+
+   // Baseline overhead of calling mem::stats(g) itself (0 iterations)
+   b0 = mem::stats(g).bytes_allocated
+   b1 = mem::stats(g).bytes_allocated
+   stat_cost = b1 - b0
+
+   // 1. mem::with in a loop: 0 outer bytes across 200 iterations
+   s0 = mem::stats(g).bytes_allocated
+   200 @ i =>
+      mem::with(scratch, !=>
+         s = "${tag}:${base + i}"
+         n = ?s
+         n < 0 | io::out("unreachable")
+      )
+      mem::reset(scratch)
+   s1 = mem::stats(g).bytes_allocated
+   io::out("with_delta=${(s1 - s0) - stat_cost}")
+
+   // 2. mem::with_value returning a Record in a loop: 0 outer bytes across 200 iterations
+   s2 = mem::stats(g).bytes_allocated
+   sum_rec' = 0
+   200 @ i =>
+      p = mem::with_value(scratch, !=> mk_pair(i))
+      sum_rec' = sum_rec' + p.a + p.b
+      mem::reset(scratch)
+   s3 = mem::stats(g).bytes_allocated
+   io::out("with_value_rec_delta=${(s3 - s2) - stat_cost} sum=${sum_rec'}")
+
+   // 3. mem::with_value with early return (--|, non-inlined closure fallback): 0 outer env bytes
+   s4 = mem::stats(g).bytes_allocated
+   sum_er' = 0
+   200 @ i =>
+      v = mem::with_value(scratch, !=>
+         i == 0 | --| 0
+         s = "${tag}:${base + i}"
+         ?s
+      )
+      sum_er' = sum_er' + v
+      mem::reset(scratch)
+   s5 = mem::stats(g).bytes_allocated
+   io::out("with_value_early_delta=${(s5 - s4) - stat_cost} sum=${sum_er'}")
+
+   // 4. Local shadow semantics preserved inside mem::with
+   x' = 7
+   mem::with(scratch, !=>
+      x' = 99
+      y = x' + 1
+      y < 0 | io::out("unreachable")
+   )
+   mem::reset(scratch)
+   io::out("outer_x=${x'}")
+   mem::destroy(scratch)
+
+run_tests!

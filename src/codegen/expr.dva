@@ -7138,8 +7138,8 @@ eval_call_arg_sync_clo = cg, rname, param_idx, arg_e =>
                  ((s.param_ret_alias_mask .&. bit) == 0)
             | <->
       | <->
-   want_sync = (is_sync_closure_call(rname) || sum_clo_sync) &&
-     (arg_e.kind [Lambda]) && cg.in_restore_scope == 0
+   want_sync = (arg_e.kind [Lambda]) &&
+     (is_sync_closure_call(rname) || (sum_clo_sync && cg.in_restore_scope == 0))
    arg_vt = types::vt_from_ti_cg(cg, arg_e.ti)
    arg_is_str = types::is_str_vt(arg_vt)
    arg_is_rec = types::is_record_vt(arg_vt) && !types::is_slice_vt(arg_vt)
@@ -7397,12 +7397,174 @@ try_inline_rec_factory_call = cg, rname, fname, args, ti, is_generic, want_stack
          stmt::truncate_vars(cg.vars, saved_nvars)
          <+ res +>
 
+mem_with_exprs_has_early_exit: tast::TypedExprs => <>
+mem_with_exprs_has_early_exit = es =>
+   es @ e =>
+      mem_with_body_has_early_exit(e) | --| <+>
+   <->
+
+mem_with_body_has_early_exit: tast::TypedExpr => <>
+mem_with_body_has_early_exit = te =>
+   te.kind
+      [Return, Exit, CtUnrollCycle] <+>
+      [Lambda] <->
+      [Unary u] mem_with_body_has_early_exit(u.1)
+      [Bin b] mem_with_body_has_early_exit(b.1) || mem_with_body_has_early_exit(b.2)
+      [Member m] mem_with_body_has_early_exit(m.0)
+      [MemberWrite mw] mem_with_body_has_early_exit(mw.0) || mem_with_body_has_early_exit(mw.3)
+      [Index ix] mem_with_body_has_early_exit(ix.0) || mem_with_body_has_early_exit(ix.1)
+      [IndexWrite iw]
+         mem_with_body_has_early_exit(iw.0) || mem_with_body_has_early_exit(iw.1) ||
+           mem_with_body_has_early_exit(iw.2)
+      [Call c]
+         (c.1 | r => mem_with_body_has_early_exit(r) | <->) ||
+           mem_with_exprs_has_early_exit(c.2)
+      [Block es] mem_with_exprs_has_early_exit(es)
+      [Assign a] mem_with_body_has_early_exit(a.5)
+      [Record r]
+         r @ f =>
+            mem_with_body_has_early_exit(f.val) | --| <+>
+         <->
+      [Copy cp] mem_with_body_has_early_exit(cp)
+      [RamConstruct rc] (rc.2 | p => mem_with_body_has_early_exit(p) | <->)
+      [EnumConstruct ec] (ec.1 | p => mem_with_body_has_early_exit(p) | <->)
+      [Choice ch]
+         mem_with_body_has_early_exit(ch.0) | --| <+>
+         ch.1 @ br =>
+            mem_with_exprs_has_early_exit(br.case_values) | --| <+>
+            (br.pred_fn | pf => mem_with_body_has_early_exit(pf) | <->) | --| <+>
+            eff_b = br.body.kind [Lambda bl] bl.1 | br.body
+            mem_with_body_has_early_exit(eff_b) | --| <+>
+         <->
+      [Cycle cy]
+         mem_with_body_has_early_exit(cy.0) | --| <+>
+         eff_cy = cy.1.kind [Lambda cl] cl.1 | cy.1
+         mem_with_body_has_early_exit(eff_cy) | --| <+>
+         (cy.2 | esc => mem_with_body_has_early_exit(esc) | <->)
+      | <->
+
+mem_with_has_local_var: types::Cg, String => <>
+mem_with_has_local_var = cg, name =>
+   cg.fn_var_start..?cg.vars @ i =>
+      v = cg.vars(i).expect("missing vars")
+      v.name == name | --| <+>
+   <->
+
+mem_with_body_shadows_local: types::Cg, tast::TypedExpr => <>
+mem_with_body_shadows_local = cg, te =>
+   te.kind
+      [Lambda] <->
+      [Assign a]
+         (!a.3 && mem_with_has_local_var(cg, a.0)) || mem_with_body_shadows_local(cg, a.5)
+      [Unary u] mem_with_body_shadows_local(cg, u.1)
+      [Bin b] mem_with_body_shadows_local(cg, b.1) || mem_with_body_shadows_local(cg, b.2)
+      [Member m] mem_with_body_shadows_local(cg, m.0)
+      [MemberWrite mw]
+         mem_with_body_shadows_local(cg, mw.0) || mem_with_body_shadows_local(cg, mw.3)
+      [Index ix] mem_with_body_shadows_local(cg, ix.0) || mem_with_body_shadows_local(cg, ix.1)
+      [IndexWrite iw]
+         mem_with_body_shadows_local(cg, iw.0) || mem_with_body_shadows_local(cg, iw.1) ||
+           mem_with_body_shadows_local(cg, iw.2)
+      [Call c]
+         (c.1 | r => mem_with_body_shadows_local(cg, r) | <->) ||
+           mem_with_exprs_shadows_local(cg, c.2)
+      [Block es] mem_with_exprs_shadows_local(cg, es)
+      [Record r]
+         r @ f =>
+            mem_with_body_shadows_local(cg, f.val) | --| <+>
+         <->
+      [Copy cp] mem_with_body_shadows_local(cg, cp)
+      [RamConstruct rc] (rc.2 | p => mem_with_body_shadows_local(cg, p) | <->)
+      [EnumConstruct ec] (ec.1 | p => mem_with_body_shadows_local(cg, p) | <->)
+      [Choice ch]
+         mem_with_body_shadows_local(cg, ch.0) | --| <+>
+         ch.1 @ br =>
+            mem_with_exprs_shadows_local(cg, br.case_values) | --| <+>
+            (br.pred_fn | pf => mem_with_body_shadows_local(cg, pf) | <->) | --| <+>
+            eff_b = br.body.kind [Lambda bl] bl.1 | br.body
+            mem_with_body_shadows_local(cg, eff_b) | --| <+>
+         <->
+      [Cycle cy]
+         mem_with_body_shadows_local(cg, cy.0) | --| <+>
+         eff_cy = cy.1.kind [Lambda cl] cl.1 | cy.1
+         mem_with_body_shadows_local(cg, eff_cy) | --| <+>
+         (cy.2 | esc => mem_with_body_shadows_local(cg, esc) | <->)
+      | <->
+
+mem_with_exprs_shadows_local: types::Cg, tast::TypedExprs => <>
+mem_with_exprs_shadows_local = cg, es =>
+   es @ e =>
+      mem_with_body_shadows_local(cg, e) | --| <+>
+   <->
+
+// Inline mem::with / mem::with_value / mem::escape / mem::escape_value when given a
+// nullary lambda literal without early return or outer-local shadowing, avoiding
+// outer-arena closure env and return re-boxing allocations (DVA-178).
+try_inline_mem_with_call: types::Cg, String, tast::TypedExprs => < (Addr, ast::ValueType) | >
+try_inline_mem_with_call = cg, rname, args =>
+   cg.opts.no_runtime || !cg.in_fn | --| <-->
+   is_with_val = (rname == "mem::with_value") || str::starts_with(rname, "mem::with_value$")
+   is_esc_val = (rname == "mem::escape_value") || str::starts_with(rname, "mem::escape_value$")
+   is_with = (rname == "mem::with") || is_with_val
+   is_esc = (rname == "mem::escape") || is_esc_val
+   !(is_with || is_esc) | --| <-->
+   is_void = rname ["mem::with", "mem::escape"]
+   nargs = ?args
+   ar_opt = is_with
+      |
+         nargs == 2
+            | <+ args(0).expect("missing with arena arg") +>
+            | (is_with_val && nargs == 3
+                 | <+ args(1).expect("missing with_value arena arg") +>
+                 | <-->)
+      | <-->
+   is_with && !<>(ar_opt) | --| <-->
+   cb_idx = is_with
+      | (nargs == 2 | 1 | 2)
+      | (nargs == 1 | 0 | (is_esc_val && nargs == 2 | 1 | -1))
+   cb_idx < 0 || cb_idx !< nargs | --| <-->
+   cb_expr = args(cb_idx).expect("missing with callback")
+   lam_body_opt = cb_expr.kind
+      [Lambda lam]
+         ?lam.0 == 0 && !mem_with_body_has_early_exit(lam.1) &&
+           !mem_with_body_shadows_local(cg, lam.1)
+            | <+ lam.1 +>
+            | <-->
+      | <-->
+   !<>(lam_body_opt) | --| <-->
+   set_cur_opt = types::llvm_find_function(cg.module, "dva_arena_set_current")
+   !<>(set_cur_opt) | --| <-->
+   set_cur_fn = set_cur_opt.expect("missing dva_arena_set_current")
+   atp = LLVMPointerType(runtime::arena_type(cg), 0)
+   set_cur_ty = types::fn_type1(atp, atp)
+   target_raw = ar_opt
+      | ar_e =>
+         ar_ev = main::codegen_typed_eval(cg, ar_e)
+         LLVMBuildLoad2(cg.builder, atp, ar_ev.0, "with.arena.raw")
+      | LLVMConstNull(atp)
+   prev_ar = types::call1(cg, set_cur_ty, set_cur_fn, target_raw, "with.prev.arena")
+   saved_nvars = ?cg.vars
+   saved_sa = types::g.stack_alloc_next
+   types::g.stack_alloc_next = <->
+   types::g.validated_str_vals = types::Addrs()
+   body_ev = main::codegen_typed_eval(cg, lam_body_opt.expect("missing with body"))
+   stmt::truncate_vars(cg.vars, saved_nvars)
+   types::g.stack_alloc_next = saved_sa
+   types::g.validated_str_vals = types::Addrs()
+   !stmt::block_is_terminated(cg)
+      | types::call1(cg, set_cur_ty, set_cur_fn, prev_ar, "")
+   is_void
+      | <+ (LLVMConstInt(LLVMInt64Type!, 0, 0), ast::ValueType(Unit)) +>
+      | <+ body_ev +>
+
 codegen_typed_eval_fn_call: types::Cg, String, tast::TypedExprs,
   ast::TypeInfo => (Addr, ast::ValueType)
 codegen_typed_eval_fn_call = cg, fname, args, ti =>
    want_stack = types::g.stack_alloc_next
    types::g.stack_alloc_next = <->
    rname = types::resolve_fn_name(cg, fname)
+   inlined_with = try_inline_mem_with_call(cg, rname, args)
+   <>(inlined_with) | --| inlined_with.expect("missing inlined with")
    nargs = ?args
    ct_name0 = stmt::sig_ct0_name(types::g.pstmts, rname, 0)
    ct_names = split_comma_names(ct_name0)

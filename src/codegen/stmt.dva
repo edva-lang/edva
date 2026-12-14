@@ -8403,7 +8403,7 @@ codegen_typed_eval_assign = cg, name, mut, cmp, glob, len, val, ti, new_local =>
                         | (enclosing + "$" + name + "." + str::from_int(?cg.fninfos))
                         | top_name
                      can_stack_loc_clo = is_fresh && !mut && !is_glob && cg.in_fn &&
-                       closure_var_non_escaping(cg, name)
+                       cg.in_restore_scope == 0 && closure_var_non_escaping(cg, name)
                      saved_clo_next = types::g.stack_closure_next
                      types::g.stack_closure_next = can_stack_loc_clo
                      compiled_clo = codegen_typed_compile_fn(cg, fn_sym, lam.0, lam.1, fn_ti, name)
@@ -9438,7 +9438,7 @@ codegen_typed_compile_fn = cg, name, params, body, ti, orig_name =>
    saved_fast_freeze_b = types::g.fast_freeze_builders
    types::g.fast_freeze_builders = ast::Names()
    saved_aliases_n = ?cg.fn_alias_names
-   want_stack_clo = types::g.stack_closure_next && cg.in_restore_scope == 0
+   want_stack_clo = types::g.stack_closure_next
    types::g.stack_closure_next = <->
    saved_stack_alloc = types::g.stack_alloc_next
    types::g.stack_alloc_next = <->
