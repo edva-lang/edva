@@ -1,0 +1,33 @@
+// Regression test for DVA-179: arena reset/restore poisoning under EDVA_ARENA_CHECK=1
+#use mem
+#use io
+#use libc
+
+#foreign("c")
+   c_setenv = setenv: (name: String, val: String, overwrite: i32) => i32
+
+main = !=>
+   c_setenv("EDVA_ARENA_CHECK", "1", 1i32)
+   a = mem::arena(4096)
+   p = mem::alloc(a, 32)
+   mem::set(p, 0x42, 32)
+   mark = mem::save(a)
+   q = mem::alloc(a, 32)
+   mem::set(q, 0x77, 32)
+
+   // Partial restore_to poisons only the rewound tail [mark, old_off)
+   mem::restore_to(a, mark)
+   io::out("p_after_restore=${@[p u8]}")
+   io::out("q_after_restore=${@[q u8]}")
+
+   // Full reset poisons the entire previously allocated region [0, old_off)
+   mem::reset(a)
+   io::out("p_after_reset=${@[p u8]}")
+
+   // Reuse after reset works cleanly
+   r = mem::alloc(a, 32)
+   mem::set(r, 0x11, 32)
+   io::out("r_reused=${@[r u8]}")
+   mem::destroy(a)
+
+main!
