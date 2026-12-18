@@ -1,0 +1,110 @@
+// Regression test for DVA-185: Pure-Edva TLS 1.3 client + sans-I/O server loopback
+// (ECDSA P-256 cert/key, ALPN negotiation, AES-NI fast path, zero OpenSSL linkage).
+#use io
+#use libc
+#use mem
+#use net
+#use os
+#use tls
+
+TEST_CERT = """
+   -----BEGIN CERTIFICATE-----
+   MIIBfTCCASOgAwIBAgIUKPC5jA3d08SlmgRZycm0LJF7i8MwCgYIKoZIzj0EAwIw
+   FDESMBAGA1UEAwwJbG9jYWxob3N0MB4XDTI2MTIxODE3MDUyNloXDTM2MTIxNTE3
+   MDUyNlowFDESMBAGA1UEAwwJbG9jYWxob3N0MFkwEwYHKoZIzj0CAQYIKoZIzj0D
+   AQcDQgAEVzVvrGwOSZSpcMqTJdE7oGIi8eqOmOXOlEWzRmD7zjNFk5qH3++wjlZx
+   RQZsGBcFS5ZGLqd/gYTO1Sl7+Qfpy6NTMFEwHQYDVR0OBBYEFN4CK7Xn4BqORK/d
+   8cDN3yqRS5xiMB8GA1UdIwQYMBaAFN4CK7Xn4BqORK/d8cDN3yqRS5xiMA8GA1Ud
+   EwEB/wQFMAMBAf8wCgYIKoZIzj0EAwIDSAAwRQIgPlia2NmvstZX1V7t6qGF1Uf3
+   cIHjakpMq/phX0WeYCgCIQDGpjldHcYTqW+7ZiuVmAA/LcnXeqeIvBjilFMWoJGB
+   fA==
+   -----END CERTIFICATE-----
+   """
+
+TEST_KEY = """
+   -----BEGIN PRIVATE KEY-----
+   MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgUxXotv1DjDH4cbtz
+   CHcN1SqsSAe9Yg26YF7+qPlvL7ihRANCAARXNW+sbA5JlKlwypMl0TugYiLx6o6Y
+   5c6URbNGYPvOM0WTmoff77COVnFFBmwYFwVLlkYup3+BhM7VKXv5B+nL
+   -----END PRIVATE KEY-----
+   """
+
+flush_out: Int, Builder => ()
+flush_out = fd, b =>
+   s = +b
+   ?s == 0 | --|
+   pos' = 0
+   0.. @
+      pos' !< ?s | -->
+      sent = net::send_str(fd, s(pos'..?s))
+      sent !> 0 | -->
+      pos' = pos' + sent
+
+run_server: Int, tls::ServerCtx => ()
+run_server = lfd, sc =>
+   cfd = net::tcp_accept(lfd) | _ | _err => --|
+   sess = tls::server_session_new(sc) | _ | _err => --|
+   buf = mem::zero_buf(4096)
+   replied' = <->
+   0.. @
+      n = Int(libc::read(cfd, &buf, 4096))
+      n !> 0 | -->
+      plain_out = {256}
+      net_out = {256}
+      rc = tls::session_feed(sess, &buf, n, plain_out, net_out)
+      flush_out(cfd, net_out)
+      rc < 0 | -->
+      req = +plain_out
+      (?req > 0 && !replied')
+         |
+            alpn = tls::session_alpn(sess)
+            resp = "echo:${alpn}:${req}"
+            enc_out = {256}
+            _erc = tls::session_encrypt(sess, &resp, ?resp, enc_out)
+            tls::session_shutdown(sess, enc_out)
+            flush_out(cfd, enc_out)
+            replied' = <+>
+            -->
+   tls::session_free(sess)
+   libc::close(cfd)
+   libc::close(lfd)
+
+run: () => ()
+run = !=>
+   alpns = String{}()
+   alpns += "http/1.1"
+   sc = tls::server_ctx_from_pem(TEST_CERT, TEST_KEY, alpns)
+      | _
+      | err =>
+         io::out("server_ctx failed: ${err}")
+         --|
+
+   port = 18443
+   lfd = net::tcp_listen(port, 8)
+      | _
+      | err =>
+         io::out("listen failed: ${err}")
+         --|
+
+   pid = os::fork!
+   pid == 0
+      |
+         run_server(lfd, sc)
+         libc::exit(0i32)
+
+   libc::close(lfd)
+   cfg = tls::default_config! $> tls::with_verify(<->) $> tls::with_alpn("http/1.1")
+   conn = tls::connect_with("127.0.0.1", port, cfg)
+      | _
+      | err =>
+         io::out("connect failed: ${err}")
+         --|
+   _wr = tls::write(conn, "hello-native-tls")
+   reply = tls::read_all(conn) | _ | ""
+   tls::close(conn)
+   st' = 0i32
+   _wp = libc::waitpid(i32(pid), &st', 0i32)
+   io::out("alpn: ${conn.alpn}")
+   io::out("reply: ${reply}")
+
+run!

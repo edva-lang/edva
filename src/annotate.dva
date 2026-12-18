@@ -5528,17 +5528,20 @@ is_known_intrinsic = ["%min", "%max", "%clamp", "%abs", "%shuffle",
   "%rotl", "%rotr",
   "%pow", "%sin", "%cos", "%exp2", "%log2", "%uadd_sat", "%usub_sat",
   "%fmuladd", "%memcpy", "%memmove", "%memset", "%ptrmask", "%bitcast",
-  "%to_str"]
+  "%to_str",
+  "%aesenc", "%aesenclast", "%aesdec", "%aesdeclast", "%aesimc",
+  "%aeskeygenassist", "%pclmulqdq", "%cpu_has"]
 
 expected_intrinsic_nargs: String => Int
 expected_intrinsic_nargs =
    ["%abs", "%all", "%any", "%sum", "%prod", "%sqrt",
      "%floor", "%ceil", "%trunc", "%round",
      "%popcount", "%clz", "%ctz", "%bswap", "%bitreverse",
-     "%sin", "%cos", "%exp2", "%log2", "%to_str"] 1
+     "%sin", "%cos", "%exp2", "%log2", "%to_str", "%aesimc", "%cpu_has"] 1
    ["%min", "%max", "%dot", "%copysign", "%rotl", "%rotr",
-     "%pow", "%uadd_sat", "%usub_sat", "%ptrmask", "%bitcast"] 2
-   ["%clamp", "%fma", "%fmuladd", "%memcpy", "%memmove", "%memset"] 3
+     "%pow", "%uadd_sat", "%usub_sat", "%ptrmask", "%bitcast",
+     "%aesenc", "%aesenclast", "%aesdec", "%aesdeclast", "%aeskeygenassist"] 2
+   ["%clamp", "%fma", "%fmuladd", "%memcpy", "%memmove", "%memset", "%pclmulqdq"] 3
    ["%shuffle"] 0
    | -1
 
@@ -5614,11 +5617,37 @@ memory_intrinsic_ret = ctx, ut =>
    is_nonnull = c_ut [Prim p] (p [RawPtr, Builder, Str]) | <->
    is_nonnull | unify::prim_rawptr! | unify::prim_nullable_ptr!
 
+is_u64x2_rec: unify::Ctx, unify::UType => <>
+is_u64x2_rec = ctx, ut =>
+   c = unify::canon(ctx, ut)
+   c
+      [Var] <+>
+      [Rec flds]
+         ?flds == 2 && is_integerish_ut(ctx, rec_elem(ctx, ut))
+      | <->
+
 compute_intrinsic_ret_ut: unify::Ctx, String, tast::TypedExprs,
   tast::TypedExpr, tast::TypedExpr, tast::TypedExpr => unify::UType
 compute_intrinsic_ret_ut = ctx, name, args, a0, a1, a2 =>
    name
       ["%to_str"] unify::prim_str!
+      ["%cpu_has"]
+         check_intrin_arg(ctx, name, is_str_ut(ctx, a0.ut))
+         unify::prim_flag!
+      ["%aesimc"]
+         check_intrin_arg(ctx, name, is_u64x2_rec(ctx, a0.ut))
+         a0.ut
+      ["%aesenc", "%aesenclast", "%aesdec", "%aesdeclast"]
+         check_intrin_arg(ctx, name, is_u64x2_rec(ctx, a0.ut) && is_u64x2_rec(ctx, a1.ut))
+         unify::unify(ctx, a0.ut, a1.ut)
+         a0.ut
+      ["%aeskeygenassist"]
+         check_intrin_arg(ctx, name, is_u64x2_rec(ctx, a0.ut) && is_integerish_ut(ctx, a1.ut))
+         a0.ut
+      ["%pclmulqdq"]
+         check_intrin_arg(ctx, name, is_u64x2_rec(ctx, a0.ut) && is_u64x2_rec(ctx, a1.ut) && is_integerish_ut(ctx, a2.ut))
+         unify::unify(ctx, a0.ut, a1.ut)
+         a0.ut
       ["%ptrmask"]
          check_intrin_arg(ctx, name, is_int_or_ptr_ut(ctx, a0.ut))
          check_intrin_arg(ctx, name, is_integerish_ut(ctx, a1.ut))

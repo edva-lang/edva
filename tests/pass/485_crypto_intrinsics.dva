@@ -1,0 +1,100 @@
+// Tests DVA-184: hardware crypto intrinsics (%aesenc, %aesenclast, %aesdec,
+// %aesdeclast, %aesimc, %aeskeygenassist, %pclmulqdq) and runtime %cpu_has.
+#use io
+
+#type Block (u64, u64)
+
+xor_block: Block, Block => Block
+xor_block = a, b => (a.0 .^. b.0, a.1 .^. b.1)
+
+// Standard AES-128 key expansion step using %aeskeygenassist result `kg`.
+// `kg` has RotWord(SubWord(w3)) ^ Rcon in dword 3 (top 32 bits of kg.1).
+expand_step: Block, Block => Block
+expand_step = prev, kg =>
+   // Broadcast dword 3 of kg to all 4 dwords
+   g = kg.1 .>. 32u64
+   // Shift prev left by 32, 64, 96 bits and XOR
+   w0 = prev.0 .&. 0xFFFFFFFFu64
+   w1 = prev.0 .>. 32u64
+   w2 = prev.1 .&. 0xFFFFFFFFu64
+   w3 = prev.1 .>. 32u64
+   n0 = (w0 .^. g) .&. 0xFFFFFFFFu64
+   n1 = (n0 .^. w1) .&. 0xFFFFFFFFu64
+   n2 = (n1 .^. w2) .&. 0xFFFFFFFFu64
+   n3 = (n2 .^. w3) .&. 0xFFFFFFFFu64
+   (n0 .|. (n1 .<. 32u64), n2 .|. (n3 .<. 32u64))
+
+test_aesni: () => <>
+test_aesni = !=>
+   // NIST FIPS-197 Appendix B test vector (little-endian 64-bit lanes):
+   // Key: 0001020304050607 08090a0b0c0d0e0f
+   // PT:  0011223344556677 8899aabbccddeeff
+   // CT:  69c4e0d86a7b0430 d8cdb78070b4c55a
+   k0 = Block(0x0706050403020100u64, 0x0f0e0d0c0b0a0908u64)
+   k1 = expand_step(k0, %aeskeygenassist(k0, 0x01))
+   k2 = expand_step(k1, %aeskeygenassist(k1, 0x02))
+   k3 = expand_step(k2, %aeskeygenassist(k2, 0x04))
+   k4 = expand_step(k3, %aeskeygenassist(k3, 0x08))
+   k5 = expand_step(k4, %aeskeygenassist(k4, 0x10))
+   k6 = expand_step(k5, %aeskeygenassist(k5, 0x20))
+   k7 = expand_step(k6, %aeskeygenassist(k6, 0x40))
+   k8 = expand_step(k7, %aeskeygenassist(k7, 0x80))
+   k9 = expand_step(k8, %aeskeygenassist(k8, 0x1b))
+   k10 = expand_step(k9, %aeskeygenassist(k9, 0x36))
+
+   pt = Block(0x7766554433221100u64, 0xffeeddccbbaa9988u64)
+   s0 = xor_block(pt, k0)
+   s1 = %aesenc(s0, k1)
+   s2 = %aesenc(s1, k2)
+   s3 = %aesenc(s2, k3)
+   s4 = %aesenc(s3, k4)
+   s5 = %aesenc(s4, k5)
+   s6 = %aesenc(s5, k6)
+   s7 = %aesenc(s6, k7)
+   s8 = %aesenc(s7, k8)
+   s9 = %aesenc(s8, k9)
+   ct = %aesenclast(s9, k10)
+
+   exp_lo = 0x30047b6ad8e0c469u64
+   exp_hi = 0x5ac5b47080b7cdd8u64
+   enc_ok = ct.0 == exp_lo && ct.1 == exp_hi
+
+   // Decrypt back using %aesimc + %aesdec + %aesdeclast
+   d0 = xor_block(ct, k10)
+   d1 = %aesdec(d0, %aesimc(k9))
+   d2 = %aesdec(d1, %aesimc(k8))
+   d3 = %aesdec(d2, %aesimc(k7))
+   d4 = %aesdec(d3, %aesimc(k6))
+   d5 = %aesdec(d4, %aesimc(k5))
+   d6 = %aesdec(d5, %aesimc(k4))
+   d7 = %aesdec(d6, %aesimc(k3))
+   d8 = %aesdec(d7, %aesimc(k2))
+   d9 = %aesdec(d8, %aesimc(k1))
+   dec = %aesdeclast(d9, k0)
+   dec_ok = dec.0 == pt.0 && dec.1 == pt.1
+
+   enc_ok && dec_ok
+
+test_pclmul: () => <>
+test_pclmul = !=>
+   // Carryless multiply: (x^2 + 1) * (x + 1) = x^3 + x^2 + x + 1 -> 0b101 * 0b11 = 0b1111 = 15
+   a = Block(5u64, 0x8000000000000000u64)
+   b = Block(3u64, 0x8000000000000000u64)
+   p_lo = %pclmulqdq(a, b, 0x00)
+   // High*High: 2^63 * 2^63 = 2^126 -> hi lane bit 62 (0x4000000000000000)
+   p_hi = %pclmulqdq(a, b, 0x11)
+   p_lo.0 == 15u64 && p_lo.1 == 0u64 && p_hi.0 == 0u64 && p_hi.1 == 0x4000000000000000u64
+
+main = !=>
+   has_bad = %cpu_has("nonexistent_feature")
+   !has_bad | io::out("unknown: false")
+   (#arch == "x86_64" && %cpu_has("aes"))
+      |
+         test_aesni! | io::out("aesni: ok") | io::out("aesni: FAIL")
+      | io::out("aesni: ok")
+   (#arch == "x86_64" && %cpu_has("pclmul"))
+      |
+         test_pclmul! | io::out("pclmul: ok") | io::out("pclmul: FAIL")
+      | io::out("pclmul: ok")
+
+main!

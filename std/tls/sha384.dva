@@ -1,0 +1,177 @@
+// src/sha384.dva — SHA-384, HMAC-SHA384, and HKDF-SHA384 (RFC 6234 / RFC 5869).
+// Uses the SHA-512 compression function with FIPS 180-4 SHA-384 initial hash values
+// and 48-byte (384-bit) output truncation.
+
+#public
+   // Computes the raw 48-byte SHA-384 digest of `msg`.
+   sha384_bytes: String => String
+   sha384_bytes = msg =>
+      padded = pad_md128(msg)
+      h0' = 0xcbbb9d5dc1059ed8u64
+      h1' = 0x629a292a367cd507u64
+      h2' = 0x9159015a3070dd17u64
+      h3' = 0x152fecd8f70e5939u64
+      h4' = 0x67332667ffc00b31u64
+      h5' = 0x8eb44a8768581511u64
+      h6' = 0xdb0c2e0d64f98fa7u64
+      h7' = 0x47b5481dbefa4fa4u64
+
+      w = u64{}()
+      80 @
+         w += 0u64
+
+      blocks = ?padded / 128
+      blocks @ blk =>
+         base = blk * 128
+         16 @ i =>
+            w(i) = read_u64_be(padded, base + i * 8) !| _
+         16..80 @ i =>
+            w15 = w(i - 15) |_| 0u64
+            w2 = w(i - 2) |_| 0u64
+            s0 = rotr64(w15, 1u64) .^. rotr64(w15, 8u64) .^. (w15 .>. 7u64)
+            s1 = rotr64(w2, 19u64) .^. rotr64(w2, 61u64) .^. (w2 .>. 6u64)
+            nw = (w(i - 16) |_| 0u64) + s0 + (w(i - 7) |_| 0u64) + s1
+            w(i) = nw !| _
+         a' = h0'
+         b' = h1'
+         c' = h2'
+         d' = h3'
+         e' = h4'
+         f' = h5'
+         g' = h6'
+         h' = h7'
+         80 @ i =>
+            big_s1 = rotr64(e', 14u64) .^. rotr64(e', 18u64) .^. rotr64(e', 41u64)
+            ch = (e' .&. f') .^. ((.!. e') .&. g')
+            temp1 = h' + big_s1 + ch + SHA512_K(i) + (w(i) |_| 0u64)
+            big_s0 = rotr64(a', 28u64) .^. rotr64(a', 34u64) .^. rotr64(a', 39u64)
+            maj = (a' .&. b') .^. (a' .&. c') .^. (b' .&. c')
+            temp2 = big_s0 + maj
+            h' = g'
+            g' = f'
+            f' = e'
+            e' = d' + temp1
+            d' = c'
+            c' = b'
+            b' = a'
+            a' = temp1 + temp2
+         h0' = h0' + a'
+         h1' = h1' + b'
+         h2' = h2' + c'
+         h3' = h3' + d'
+         h4' = h4' + e'
+         h5' = h5' + f'
+         h6' = h6' + g'
+         h7' = h7' + h'
+
+      out = {48}
+      write_u64_be(out, h0')
+      write_u64_be(out, h1')
+      write_u64_be(out, h2')
+      write_u64_be(out, h3')
+      write_u64_be(out, h4')
+      write_u64_be(out, h5')
+      +out
+
+   // Computes the raw 48-byte HMAC-SHA384 digest of `msg` under `key`.
+   hmac_sha384_bytes: String, String => String
+   hmac_sha384_bytes = key, msg =>
+      k = ?key > 128 | sha384_bytes(key) | key
+      ipad = {128 + ?msg}
+      opad = {128 + 48}
+      128 @ i =>
+         kb = i < ?k | (k(i) .&. 0xFF) | 0
+         ipad += kb .^. 0x36
+         opad += kb .^. 0x5c
+      ipad += msg
+      inner = sha384_bytes(+ipad)
+      opad += inner
+      sha384_bytes(+opad)
+
+   hkdf_extract_sha384: String, String => String
+   hkdf_extract_sha384 = salt, ikm =>
+      s = ?salt > 0 | salt |
+         z = {48}
+         48 @
+            z += 0
+         +z
+      hmac_sha384_bytes(s, ikm)
+
+   hkdf_expand_sha384: String, String, Int => < String | String >
+   hkdf_expand_sha384 = prk, info, length =>
+      (length < 0 || length > 255 * 48) | --| <- "HKDF-SHA384 output length out of range" +>
+      n = (length + 47) / 48
+      okm = {n * 48}
+      t_prev' = ++""
+      1..(n + 1) @ i =>
+         inp = {?t_prev' + ?info + 1}
+         inp += t_prev'
+         inp += info
+         inp += i .&. 0xFF
+         t_prev' = hmac_sha384_bytes(prk, +inp)
+         okm += t_prev'
+      full = +okm
+      <+ full(0..length) ->
+
+#private
+
+   rotr64: u64, u64 => u64
+   rotr64 = x, n =>
+      (x .>. n) .|. (x .<. (64u64 - n))
+
+   read_u64_be: String, Int => u64
+   read_u64_be = s, off =>
+      b0 = u64(s(off) .&. 0xFF) .<. 56u64
+      b1 = u64(s(off + 1) .&. 0xFF) .<. 48u64
+      b2 = u64(s(off + 2) .&. 0xFF) .<. 40u64
+      b3 = u64(s(off + 3) .&. 0xFF) .<. 32u64
+      b4 = u64(s(off + 4) .&. 0xFF) .<. 24u64
+      b5 = u64(s(off + 5) .&. 0xFF) .<. 16u64
+      b6 = u64(s(off + 6) .&. 0xFF) .<. 8u64
+      b7 = u64(s(off + 7) .&. 0xFF)
+      b0 .|. b1 .|. b2 .|. b3 .|. b4 .|. b5 .|. b6 .|. b7
+
+   write_u64_be: Builder, u64 => ()
+   write_u64_be = b, v =>
+      8 @ i =>
+         shift = u64((7 - i) * 8)
+         b += Int((v .>. shift) .&. 0xFFu64)
+
+   pad_md128: String => String
+   pad_md128 = msg =>
+      mlen = ?msg
+      bit_len = u64(mlen) * 8u64
+      rem = (mlen + 1) % 128
+      pad_zeros = rem !> 112 | (112 - rem) | (240 - rem)
+      out = {mlen + 1 + pad_zeros + 16}
+      out += msg
+      out += 0x80
+      pad_zeros @
+         out += 0
+      8 @
+         out += 0
+      write_u64_be(out, bit_len)
+      +out
+
+   SHA512_K = (
+      0x428a2f98d728ae22u64, 0x7137449123ef65cdu64, 0xb5c0fbcfec4d3b2fu64, 0xe9b5dba58189dbbcu64,
+      0x3956c25bf348b538u64, 0x59f111f1b605d019u64, 0x923f82a4af194f9bu64, 0xab1c5ed5da6d8118u64,
+      0xd807aa98a3030242u64, 0x12835b0145706fbeu64, 0x243185be4ee4b28cu64, 0x550c7dc3d5ffb4e2u64,
+      0x72be5d74f27b896fu64, 0x80deb1fe3b1696b1u64, 0x9bdc06a725c71235u64, 0xc19bf174cf692694u64,
+      0xe49b69c19ef14ad2u64, 0xefbe4786384f25e3u64, 0x0fc19dc68b8cd5b5u64, 0x240ca1cc77ac9c65u64,
+      0x2de92c6f592b0275u64, 0x4a7484aa6ea6e483u64, 0x5cb0a9dcbd41fbd4u64, 0x76f988da831153b5u64,
+      0x983e5152ee66dfabu64, 0xa831c66d2db43210u64, 0xb00327c898fb213fu64, 0xbf597fc7beef0ee4u64,
+      0xc6e00bf33da88fc2u64, 0xd5a79147930aa725u64, 0x06ca6351e003826fu64, 0x142929670a0e6e70u64,
+      0x27b70a8546d22ffcu64, 0x2e1b21385c26c926u64, 0x4d2c6dfc5ac42aedu64, 0x53380d139d95b3dfu64,
+      0x650a73548baf63deu64, 0x766a0abb3c77b2a8u64, 0x81c2c92e47edaee6u64, 0x92722c851482353bu64,
+      0xa2bfe8a14cf10364u64, 0xa81a664bbc423001u64, 0xc24b8b70d0f89791u64, 0xc76c51a30654be30u64,
+      0xd192e819d6ef5218u64, 0xd69906245565a910u64, 0xf40e35855771202au64, 0x106aa07032bbd1b8u64,
+      0x19a4c116b8d2d0c8u64, 0x1e376c085141ab53u64, 0x2748774cdf8eeb99u64, 0x34b0bcb5e19b48a8u64,
+      0x391c0cb3c5c95a63u64, 0x4ed8aa4ae3418acbu64, 0x5b9cca4f7763e373u64, 0x682e6ff3d6b2b8a3u64,
+      0x748f82ee5defb2fcu64, 0x78a5636f43172f60u64, 0x84c87814a1f0ab72u64, 0x8cc702081a6439ecu64,
+      0x90befffa23631e28u64, 0xa4506cebde82bde9u64, 0xbef9a3f7b2c67915u64, 0xc67178f2e372532bu64,
+      0xca273eceea26619cu64, 0xd186b8c721c0c207u64, 0xeada7dd6cde0eb1eu64, 0xf57d4f7fee6ed178u64,
+      0x06f067aa72176fbau64, 0x0a637dc5a2c898a6u64, 0x113f9804bef90daeu64, 0x1b710b35131c471bu64,
+      0x28db77f523047d84u64, 0x32caab7b40c72493u64, 0x3c9ebe0a15c9bebcu64, 0x431d67c49c100d4cu64,
+      0x4cc5d4becb3e42b6u64, 0x597f299cfc657e2au64, 0x5fcb6fab3ad6faecu64, 0x6c44198c4a475817u64
+   )

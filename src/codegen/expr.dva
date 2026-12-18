@@ -9190,10 +9190,134 @@ codegen_typed_eval_intrinsic = cg, fname, args, ti =>
          res = call_fn2(cg, fty, fn, raw_p, mask_val, "ptrmask")
          ev0.1 [RawPtr] | match::check_nonnull_addr(cg, res, <->)
          (res, ev0.1)
+      ["%cpu_has"]
+         codegen_eval_cpu_has(cg, args)
+      ["%aesenc", "%aesenclast", "%aesdec", "%aesdeclast", "%aesimc", "%aeskeygenassist", "%pclmulqdq"]
+         codegen_eval_crypto_intrinsic(cg, fname, args, ti, ev0, ev1)
       ["%bitcast"]
          codegen_eval_bitcast(cg, ev1, ti1, ti)
       |
          codegen_eval_math_intrinsic(cg, fname, args, ti, ev0, ev1, ev2)
+
+add_fn_target_feature: types::Cg, String => ()
+add_fn_target_feature = cg, feat =>
+   bb = LLVMGetInsertBlock(cg.builder)
+   fn = LLVMGetBasicBlockParent(bb)
+   same_fn = types::g.cur_feat_fn | f => Int(f) == Int(fn) | <->
+   same_fn
+      |
+         !str::contains(types::g.cur_feat_str, feat)
+            | types::g.cur_feat_str = "${types::g.cur_feat_str},${feat}"
+      |
+         types::g.cur_feat_fn = <+ fn +>
+         types::g.cur_feat_str = feat
+   LLVMRemoveStringAttributeAtIndex(fn, -1, "target-features", 15)
+   attr = LLVMCreateStringAttribute(LLVMGetGlobalContext!, "target-features", 15, types::g.cur_feat_str, ?types::g.cur_feat_str)
+   LLVMAddAttributeAtIndex(fn, -1, attr)
+
+codegen_eval_cpu_has: types::Cg, tast::TypedExprs => (Addr, ast::ValueType)
+codegen_eval_cpu_has = cg, args =>
+   i1t = LLVMInt1Type!
+   feat = ?args > 0
+      |
+         a0 = args(0).expect("missing args")
+         a0.kind [LitStr s] s | ""
+      | ""
+   triple = cg.opts.target_triple
+   is_x86_64 = str::starts_with(triple, "x86_64")
+   is_aarch64 = str::starts_with(triple, "aarch64") || str::starts_with(triple, "arm64")
+   is_linux = str::contains(triple, "linux")
+   is_x86_64
+      |
+         // (leaf, reg_idx: 0=eax,1=ebx,2=ecx,3=edx, bitmask)
+         spec = feat
+            ["aes"]    (1, 2, 0x02000000)
+            ["pclmul"] (1, 2, 0x00000002)
+            ["sse4.2"] (1, 2, 0x00100000)
+            ["avx"]    (1, 2, 0x10000000)
+            ["avx2"]   (7, 1, 0x00000020)
+            ["sha"]    (7, 1, 0x20000000)
+            | (-1, 0, 0)
+         spec.0 < 0 | --| (LLVMConstInt(i1t, 0, 0), ast::ValueType(Flag))
+         i32t = LLVMInt32Type!
+         ret_elems = (i32t, i32t, i32t, i32t)
+         ret_st = LLVMStructType(&ret_elems, 4, 0)
+         fty = intrin_fn_type2(ret_st, i32t, i32t)
+         asm_str = "  xchgq %rbx, \${1:q}\n  cpuid\n  xchgq %rbx, \${1:q}"
+         c_str = "={ax},=r,={cx},={dx},0,2,~{dirflag},~{fpsr},~{flags}"
+         asm_val = LLVMGetInlineAsm(fty, asm_str, ?asm_str, c_str, ?c_str, 0, 0, 0, 0)
+         call_res = call_fn2(cg, fty, asm_val, LLVMConstInt(i32t, spec.0, 0), LLVMConstInt(i32t, 0, 0), "cpuid")
+         reg_val = LLVMBuildExtractValue(cg.builder, call_res, spec.1, "cpuid.reg")
+         mask = LLVMConstInt(i32t, spec.2, 0)
+         masked = LLVMBuildAnd(cg.builder, reg_val, mask, "cpuid.bit")
+         res = LLVMBuildICmp(cg.builder, 33, masked, LLVMConstInt(i32t, 0, 0), "cpu.has")
+         --| (res, ast::ValueType(Flag))
+   (is_aarch64 && is_linux)
+      |
+         feat == "neon" | --| (LLVMConstInt(i1t, 1, 0), ast::ValueType(Flag))
+         hwmask = feat
+            ["aes"]    8
+            ["pclmul"] 16
+            ["pmull"]  16
+            ["sha"]    32
+            | 0
+         hwmask == 0 | --| (LLVMConstInt(i1t, 0, 0), ast::ValueType(Flag))
+         i64t = LLVMInt64Type!
+         fty = types::fn_type1(i64t, i64t)
+         fn = get_or_add_intrinsic(cg, "getauxval", fty)
+         hwcap = call_fn1(cg, fty, fn, LLVMConstInt(i64t, 16, 0), "hwcap")
+         masked = LLVMBuildAnd(cg.builder, hwcap, LLVMConstInt(i64t, hwmask, 0), "hwcap.bit")
+         res = LLVMBuildICmp(cg.builder, 33, masked, LLVMConstInt(i64t, 0, 0), "cpu.has")
+         --| (res, ast::ValueType(Flag))
+   (LLVMConstInt(i1t, 0, 0), ast::ValueType(Flag))
+
+codegen_eval_crypto_intrinsic: types::Cg, String, tast::TypedExprs, ast::TypeInfo,
+  (Addr, ast::ValueType), (Addr, ast::ValueType) => (Addr, ast::ValueType)
+codegen_eval_crypto_intrinsic = cg, fname, args, ti, ev0, ev1 =>
+   i64t = LLVMInt64Type!
+   i8t = LLVMInt8Type!
+   vec_ty = codegen_vector_type(i64t, 2)
+   is_x86_64 = str::starts_with(cg.opts.target_triple, "x86_64")
+   !is_x86_64
+      | --| store_rec_vec(cg, LLVMConstNull(vec_ty), ti, i64t, ast::ValueType(U64), 2)
+   v0 = load_rec_vec(cg, ev0.0, i64t, ast::ValueType(U64), 2)
+   fname
+      ["%aesenc", "%aesenclast", "%aesdec", "%aesdeclast"]
+         add_fn_target_feature(cg, "+aes")
+         v1 = load_rec_vec(cg, ev1.0, i64t, ast::ValueType(U64), 2)
+         iname = fname
+            ["%aesenc"]     "llvm.x86.aesni.aesenc"
+            ["%aesenclast"] "llvm.x86.aesni.aesenclast"
+            ["%aesdec"]     "llvm.x86.aesni.aesdec"
+            |               "llvm.x86.aesni.aesdeclast"
+         fty = intrin_fn_type2(vec_ty, vec_ty, vec_ty)
+         fn = get_or_add_intrinsic(cg, iname, fty)
+         res = call_fn2(cg, fty, fn, v0, v1, "aesni")
+         store_rec_vec(cg, res, ti, i64t, ast::ValueType(U64), 2)
+      ["%aesimc"]
+         add_fn_target_feature(cg, "+aes")
+         fty = types::fn_type1(vec_ty, vec_ty)
+         fn = get_or_add_intrinsic(cg, "llvm.x86.aesni.aesimc", fty)
+         res = call_fn1(cg, fty, fn, v0, "aesimc")
+         store_rec_vec(cg, res, ti, i64t, ast::ValueType(U64), 2)
+      ["%aeskeygenassist"]
+         add_fn_target_feature(cg, "+aes")
+         imm_te = args(1).expect("missing args")
+         imm = imm_te.kind [LitInt iv] iv | 0
+         fty = intrin_fn_type2(vec_ty, vec_ty, i8t)
+         fn = get_or_add_intrinsic(cg, "llvm.x86.aesni.aeskeygenassist", fty)
+         res = call_fn2(cg, fty, fn, v0, LLVMConstInt(i8t, imm, 0), "aeskeygen")
+         store_rec_vec(cg, res, ti, i64t, ast::ValueType(U64), 2)
+      |
+         add_fn_target_feature(cg, "+pclmul")
+         v1 = load_rec_vec(cg, ev1.0, i64t, ast::ValueType(U64), 2)
+         imm_te = args(2).expect("missing args")
+         imm = imm_te.kind [LitInt iv] iv | 0
+         parr = (vec_ty, vec_ty, i8t)
+         fty = LLVMFunctionType(vec_ty, &parr, 3, 0)
+         fn = get_or_add_intrinsic(cg, "llvm.x86.pclmulqdq", fty)
+         res = call_fn3(cg, fty, fn, v0, v1, LLVMConstInt(i8t, imm, 0), "pclmul")
+         store_rec_vec(cg, res, ti, i64t, ast::ValueType(U64), 2)
 
 codegen_eval_legacy_intrinsic: types::Cg, ast::CallExpr => (Addr, ast::ValueType)
 codegen_eval_legacy_intrinsic = cg, t =>

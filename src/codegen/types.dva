@@ -302,7 +302,9 @@ param_clo_tys: Addrs,
    analyzing_str_header: <> = <->,
    cstr_sbuf_fn: < Addr | > = <-->,
    cstr_sbufs: Addrs = Addrs(),
-   cstr_sbuf_depth: Int = 0
+   cstr_sbuf_depth: Int = 0,
+   cur_feat_fn: < Addr | > = <-->,
+   cur_feat_str: String = ""
 )
 
 ::g = GlobalState(

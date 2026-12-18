@@ -1,0 +1,341 @@
+// src/bigint.dva — Arbitrary-precision unsigned integers (base 2^30 limbs) for RSA & ECC.
+
+#public
+   #type Ordering < Less, Equal, Greater >
+
+   #type BigInt (
+      limbs: Int{}
+   )
+
+   BASE = 1073741824 // 2^30
+   MASK = 0x3FFFFFFF // 2^30 - 1
+
+   zero: () => BigInt
+   zero = !=>
+      BigInt(Int{}())
+
+   one: () => BigInt
+   one = !=>
+      a = Int{}()
+      a += 1
+      BigInt(a)
+
+   from_u64: Int => BigInt
+   from_u64 = v =>
+      v !> 0 | --| zero!
+      a = Int{}()
+      cur' = v
+      0.. @
+         cur' == 0 | -->
+         a += cur' .&. MASK
+         cur' = cur' .>. 30
+      BigInt(a)
+
+   is_zero: BigInt => <>
+   is_zero = a =>
+      ?a.limbs == 0
+
+   is_even: BigInt => <>
+   is_even = a =>
+      ?a.limbs == 0 |+>
+      (limb(a.limbs, 0) .&. 1) == 0
+
+   bit_len: BigInt => Int
+   bit_len = a =>
+      n = ?a.limbs
+      n == 0 | --| 0
+      top' = limb(a.limbs, n - 1)
+      bits' = (n - 1) * 30
+      0.. @
+         top' == 0 | -->
+         bits' = bits' + 1
+         top' = top' .>. 1
+      bits'
+
+   get_bit: BigInt, Int => Int
+   get_bit = a, idx =>
+      idx < 0 | --| 0
+      limb_i = idx / 30
+      limb_i !< ?a.limbs | --| 0
+      (limb(a.limbs, limb_i) .>. (idx % 30)) .&. 1
+
+   from_be_bytes: String => BigInt
+   from_be_bytes = bytes =>
+      n = ?bytes
+      n == 0 | --| zero!
+      // Skip leading zeros
+      start' = 0
+      0..n @ i =>
+         (bytes(i) .&. 0xFF) != 0
+            |
+               start' = i
+               -->
+         i == n - 1 | start' = n
+      start' !< n | --| zero!
+      eff_bytes = n - start'
+      total_bits = eff_bytes * 8
+      num_limbs = (total_bits + 29) / 30
+      limbs = Int{}()
+      num_limbs @
+         limbs += 0
+      // Pack from LSB (end of bytes) to MSB
+      bit_pos' = 0
+      eff_bytes @ k =>
+         b = bytes(n - 1 - k) .&. 0xFF
+         limb_i = bit_pos' / 30
+         bit_off = bit_pos' % 30
+         cur = limb(limbs, limb_i)
+         nv = cur .|. ((b .<. bit_off) .&. MASK)
+         set_limb(limbs, limb_i, nv)
+         bit_off > 22
+            |
+               spill = b .>. (30 - bit_off)
+               spill > 0 | set_limb(limbs, limb_i + 1, limb(limbs, limb_i + 1) .|. spill)
+         bit_pos' = bit_pos' + 8
+      trim(limbs)
+
+   to_be_bytes: BigInt, Int => String
+   to_be_bytes = a, min_len =>
+      bl = bit_len(a)
+      raw_len = (bl + 7) / 8
+      out_len = %max(raw_len, min_len)
+      out_len == 0 | --| ""
+      buf = {out_len}
+      out_len @ i =>
+         byte_idx = out_len - 1 - i
+         bit_pos = byte_idx * 8
+         limb_i = bit_pos / 30
+         bit_off = bit_pos % 30
+         lo = limb(a.limbs, limb_i)
+         hi = limb(a.limbs, limb_i + 1)
+         v = (lo .>. bit_off) .&. 0xFF
+         val = bit_off > 22
+            | v .|. ((hi .<. (30 - bit_off)) .&. 0xFF)
+            | v
+         buf += val
+      +buf
+
+   cmp: BigInt, BigInt => Ordering
+   cmp = a, b =>
+      na = ?a.limbs
+      nb = ?b.limbs
+      na != nb | --| (na < nb | Less | Greater)
+      na @ k =>
+         idx = na - 1 - k
+         va = limb(a.limbs, idx)
+         vb = limb(b.limbs, idx)
+         va != vb | --| (va < vb | Less | Greater)
+      Equal
+
+   eq: BigInt, BigInt => <>
+   eq = a, b =>
+      cmp(a, b) [Equal]
+
+   lt: BigInt, BigInt => <>
+   lt = a, b =>
+      cmp(a, b) [Less]
+
+   le: BigInt, BigInt => <>
+   le = a, b =>
+      cmp(a, b) [Less, Equal]
+
+   gt: BigInt, BigInt => <>
+   gt = a, b =>
+      cmp(a, b) [Greater]
+
+   ge: BigInt, BigInt => <>
+   ge = a, b =>
+      cmp(a, b) [Greater, Equal]
+
+   add: BigInt, BigInt => BigInt
+   add = a, b =>
+      na = ?a.limbs
+      nb = ?b.limbs
+      n = %max(na, nb)
+      out = Int{}()
+      carry' = 0
+      n @ i =>
+         va = limb(a.limbs, i)
+         vb = limb(b.limbs, i)
+         s = va + vb + carry'
+         out += s .&. MASK
+         carry' = s .>. 30
+      carry' > 0 | out += carry'
+      trim(out)
+
+   sub: BigInt, BigInt => BigInt
+   sub = a, b =>
+      lt(a, b) | --| zero!
+      na = ?a.limbs
+      nb = ?b.limbs
+      out = Int{}()
+      borrow' = 0
+      na @ i =>
+         va = limb(a.limbs, i)
+         vb = limb(b.limbs, i)
+         d = va - vb - borrow'
+         d < 0
+            |
+               out += d + BASE
+               borrow' = 1
+            |
+               out += d
+               borrow' = 0
+      trim(out)
+
+   mul: BigInt, BigInt => BigInt
+   mul = a, b =>
+      na = ?a.limbs
+      nb = ?b.limbs
+      (na == 0 || nb == 0) | --| zero!
+      out = Int{}()
+      (na + nb) @
+         out += 0
+      na @ i =>
+         va = limb(a.limbs, i)
+         va != 0
+            |
+               carry' = 0
+               nb @ j =>
+                  prod = va * limb(b.limbs, j) + limb(out, i + j) + carry'
+                  set_limb(out, i + j, prod .&. MASK)
+                  carry' = prod .>. 30
+               set_limb(out, i + nb, limb(out, i + nb) + carry')
+      trim(out)
+
+   div_rem: BigInt, BigInt => (BigInt, BigInt)
+   div_rem = a, b =>
+      is_zero(b) | --| (zero!, zero!)
+      cmp(a, b)
+         [Less] --| (zero!, a)
+         [Equal] --| (one!, zero!)
+      bl = bit_len(a)
+      q_limbs = Int{}()
+      ((bl + 29) / 30) @
+         q_limbs += 0
+      r = Int{}()
+      bl @ k =>
+         bit_i = bl - 1 - k
+         bit = get_bit(a, bit_i)
+         shl1_in_place(r, bit)
+         cmp_limbs(r, b.limbs) [Greater, Equal]
+            |
+               sub_in_place(r, b.limbs)
+               qi = bit_i / 30
+               set_limb(q_limbs, qi, limb(q_limbs, qi) .|. (1 .<. (bit_i % 30)))
+      (trim(q_limbs), trim(r))
+
+   mod: BigInt, BigInt => BigInt
+   mod = a, m =>
+      is_zero(m) | --| zero!
+      cmp(a, m)
+         [Less] --| a
+         [Equal] --| zero!
+      bl = bit_len(a)
+      r = Int{}()
+      bl @ k =>
+         bit_i = bl - 1 - k
+         shl1_in_place(r, get_bit(a, bit_i))
+         cmp_limbs(r, m.limbs) [Greater, Equal] | sub_in_place(r, m.limbs)
+      trim(r)
+
+   add_mod: BigInt, BigInt, BigInt => BigInt
+   add_mod = a, b, m =>
+      s = add(a, b)
+      ge(s, m) | sub(s, m) | s
+
+   sub_mod: BigInt, BigInt, BigInt => BigInt
+   sub_mod = a, b, m =>
+      ge(a, b) | sub(a, b) | sub(add(a, m), b)
+
+   mul_mod: BigInt, BigInt, BigInt => BigInt
+   mul_mod = a, b, m =>
+      mod(mul(a, b), m)
+
+   pow_mod: BigInt, BigInt, BigInt => BigInt
+   pow_mod = base, exp, m =>
+      is_zero(m) | --| zero!
+      eq(m, one!) | --| zero!
+      res' = one!
+      b' = mod(base, m)
+      ebits = bit_len(exp)
+      ebits @ i =>
+         get_bit(exp, i) == 1 | res' = mul_mod(res', b', m)
+         (i + 1) < ebits | b' = mul_mod(b', b', m)
+      res'
+
+   // Modular inverse for prime modulus `p`: a^(p-2) mod p (Fermat's little theorem).
+   inv_mod_prime: BigInt, BigInt => BigInt
+   inv_mod_prime = a, p =>
+      two = from_u64(2)
+      pow_mod(a, sub(p, two), p)
+
+#private
+
+   limb: Int{}, Int => Int
+   limb = xs, i =>
+      xs(i) |_| 0
+
+   set_limb: Int{}, Int, Int => ()
+   set_limb = xs, i, v =>
+      xs(i) = v !| _
+
+   eff_len: Int{} => Int
+   eff_len = xs =>
+      len' = ?xs
+      0.. @
+         len' == 0 | -->
+         limb(xs, len' - 1) != 0 | -->
+         len' = len' - 1
+      len'
+
+   trim: Int{} => BigInt
+   trim = limbs =>
+      len = eff_len(limbs)
+      len == ?limbs | --| BigInt(limbs)
+      out = Int{}()
+      len @ i =>
+         out += limb(limbs, i)
+      BigInt(out)
+
+   shl1_in_place: Int{}, Int => ()
+   shl1_in_place = r, carry_in =>
+      n = eff_len(r)
+      carry' = carry_in
+      n @ i =>
+         v = (limb(r, i) .<. 1) .|. carry'
+         set_limb(r, i, v .&. MASK)
+         carry' = v .>. 30
+      carry' > 0
+         |
+            n < ?r
+               | set_limb(r, n, carry')
+               | r += carry'
+
+   cmp_limbs: Int{}, Int{} => Ordering
+   cmp_limbs = a, b =>
+      na = eff_len(a)
+      nb = eff_len(b)
+      na != nb | --| (na < nb | Less | Greater)
+      na @ k =>
+         idx = na - 1 - k
+         va = limb(a, idx)
+         vb = limb(b, idx)
+         va != vb | --| (va < vb | Less | Greater)
+      Equal
+
+   sub_in_place: Int{}, Int{} => ()
+   sub_in_place = a, b =>
+      na = eff_len(a)
+      borrow' = 0
+      na @ i =>
+         va = limb(a, i)
+         vb = limb(b, i)
+         d = va - vb - borrow'
+         d < 0
+            |
+               set_limb(a, i, d + BASE)
+               borrow' = 1
+            |
+               set_limb(a, i, d)
+               borrow' = 0

@@ -299,6 +299,8 @@
    LLVMGetEnumAttributeKindForName: (Name: String, SLen: Int) => Int
    LLVMCreateEnumAttribute: (C: Addr, KindID: Int, Val: Int) => Addr
    LLVMAddAttributeAtIndex: (F: Addr, Idx: Int, A: Addr) => ()
+   LLVMRemoveStringAttributeAtIndex: (F: Addr, Idx: Int, K: String, KLen: Int) => ()
+   LLVMGetInlineAsm: (Ty: Addr, AsmString: String, AsmStringSize: Int, Constraints: String, ConstraintsSize: Int, HasSideEffects: Int, IsAlignStack: Int, Dialect: Int, CanThrow: Int) => Addr
    LLVMGetMDKindIDInContext: (C: Addr, Name: String, SLen: Int) => Int
    LLVMValueAsMetadata: (Val: Addr) => Addr
    LLVMMDNodeInContext2: (C: Addr, MDs: < Addr | >, Count: Int) => Addr

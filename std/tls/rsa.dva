@@ -1,0 +1,328 @@
+// src/rsa.dva — RSA key parsing (PKCS#1 / PKCS#8 / SPKI PEM & DER) and
+// RSASSA-PKCS1-v1_5 signing & verification + RSASSA-PSS verification (RFC 8017).
+
+#use crypto
+#use ./asn1
+#use ./bigint
+#use ./sha384
+
+#public
+   #type HashAlg < Sha256, Sha384, Sha512 >
+
+   #type PrivateKey (
+      n: bigint::BigInt,
+      e: bigint::BigInt,
+      d: bigint::BigInt,
+      p: bigint::BigInt,
+      q: bigint::BigInt,
+      dp: bigint::BigInt,
+      dq: bigint::BigInt,
+      qinv: bigint::BigInt
+   )
+
+   #type PublicKey (
+      n: bigint::BigInt,
+      e: bigint::BigInt
+   )
+
+   // Parses a PKCS#1 DER-encoded RSAPrivateKey.
+   parse_pkcs1_private_key_der: String => < PrivateKey | String >
+   parse_pkcs1_private_key_der = der =>
+      seq = asn1::expect_tag(der, 0, asn1::TAG_SEQ)--!
+      c = seq.content
+      ver_e = asn1::expect_tag(c, 0, asn1::TAG_INT)--!
+      n_e = asn1::expect_tag(c, ver_e.next, asn1::TAG_INT)--!
+      e_e = asn1::expect_tag(c, n_e.next, asn1::TAG_INT)--!
+      d_e = asn1::expect_tag(c, e_e.next, asn1::TAG_INT)--!
+      n = bigint::from_be_bytes(asn1::parse_uint_bytes(n_e.content)--!)
+      e = bigint::from_be_bytes(asn1::parse_uint_bytes(e_e.content)--!)
+      d = bigint::from_be_bytes(asn1::parse_uint_bytes(d_e.content)--!)
+      (bigint::is_zero(n) || bigint::is_zero(d))
+         | --| <- "rsa: invalid PKCS#1 private key (zero modulus or exponent)" +>
+      d_e.next < ?c
+         |
+            p_e = asn1::expect_tag(c, d_e.next, asn1::TAG_INT)--!
+            q_e = asn1::expect_tag(c, p_e.next, asn1::TAG_INT)--!
+            dp_e = asn1::expect_tag(c, q_e.next, asn1::TAG_INT)--!
+            dq_e = asn1::expect_tag(c, dp_e.next, asn1::TAG_INT)--!
+            qinv_e = asn1::expect_tag(c, dq_e.next, asn1::TAG_INT)--!
+            p = bigint::from_be_bytes(asn1::parse_uint_bytes(p_e.content)--!)
+            q = bigint::from_be_bytes(asn1::parse_uint_bytes(q_e.content)--!)
+            dp = bigint::from_be_bytes(asn1::parse_uint_bytes(dp_e.content)--!)
+            dq = bigint::from_be_bytes(asn1::parse_uint_bytes(dq_e.content)--!)
+            qinv = bigint::from_be_bytes(asn1::parse_uint_bytes(qinv_e.content)--!)
+            --| <+ PrivateKey(n, e, d, p, q, dp, dq, qinv) ->
+      z = bigint::zero!
+      <+ PrivateKey(n, e, d, z, z, z, z, z) ->
+
+   // Parses a PKCS#8 DER-encoded PrivateKeyInfo wrapping an RSA private key.
+   parse_pkcs8_private_key_der: String => < PrivateKey | String >
+   parse_pkcs8_private_key_der = der =>
+      seq = asn1::expect_tag(der, 0, asn1::TAG_SEQ)--!
+      c = seq.content
+      ver_e = asn1::expect_tag(c, 0, asn1::TAG_INT)--!
+      alg_e = asn1::expect_tag(c, ver_e.next, asn1::TAG_SEQ)--!
+      oid_e = asn1::expect_tag(alg_e.content, 0, asn1::TAG_OID)--!
+      oid = asn1::parse_oid(oid_e.content)--!
+      oid != "1.2.840.113549.1.1.1"
+         | --| <- "rsa: PKCS#8 key is not rsaEncryption (OID ${oid})" +>
+      key_oct = asn1::expect_tag(c, alg_e.next, asn1::TAG_OCTETSTR)--!
+      parse_pkcs1_private_key_der(key_oct.content)
+
+   // Parses a PEM-encoded RSA private key (PKCS#1 `RSA PRIVATE KEY` or PKCS#8 `PRIVATE KEY`).
+   parse_private_key_pem: String => < PrivateKey | String >
+   parse_private_key_pem = pem =>
+      pkcs1 = asn1::decode_pem_blocks(pem, "RSA PRIVATE KEY")
+      ?pkcs1 > 0 | --| parse_pkcs1_private_key_der(pkcs1(0) |_| "")
+      pkcs8 = asn1::decode_pem_blocks(pem, "PRIVATE KEY")
+      ?pkcs8 > 0 | --| parse_pkcs8_private_key_der(pkcs8(0) |_| "")
+      <- "rsa: no RSA PRIVATE KEY or PRIVATE KEY PEM block found" +>
+
+   // Parses a PKCS#1 DER-encoded RSAPublicKey.
+   parse_pkcs1_public_key_der: String => < PublicKey | String >
+   parse_pkcs1_public_key_der = der =>
+      seq = asn1::expect_tag(der, 0, asn1::TAG_SEQ)--!
+      n_e = asn1::expect_tag(seq.content, 0, asn1::TAG_INT)--!
+      e_e = asn1::expect_tag(seq.content, n_e.next, asn1::TAG_INT)--!
+      n = bigint::from_be_bytes(asn1::parse_uint_bytes(n_e.content)--!)
+      e = bigint::from_be_bytes(asn1::parse_uint_bytes(e_e.content)--!)
+      (bigint::is_zero(n) || bigint::is_zero(e))
+         | --| <- "rsa: invalid RSA public key (zero modulus or exponent)" +>
+      <+ PublicKey(n, e) ->
+
+   // Parses an X.509 SubjectPublicKeyInfo (SPKI) DER-encoded RSA public key.
+   parse_spki_public_key_der: String => < PublicKey | String >
+   parse_spki_public_key_der = der =>
+      seq = asn1::expect_tag(der, 0, asn1::TAG_SEQ)--!
+      alg_e = asn1::expect_tag(seq.content, 0, asn1::TAG_SEQ)--!
+      oid_e = asn1::expect_tag(alg_e.content, 0, asn1::TAG_OID)--!
+      oid = asn1::parse_oid(oid_e.content)--!
+      oid != "1.2.840.113549.1.1.1"
+         | --| <- "rsa: SPKI key is not rsaEncryption (OID ${oid})" +>
+      bs_e = asn1::expect_tag(seq.content, alg_e.next, asn1::TAG_BITSTR)--!
+      (unused, key_bytes) = asn1::parse_bit_string(bs_e.content)--!
+      unused != 0 | --| <- "rsa: non-zero unused bits in SPKI" +>
+      parse_pkcs1_public_key_der(key_bytes)
+
+   // Parses a PEM-encoded RSA public key (SPKI `PUBLIC KEY` or PKCS#1 `RSA PUBLIC KEY`).
+   parse_public_key_pem: String => < PublicKey | String >
+   parse_public_key_pem = pem =>
+      spki = asn1::decode_pem_blocks(pem, "PUBLIC KEY")
+      ?spki > 0 | --| parse_spki_public_key_der(spki(0) |_| "")
+      pkcs1 = asn1::decode_pem_blocks(pem, "RSA PUBLIC KEY")
+      ?pkcs1 > 0 | --| parse_pkcs1_public_key_der(pkcs1(0) |_| "")
+      <- "rsa: no PUBLIC KEY or RSA PUBLIC KEY PEM block found" +>
+
+   // Produces an RSASSA-PKCS1-v1_5 signature over `msg` (hashes `msg` using `alg`).
+   sign_pkcs1_v15: bigint::BigInt, bigint::BigInt, HashAlg, String => < String | String >
+   sign_pkcs1_v15 = n, d, alg, msg =>
+      em = encode_pkcs1_v15_em(n, alg, msg)--!
+      k = ?em
+      m = bigint::from_be_bytes(em)
+      bigint::ge(m, n) | --| <- "rsa: message representative out of range" +>
+      s = bigint::pow_mod(m, d, n)
+      <+ bigint::to_be_bytes(s, k) ->
+
+   // Produces an RSASSA-PKCS1-v1_5 signature using a parsed PrivateKey (with CRT acceleration).
+   sign_pkcs1_v15_key: PrivateKey, HashAlg, String => < String | String >
+   sign_pkcs1_v15_key = key, alg, msg =>
+      em = encode_pkcs1_v15_em(key.n, alg, msg)--!
+      k = ?em
+      m = bigint::from_be_bytes(em)
+      bigint::ge(m, key.n) | --| <- "rsa: message representative out of range" +>
+      has_crt = !bigint::is_zero(key.p) && !bigint::is_zero(key.q) &&
+         !bigint::is_zero(key.dp) && !bigint::is_zero(key.dq) && !bigint::is_zero(key.qinv)
+      s = has_crt
+         |
+            m1 = bigint::pow_mod(bigint::mod(m, key.p), key.dp, key.p)
+            m2 = bigint::pow_mod(bigint::mod(m, key.q), key.dq, key.q)
+            diff = bigint::sub_mod(m1, bigint::mod(m2, key.p), key.p)
+            h = bigint::mul_mod(key.qinv, diff, key.p)
+            bigint::add(m2, bigint::mul(h, key.q))
+         | bigint::pow_mod(m, key.d, key.n)
+      <+ bigint::to_be_bytes(s, k) ->
+
+   // Signs `msg` using RSASSA-PSS with salt length = hash length (RFC 8017 §8.1.1).
+   sign_pss: PrivateKey, HashAlg, String => < String | String >
+   sign_pss = key, alg, msg =>
+      mod_bits = bigint::bit_len(key.n)
+      k = (mod_bits + 7) / 8
+      em_bits = mod_bits - 1
+      em_len = (em_bits + 7) / 8
+      h_len = hash_len(alg)
+      s_len = h_len
+      em_len < h_len + s_len + 2 | --| <- "rsa: modulus too short for PSS encoding" +>
+      m_hash = hash_bytes(alg, msg)
+      salt = crypto::random_bytes(s_len) | _ | --| <- "rsa: random_bytes failed" +>
+      m_prime = {8 + h_len + s_len}
+      8 @
+         m_prime += 0x00
+      m_prime += m_hash
+      m_prime += salt
+      h = hash_bytes(alg, +m_prime)
+      ps_len = em_len - s_len - h_len - 2
+      db_len = em_len - h_len - 1
+      db = {db_len}
+      ps_len @
+         db += 0x00
+      db += 0x01
+      db += salt
+      db_s = +db
+      db_mask = mgf1(alg, h, db_len)
+      unused_bits = 8 * em_len - em_bits
+      em = {k}
+      em_len < k | em += 0x00
+      db_len @ i =>
+         b = (db_s(i) .^. db_mask(i)) .&. 0xFF
+         v = i == 0 | (b .&. (0xFF .>. unused_bits)) | b
+         em += v
+      em += h
+      em += 0xBC
+      m = bigint::from_be_bytes(+em)
+      has_crt = !bigint::is_zero(key.p) && !bigint::is_zero(key.q) && !bigint::is_zero(key.dp) && !bigint::is_zero(key.dq) && !bigint::is_zero(key.qinv)
+      s = has_crt
+         |
+            m1 = bigint::pow_mod(bigint::mod(m, key.p), key.dp, key.p)
+            m2 = bigint::pow_mod(bigint::mod(m, key.q), key.dq, key.q)
+            diff = bigint::sub_mod(m1, bigint::mod(m2, key.p), key.p)
+            h_crt = bigint::mul_mod(key.qinv, diff, key.p)
+            bigint::add(m2, bigint::mul(h_crt, key.q))
+         | bigint::pow_mod(m, key.d, key.n)
+      <+ bigint::to_be_bytes(s, k) ->
+
+   // Verifies an RSASSA-PKCS1-v1_5 signature over `msg` (hashes `msg` using `alg`).
+   verify_pkcs1_v15: bigint::BigInt, bigint::BigInt, HashAlg, String, String => <>
+   verify_pkcs1_v15 = n, e, alg, msg, sig =>
+      k = (bigint::bit_len(n) + 7) / 8
+      (k < 11 || ?sig != k) |->
+      s = bigint::from_be_bytes(sig)
+      bigint::ge(s, n) |->
+      m = bigint::pow_mod(s, e, n)
+      em = bigint::to_be_bytes(m, k)
+      ?em != k |->
+      exp = encode_pkcs1_v15_em(n, alg, msg) | _ |->
+      crypto::ct_eq(em, exp)
+
+   // Verifies an RSASSA-PSS signature over `msg` with salt length = hash length (RFC 8017 §8.1.2).
+   verify_pss: bigint::BigInt, bigint::BigInt, HashAlg, String, String => <>
+   verify_pss = n, e, alg, msg, sig =>
+      mod_bits = bigint::bit_len(n)
+      k = (mod_bits + 7) / 8
+      (mod_bits < 64 || ?sig != k) |->
+      s = bigint::from_be_bytes(sig)
+      bigint::ge(s, n) |->
+      m = bigint::pow_mod(s, e, n)
+
+      em_bits = mod_bits - 1
+      em_len = (em_bits + 7) / 8
+      em_raw = bigint::to_be_bytes(m, k)
+      // If em_len < k, top byte must be 0x00
+      em = em_len < k
+         |
+            (em_raw(0) .&. 0xFF) != 0 |->
+            em_raw(1..k)
+         | em_raw
+
+      h_len = hash_len(alg)
+      s_len = h_len
+      em_len < h_len + s_len + 2 |->
+      (em(em_len - 1) .&. 0xFF) != 0xBC |->
+
+      db_len = em_len - h_len - 1
+      masked_db = em(0..db_len)
+      h = em(db_len..db_len + h_len)
+
+      // Check leftmost 8*em_len - em_bits bits of masked_db[0] are zero
+      unused_bits = 8 * em_len - em_bits
+      top_mask = (0xFF .<. (8 - unused_bits)) .&. 0xFF
+      ((masked_db(0) .&. top_mask) != 0) |->
+
+      db_mask = mgf1(alg, h, db_len)
+      db_b = {db_len}
+      db_len @ i =>
+         b = (masked_db(i) .^. db_mask(i)) .&. 0xFF
+         v = i == 0 | (b .&. (0xFF .>. unused_bits)) | b
+         db_b += v
+      db = +db_b
+
+      // Check PS (all zeros) followed by 0x01
+      ps_len = em_len - h_len - s_len - 2
+      ps_len @ i =>
+         (db(i) .&. 0xFF) != 0 |->
+      (db(ps_len) .&. 0xFF) != 0x01 |->
+
+      salt = db(ps_len + 1..db_len)
+      m_hash = hash_bytes(alg, msg)
+      m_prime = {8 + h_len + s_len}
+      8 @
+         m_prime += 0x00
+      m_prime += m_hash
+      m_prime += salt
+      h_prime = hash_bytes(alg, +m_prime)
+      crypto::ct_eq(h, h_prime)
+
+#private
+
+   // EMSA-PKCS1-v1_5-ENCODE (RFC 8017 §9.2): 0x00 || 0x01 || 0xFF...0xFF || 0x00 || DigestInfo
+   encode_pkcs1_v15_em: bigint::BigInt, HashAlg, String => < String | String >
+   encode_pkcs1_v15_em = n, alg, msg =>
+      k = (bigint::bit_len(n) + 7) / 8
+      digest = hash_bytes(alg, msg)
+      prefix = digest_info_prefix(alg)
+      t_len = ?prefix + ?digest
+      k < t_len + 11 | --| <- "rsa: modulus too short for PKCS#1 v1.5 encoding" +>
+      ps_len = k - t_len - 3
+      em = {k}
+      em += (0x00, 0x01)
+      ps_len @
+         em += 0xFF
+      em += 0x00
+      em += prefix
+      em += digest
+      <+ +em ->
+
+   hash_len: HashAlg => Int
+   hash_len = alg =>
+      alg
+         [Sha256] 32
+         [Sha384] 48
+         | 64
+
+   hash_bytes: HashAlg, String => String
+   hash_bytes = alg, msg =>
+      alg
+         [Sha256] crypto::sha256_bytes(msg)
+         [Sha384] sha384::sha384_bytes(msg)
+         | crypto::sha512_bytes(msg)
+
+   // RFC 8017 Section 9.2 DigestInfo DER prefixes
+   digest_info_prefix: HashAlg => String
+   digest_info_prefix = alg =>
+      b = {19}
+      alg
+         [Sha256]
+            b += (0x30, 0x31, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01)
+            b += (0x65, 0x03, 0x04, 0x02, 0x01, 0x05, 0x00, 0x04, 0x20)
+         [Sha384]
+            b += (0x30, 0x41, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01)
+            b += (0x65, 0x03, 0x04, 0x02, 0x02, 0x05, 0x00, 0x04, 0x30)
+         |
+            b += (0x30, 0x51, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01)
+            b += (0x65, 0x03, 0x04, 0x02, 0x03, 0x05, 0x00, 0x04, 0x40)
+      +b
+
+   mgf1: HashAlg, String, Int => String
+   mgf1 = alg, seed, mask_len =>
+      hlen = hash_len(alg)
+      blocks = (mask_len + hlen - 1) / hlen
+      out = {blocks * hlen}
+      blocks @ counter =>
+         inp = {?seed + 4}
+         inp += seed
+         inp += (counter .>. 24) .&. 0xFF
+         inp += (counter .>. 16) .&. 0xFF
+         inp += (counter .>. 8) .&. 0xFF
+         inp += counter .&. 0xFF
+         out += hash_bytes(alg, +inp)
+      full = +out
+      full(0..mask_len)
