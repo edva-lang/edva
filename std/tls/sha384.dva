@@ -2,76 +2,14 @@
 // Uses the SHA-512 compression function with FIPS 180-4 SHA-384 initial hash values
 // and 48-byte (384-bit) output truncation.
 
+#use binary
+#use mem
+
 #public
    // Computes the raw 48-byte SHA-384 digest of `msg`.
    sha384_bytes: String => String
    sha384_bytes = msg =>
-      padded = pad_md128(msg)
-      h0' = 0xcbbb9d5dc1059ed8u64
-      h1' = 0x629a292a367cd507u64
-      h2' = 0x9159015a3070dd17u64
-      h3' = 0x152fecd8f70e5939u64
-      h4' = 0x67332667ffc00b31u64
-      h5' = 0x8eb44a8768581511u64
-      h6' = 0xdb0c2e0d64f98fa7u64
-      h7' = 0x47b5481dbefa4fa4u64
-
-      w = u64{}()
-      80 @
-         w += 0u64
-
-      blocks = ?padded / 128
-      blocks @ blk =>
-         base = blk * 128
-         16 @ i =>
-            w(i) = read_u64_be(padded, base + i * 8) !| _
-         16..80 @ i =>
-            w15 = w(i - 15) |_| 0u64
-            w2 = w(i - 2) |_| 0u64
-            s0 = rotr64(w15, 1u64) .^. rotr64(w15, 8u64) .^. (w15 .>. 7u64)
-            s1 = rotr64(w2, 19u64) .^. rotr64(w2, 61u64) .^. (w2 .>. 6u64)
-            nw = (w(i - 16) |_| 0u64) + s0 + (w(i - 7) |_| 0u64) + s1
-            w(i) = nw !| _
-         a' = h0'
-         b' = h1'
-         c' = h2'
-         d' = h3'
-         e' = h4'
-         f' = h5'
-         g' = h6'
-         h' = h7'
-         80 @ i =>
-            big_s1 = rotr64(e', 14u64) .^. rotr64(e', 18u64) .^. rotr64(e', 41u64)
-            ch = (e' .&. f') .^. ((.!. e') .&. g')
-            temp1 = h' + big_s1 + ch + SHA512_K(i) + (w(i) |_| 0u64)
-            big_s0 = rotr64(a', 28u64) .^. rotr64(a', 34u64) .^. rotr64(a', 39u64)
-            maj = (a' .&. b') .^. (a' .&. c') .^. (b' .&. c')
-            temp2 = big_s0 + maj
-            h' = g'
-            g' = f'
-            f' = e'
-            e' = d' + temp1
-            d' = c'
-            c' = b'
-            b' = a'
-            a' = temp1 + temp2
-         h0' = h0' + a'
-         h1' = h1' + b'
-         h2' = h2' + c'
-         h3' = h3' + d'
-         h4' = h4' + e'
-         h5' = h5' + f'
-         h6' = h6' + g'
-         h7' = h7' + h'
-
-      out = {48}
-      write_u64_be(out, h0')
-      write_u64_be(out, h1')
-      write_u64_be(out, h2')
-      write_u64_be(out, h3')
-      write_u64_be(out, h4')
-      write_u64_be(out, h5')
-      +out
+      sha384_bytes_impl(msg, sha384_has_bmi2!)
 
    // Computes the raw 48-byte HMAC-SHA384 digest of `msg` under `key`.
    hmac_sha384_bytes: String, String => String
@@ -115,63 +53,286 @@
 
 #private
 
-   rotr64: u64, u64 => u64
-   rotr64 = x, n =>
-      (x .>. n) .|. (x .<. (64u64 - n))
-
-   read_u64_be: String, Int => u64
-   read_u64_be = s, off =>
-      b0 = u64(s(off) .&. 0xFF) .<. 56u64
-      b1 = u64(s(off + 1) .&. 0xFF) .<. 48u64
-      b2 = u64(s(off + 2) .&. 0xFF) .<. 40u64
-      b3 = u64(s(off + 3) .&. 0xFF) .<. 32u64
-      b4 = u64(s(off + 4) .&. 0xFF) .<. 24u64
-      b5 = u64(s(off + 5) .&. 0xFF) .<. 16u64
-      b6 = u64(s(off + 6) .&. 0xFF) .<. 8u64
-      b7 = u64(s(off + 7) .&. 0xFF)
-      b0 .|. b1 .|. b2 .|. b3 .|. b4 .|. b5 .|. b6 .|. b7
-
-   write_u64_be: Builder, u64 => ()
-   write_u64_be = b, v =>
-      8 @ i =>
-         shift = u64((7 - i) * 8)
-         b += Int((v .>. shift) .&. 0xFFu64)
-
-   pad_md128: String => String
-   pad_md128 = msg =>
-      mlen = ?msg
-      bit_len = u64(mlen) * 8u64
-      rem = (mlen + 1) % 128
-      pad_zeros = rem !> 112 | (112 - rem) | (240 - rem)
-      out = {mlen + 1 + pad_zeros + 16}
-      out += msg
-      out += 0x80
-      pad_zeros @
-         out += 0
-      8 @
-         out += 0
-      write_u64_be(out, bit_len)
-      +out
-
-   SHA512_K = (
-      0x428a2f98d728ae22u64, 0x7137449123ef65cdu64, 0xb5c0fbcfec4d3b2fu64, 0xe9b5dba58189dbbcu64,
-      0x3956c25bf348b538u64, 0x59f111f1b605d019u64, 0x923f82a4af194f9bu64, 0xab1c5ed5da6d8118u64,
-      0xd807aa98a3030242u64, 0x12835b0145706fbeu64, 0x243185be4ee4b28cu64, 0x550c7dc3d5ffb4e2u64,
-      0x72be5d74f27b896fu64, 0x80deb1fe3b1696b1u64, 0x9bdc06a725c71235u64, 0xc19bf174cf692694u64,
-      0xe49b69c19ef14ad2u64, 0xefbe4786384f25e3u64, 0x0fc19dc68b8cd5b5u64, 0x240ca1cc77ac9c65u64,
-      0x2de92c6f592b0275u64, 0x4a7484aa6ea6e483u64, 0x5cb0a9dcbd41fbd4u64, 0x76f988da831153b5u64,
-      0x983e5152ee66dfabu64, 0xa831c66d2db43210u64, 0xb00327c898fb213fu64, 0xbf597fc7beef0ee4u64,
-      0xc6e00bf33da88fc2u64, 0xd5a79147930aa725u64, 0x06ca6351e003826fu64, 0x142929670a0e6e70u64,
-      0x27b70a8546d22ffcu64, 0x2e1b21385c26c926u64, 0x4d2c6dfc5ac42aedu64, 0x53380d139d95b3dfu64,
-      0x650a73548baf63deu64, 0x766a0abb3c77b2a8u64, 0x81c2c92e47edaee6u64, 0x92722c851482353bu64,
-      0xa2bfe8a14cf10364u64, 0xa81a664bbc423001u64, 0xc24b8b70d0f89791u64, 0xc76c51a30654be30u64,
-      0xd192e819d6ef5218u64, 0xd69906245565a910u64, 0xf40e35855771202au64, 0x106aa07032bbd1b8u64,
-      0x19a4c116b8d2d0c8u64, 0x1e376c085141ab53u64, 0x2748774cdf8eeb99u64, 0x34b0bcb5e19b48a8u64,
-      0x391c0cb3c5c95a63u64, 0x4ed8aa4ae3418acbu64, 0x5b9cca4f7763e373u64, 0x682e6ff3d6b2b8a3u64,
-      0x748f82ee5defb2fcu64, 0x78a5636f43172f60u64, 0x84c87814a1f0ab72u64, 0x8cc702081a6439ecu64,
-      0x90befffa23631e28u64, 0xa4506cebde82bde9u64, 0xbef9a3f7b2c67915u64, 0xc67178f2e372532bu64,
-      0xca273eceea26619cu64, 0xd186b8c721c0c207u64, 0xeada7dd6cde0eb1eu64, 0xf57d4f7fee6ed178u64,
-      0x06f067aa72176fbau64, 0x0a637dc5a2c898a6u64, 0x113f9804bef90daeu64, 0x1b710b35131c471bu64,
-      0x28db77f523047d84u64, 0x32caab7b40c72493u64, 0x3c9ebe0a15c9bebcu64, 0x431d67c49c100d4cu64,
-      0x4cc5d4becb3e42b6u64, 0x597f299cfc657e2au64, 0x5fcb6fab3ad6faecu64, 0x6c44198c4a475817u64
+   #type(packed) Sha512Block (
+      w0: u64, w1: u64, w2: u64, w3: u64,
+      w4: u64, w5: u64, w6: u64, w7: u64,
+      w8: u64, w9: u64, w10: u64, w11: u64,
+      w12: u64, w13: u64, w14: u64, w15: u64
    )
+   #type Sha512State (
+      h0: u64, h1: u64, h2: u64, h3: u64,
+      h4: u64, h5: u64, h6: u64, h7: u64
+   )
+
+   // Cached x86_64 BMI1/BMI2/MOVBE availability (0 = unchecked, 1 = portable, 2 = bmi2).
+   ::sha384_bmi2_state' = 0
+
+   sha384_has_bmi2: () => <>
+   sha384_has_bmi2 = !=>
+      #arch != "x86_64" | --| <->
+      sha384_bmi2_state' == 0 |
+         ok = %cpu_has("bmi") && %cpu_has("bmi2") && %cpu_has("movbe")
+         sha384_bmi2_state' = ok | 2 | 1
+      sha384_bmi2_state' == 2
+
+   sha512_s0: u64 => u64
+   sha512_s0 = x => %rotr(x, 1u64) .^. %rotr(x, 8u64) .^. (x .>. 7u64)
+
+   sha512_s1: u64 => u64
+   sha512_s1 = x => %rotr(x, 19u64) .^. %rotr(x, 61u64) .^. (x .>. 6u64)
+
+   sha512_t1: u64, u64, u64, u64, u64, u64 => u64
+   sha512_t1 = e, f, g, h, k, w =>
+      big_s1 = %rotr(e, 14u64) .^. %rotr(e, 18u64) .^. %rotr(e, 41u64)
+      ch = (e .&. f) .^. ((.!. e) .&. g)
+      h + big_s1 + ch + k + w
+
+   sha512_t2: u64, u64, u64 => u64
+   sha512_t2 = a, b, c =>
+      big_s0 = %rotr(a, 28u64) .^. %rotr(a, 34u64) .^. %rotr(a, 39u64)
+      maj = (a .&. b) .|. (c .&. (a .|. b))
+      big_s0 + maj
+
+   // Compresses one 128-byte block at `blk_p` into `st` using a portable rolling 16-word u64 schedule.
+   sha512_compress_portable: Sha512State, Addr => ()
+   sha512_compress_portable = st, blk_p =>
+      blk = Sha512Block(0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64,
+        0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64)
+      mem::copy(&blk, blk_p, 128)
+      w0' = %bswap(blk.w0); w1' = %bswap(blk.w1); w2' = %bswap(blk.w2); w3' = %bswap(blk.w3)
+      w4' = %bswap(blk.w4); w5' = %bswap(blk.w5); w6' = %bswap(blk.w6); w7' = %bswap(blk.w7)
+      w8' = %bswap(blk.w8); w9' = %bswap(blk.w9); w10' = %bswap(blk.w10); w11' = %bswap(blk.w11)
+      w12' = %bswap(blk.w12); w13' = %bswap(blk.w13); w14' = %bswap(blk.w14); w15' = %bswap(blk.w15)
+      a' = st.h0; b' = st.h1; c' = st.h2; d' = st.h3
+      e' = st.h4; f' = st.h5; g' = st.h6; h' = st.h7
+      // Rounds 0..15
+      t' = sha512_t1(e', f', g', h', 0x428a2f98d728ae22u64, w0'); d' = d' + t'; h' = t' + sha512_t2(a', b', c')
+      t' = sha512_t1(d', e', f', g', 0x7137449123ef65cdu64, w1'); c' = c' + t'; g' = t' + sha512_t2(h', a', b')
+      t' = sha512_t1(c', d', e', f', 0xb5c0fbcfec4d3b2fu64, w2'); b' = b' + t'; f' = t' + sha512_t2(g', h', a')
+      t' = sha512_t1(b', c', d', e', 0xe9b5dba58189dbbcu64, w3'); a' = a' + t'; e' = t' + sha512_t2(f', g', h')
+      t' = sha512_t1(a', b', c', d', 0x3956c25bf348b538u64, w4'); h' = h' + t'; d' = t' + sha512_t2(e', f', g')
+      t' = sha512_t1(h', a', b', c', 0x59f111f1b605d019u64, w5'); g' = g' + t'; c' = t' + sha512_t2(d', e', f')
+      t' = sha512_t1(g', h', a', b', 0x923f82a4af194f9bu64, w6'); f' = f' + t'; b' = t' + sha512_t2(c', d', e')
+      t' = sha512_t1(f', g', h', a', 0xab1c5ed5da6d8118u64, w7'); e' = e' + t'; a' = t' + sha512_t2(b', c', d')
+      t' = sha512_t1(e', f', g', h', 0xd807aa98a3030242u64, w8'); d' = d' + t'; h' = t' + sha512_t2(a', b', c')
+      t' = sha512_t1(d', e', f', g', 0x12835b0145706fbeu64, w9'); c' = c' + t'; g' = t' + sha512_t2(h', a', b')
+      t' = sha512_t1(c', d', e', f', 0x243185be4ee4b28cu64, w10'); b' = b' + t'; f' = t' + sha512_t2(g', h', a')
+      t' = sha512_t1(b', c', d', e', 0x550c7dc3d5ffb4e2u64, w11'); a' = a' + t'; e' = t' + sha512_t2(f', g', h')
+      t' = sha512_t1(a', b', c', d', 0x72be5d74f27b896fu64, w12'); h' = h' + t'; d' = t' + sha512_t2(e', f', g')
+      t' = sha512_t1(h', a', b', c', 0x80deb1fe3b1696b1u64, w13'); g' = g' + t'; c' = t' + sha512_t2(d', e', f')
+      t' = sha512_t1(g', h', a', b', 0x9bdc06a725c71235u64, w14'); f' = f' + t'; b' = t' + sha512_t2(c', d', e')
+      t' = sha512_t1(f', g', h', a', 0xc19bf174cf692694u64, w15'); e' = e' + t'; a' = t' + sha512_t2(b', c', d')
+      // Rounds 16..31
+      w0' = w0' + sha512_s0(w1') + w9' + sha512_s1(w14'); t' = sha512_t1(e', f', g', h', 0xe49b69c19ef14ad2u64, w0'); d' = d' + t'; h' = t' + sha512_t2(a', b', c')
+      w1' = w1' + sha512_s0(w2') + w10' + sha512_s1(w15'); t' = sha512_t1(d', e', f', g', 0xefbe4786384f25e3u64, w1'); c' = c' + t'; g' = t' + sha512_t2(h', a', b')
+      w2' = w2' + sha512_s0(w3') + w11' + sha512_s1(w0'); t' = sha512_t1(c', d', e', f', 0x0fc19dc68b8cd5b5u64, w2'); b' = b' + t'; f' = t' + sha512_t2(g', h', a')
+      w3' = w3' + sha512_s0(w4') + w12' + sha512_s1(w1'); t' = sha512_t1(b', c', d', e', 0x240ca1cc77ac9c65u64, w3'); a' = a' + t'; e' = t' + sha512_t2(f', g', h')
+      w4' = w4' + sha512_s0(w5') + w13' + sha512_s1(w2'); t' = sha512_t1(a', b', c', d', 0x2de92c6f592b0275u64, w4'); h' = h' + t'; d' = t' + sha512_t2(e', f', g')
+      w5' = w5' + sha512_s0(w6') + w14' + sha512_s1(w3'); t' = sha512_t1(h', a', b', c', 0x4a7484aa6ea6e483u64, w5'); g' = g' + t'; c' = t' + sha512_t2(d', e', f')
+      w6' = w6' + sha512_s0(w7') + w15' + sha512_s1(w4'); t' = sha512_t1(g', h', a', b', 0x5cb0a9dcbd41fbd4u64, w6'); f' = f' + t'; b' = t' + sha512_t2(c', d', e')
+      w7' = w7' + sha512_s0(w8') + w0' + sha512_s1(w5'); t' = sha512_t1(f', g', h', a', 0x76f988da831153b5u64, w7'); e' = e' + t'; a' = t' + sha512_t2(b', c', d')
+      w8' = w8' + sha512_s0(w9') + w1' + sha512_s1(w6'); t' = sha512_t1(e', f', g', h', 0x983e5152ee66dfabu64, w8'); d' = d' + t'; h' = t' + sha512_t2(a', b', c')
+      w9' = w9' + sha512_s0(w10') + w2' + sha512_s1(w7'); t' = sha512_t1(d', e', f', g', 0xa831c66d2db43210u64, w9'); c' = c' + t'; g' = t' + sha512_t2(h', a', b')
+      w10' = w10' + sha512_s0(w11') + w3' + sha512_s1(w8'); t' = sha512_t1(c', d', e', f', 0xb00327c898fb213fu64, w10'); b' = b' + t'; f' = t' + sha512_t2(g', h', a')
+      w11' = w11' + sha512_s0(w12') + w4' + sha512_s1(w9'); t' = sha512_t1(b', c', d', e', 0xbf597fc7beef0ee4u64, w11'); a' = a' + t'; e' = t' + sha512_t2(f', g', h')
+      w12' = w12' + sha512_s0(w13') + w5' + sha512_s1(w10'); t' = sha512_t1(a', b', c', d', 0xc6e00bf33da88fc2u64, w12'); h' = h' + t'; d' = t' + sha512_t2(e', f', g')
+      w13' = w13' + sha512_s0(w14') + w6' + sha512_s1(w11'); t' = sha512_t1(h', a', b', c', 0xd5a79147930aa725u64, w13'); g' = g' + t'; c' = t' + sha512_t2(d', e', f')
+      w14' = w14' + sha512_s0(w15') + w7' + sha512_s1(w12'); t' = sha512_t1(g', h', a', b', 0x06ca6351e003826fu64, w14'); f' = f' + t'; b' = t' + sha512_t2(c', d', e')
+      w15' = w15' + sha512_s0(w0') + w8' + sha512_s1(w13'); t' = sha512_t1(f', g', h', a', 0x142929670a0e6e70u64, w15'); e' = e' + t'; a' = t' + sha512_t2(b', c', d')
+      // Rounds 32..47
+      w0' = w0' + sha512_s0(w1') + w9' + sha512_s1(w14'); t' = sha512_t1(e', f', g', h', 0x27b70a8546d22ffcu64, w0'); d' = d' + t'; h' = t' + sha512_t2(a', b', c')
+      w1' = w1' + sha512_s0(w2') + w10' + sha512_s1(w15'); t' = sha512_t1(d', e', f', g', 0x2e1b21385c26c926u64, w1'); c' = c' + t'; g' = t' + sha512_t2(h', a', b')
+      w2' = w2' + sha512_s0(w3') + w11' + sha512_s1(w0'); t' = sha512_t1(c', d', e', f', 0x4d2c6dfc5ac42aedu64, w2'); b' = b' + t'; f' = t' + sha512_t2(g', h', a')
+      w3' = w3' + sha512_s0(w4') + w12' + sha512_s1(w1'); t' = sha512_t1(b', c', d', e', 0x53380d139d95b3dfu64, w3'); a' = a' + t'; e' = t' + sha512_t2(f', g', h')
+      w4' = w4' + sha512_s0(w5') + w13' + sha512_s1(w2'); t' = sha512_t1(a', b', c', d', 0x650a73548baf63deu64, w4'); h' = h' + t'; d' = t' + sha512_t2(e', f', g')
+      w5' = w5' + sha512_s0(w6') + w14' + sha512_s1(w3'); t' = sha512_t1(h', a', b', c', 0x766a0abb3c77b2a8u64, w5'); g' = g' + t'; c' = t' + sha512_t2(d', e', f')
+      w6' = w6' + sha512_s0(w7') + w15' + sha512_s1(w4'); t' = sha512_t1(g', h', a', b', 0x81c2c92e47edaee6u64, w6'); f' = f' + t'; b' = t' + sha512_t2(c', d', e')
+      w7' = w7' + sha512_s0(w8') + w0' + sha512_s1(w5'); t' = sha512_t1(f', g', h', a', 0x92722c851482353bu64, w7'); e' = e' + t'; a' = t' + sha512_t2(b', c', d')
+      w8' = w8' + sha512_s0(w9') + w1' + sha512_s1(w6'); t' = sha512_t1(e', f', g', h', 0xa2bfe8a14cf10364u64, w8'); d' = d' + t'; h' = t' + sha512_t2(a', b', c')
+      w9' = w9' + sha512_s0(w10') + w2' + sha512_s1(w7'); t' = sha512_t1(d', e', f', g', 0xa81a664bbc423001u64, w9'); c' = c' + t'; g' = t' + sha512_t2(h', a', b')
+      w10' = w10' + sha512_s0(w11') + w3' + sha512_s1(w8'); t' = sha512_t1(c', d', e', f', 0xc24b8b70d0f89791u64, w10'); b' = b' + t'; f' = t' + sha512_t2(g', h', a')
+      w11' = w11' + sha512_s0(w12') + w4' + sha512_s1(w9'); t' = sha512_t1(b', c', d', e', 0xc76c51a30654be30u64, w11'); a' = a' + t'; e' = t' + sha512_t2(f', g', h')
+      w12' = w12' + sha512_s0(w13') + w5' + sha512_s1(w10'); t' = sha512_t1(a', b', c', d', 0xd192e819d6ef5218u64, w12'); h' = h' + t'; d' = t' + sha512_t2(e', f', g')
+      w13' = w13' + sha512_s0(w14') + w6' + sha512_s1(w11'); t' = sha512_t1(h', a', b', c', 0xd69906245565a910u64, w13'); g' = g' + t'; c' = t' + sha512_t2(d', e', f')
+      w14' = w14' + sha512_s0(w15') + w7' + sha512_s1(w12'); t' = sha512_t1(g', h', a', b', 0xf40e35855771202au64, w14'); f' = f' + t'; b' = t' + sha512_t2(c', d', e')
+      w15' = w15' + sha512_s0(w0') + w8' + sha512_s1(w13'); t' = sha512_t1(f', g', h', a', 0x106aa07032bbd1b8u64, w15'); e' = e' + t'; a' = t' + sha512_t2(b', c', d')
+      // Rounds 48..63
+      w0' = w0' + sha512_s0(w1') + w9' + sha512_s1(w14'); t' = sha512_t1(e', f', g', h', 0x19a4c116b8d2d0c8u64, w0'); d' = d' + t'; h' = t' + sha512_t2(a', b', c')
+      w1' = w1' + sha512_s0(w2') + w10' + sha512_s1(w15'); t' = sha512_t1(d', e', f', g', 0x1e376c085141ab53u64, w1'); c' = c' + t'; g' = t' + sha512_t2(h', a', b')
+      w2' = w2' + sha512_s0(w3') + w11' + sha512_s1(w0'); t' = sha512_t1(c', d', e', f', 0x2748774cdf8eeb99u64, w2'); b' = b' + t'; f' = t' + sha512_t2(g', h', a')
+      w3' = w3' + sha512_s0(w4') + w12' + sha512_s1(w1'); t' = sha512_t1(b', c', d', e', 0x34b0bcb5e19b48a8u64, w3'); a' = a' + t'; e' = t' + sha512_t2(f', g', h')
+      w4' = w4' + sha512_s0(w5') + w13' + sha512_s1(w2'); t' = sha512_t1(a', b', c', d', 0x391c0cb3c5c95a63u64, w4'); h' = h' + t'; d' = t' + sha512_t2(e', f', g')
+      w5' = w5' + sha512_s0(w6') + w14' + sha512_s1(w3'); t' = sha512_t1(h', a', b', c', 0x4ed8aa4ae3418acbu64, w5'); g' = g' + t'; c' = t' + sha512_t2(d', e', f')
+      w6' = w6' + sha512_s0(w7') + w15' + sha512_s1(w4'); t' = sha512_t1(g', h', a', b', 0x5b9cca4f7763e373u64, w6'); f' = f' + t'; b' = t' + sha512_t2(c', d', e')
+      w7' = w7' + sha512_s0(w8') + w0' + sha512_s1(w5'); t' = sha512_t1(f', g', h', a', 0x682e6ff3d6b2b8a3u64, w7'); e' = e' + t'; a' = t' + sha512_t2(b', c', d')
+      w8' = w8' + sha512_s0(w9') + w1' + sha512_s1(w6'); t' = sha512_t1(e', f', g', h', 0x748f82ee5defb2fcu64, w8'); d' = d' + t'; h' = t' + sha512_t2(a', b', c')
+      w9' = w9' + sha512_s0(w10') + w2' + sha512_s1(w7'); t' = sha512_t1(d', e', f', g', 0x78a5636f43172f60u64, w9'); c' = c' + t'; g' = t' + sha512_t2(h', a', b')
+      w10' = w10' + sha512_s0(w11') + w3' + sha512_s1(w8'); t' = sha512_t1(c', d', e', f', 0x84c87814a1f0ab72u64, w10'); b' = b' + t'; f' = t' + sha512_t2(g', h', a')
+      w11' = w11' + sha512_s0(w12') + w4' + sha512_s1(w9'); t' = sha512_t1(b', c', d', e', 0x8cc702081a6439ecu64, w11'); a' = a' + t'; e' = t' + sha512_t2(f', g', h')
+      w12' = w12' + sha512_s0(w13') + w5' + sha512_s1(w10'); t' = sha512_t1(a', b', c', d', 0x90befffa23631e28u64, w12'); h' = h' + t'; d' = t' + sha512_t2(e', f', g')
+      w13' = w13' + sha512_s0(w14') + w6' + sha512_s1(w11'); t' = sha512_t1(h', a', b', c', 0xa4506cebde82bde9u64, w13'); g' = g' + t'; c' = t' + sha512_t2(d', e', f')
+      w14' = w14' + sha512_s0(w15') + w7' + sha512_s1(w12'); t' = sha512_t1(g', h', a', b', 0xbef9a3f7b2c67915u64, w14'); f' = f' + t'; b' = t' + sha512_t2(c', d', e')
+      w15' = w15' + sha512_s0(w0') + w8' + sha512_s1(w13'); t' = sha512_t1(f', g', h', a', 0xc67178f2e372532bu64, w15'); e' = e' + t'; a' = t' + sha512_t2(b', c', d')
+      // Rounds 64..79
+      w0' = w0' + sha512_s0(w1') + w9' + sha512_s1(w14'); t' = sha512_t1(e', f', g', h', 0xca273eceea26619cu64, w0'); d' = d' + t'; h' = t' + sha512_t2(a', b', c')
+      w1' = w1' + sha512_s0(w2') + w10' + sha512_s1(w15'); t' = sha512_t1(d', e', f', g', 0xd186b8c721c0c207u64, w1'); c' = c' + t'; g' = t' + sha512_t2(h', a', b')
+      w2' = w2' + sha512_s0(w3') + w11' + sha512_s1(w0'); t' = sha512_t1(c', d', e', f', 0xeada7dd6cde0eb1eu64, w2'); b' = b' + t'; f' = t' + sha512_t2(g', h', a')
+      w3' = w3' + sha512_s0(w4') + w12' + sha512_s1(w1'); t' = sha512_t1(b', c', d', e', 0xf57d4f7fee6ed178u64, w3'); a' = a' + t'; e' = t' + sha512_t2(f', g', h')
+      w4' = w4' + sha512_s0(w5') + w13' + sha512_s1(w2'); t' = sha512_t1(a', b', c', d', 0x06f067aa72176fbau64, w4'); h' = h' + t'; d' = t' + sha512_t2(e', f', g')
+      w5' = w5' + sha512_s0(w6') + w14' + sha512_s1(w3'); t' = sha512_t1(h', a', b', c', 0x0a637dc5a2c898a6u64, w5'); g' = g' + t'; c' = t' + sha512_t2(d', e', f')
+      w6' = w6' + sha512_s0(w7') + w15' + sha512_s1(w4'); t' = sha512_t1(g', h', a', b', 0x113f9804bef90daeu64, w6'); f' = f' + t'; b' = t' + sha512_t2(c', d', e')
+      w7' = w7' + sha512_s0(w8') + w0' + sha512_s1(w5'); t' = sha512_t1(f', g', h', a', 0x1b710b35131c471bu64, w7'); e' = e' + t'; a' = t' + sha512_t2(b', c', d')
+      w8' = w8' + sha512_s0(w9') + w1' + sha512_s1(w6'); t' = sha512_t1(e', f', g', h', 0x28db77f523047d84u64, w8'); d' = d' + t'; h' = t' + sha512_t2(a', b', c')
+      w9' = w9' + sha512_s0(w10') + w2' + sha512_s1(w7'); t' = sha512_t1(d', e', f', g', 0x32caab7b40c72493u64, w9'); c' = c' + t'; g' = t' + sha512_t2(h', a', b')
+      w10' = w10' + sha512_s0(w11') + w3' + sha512_s1(w8'); t' = sha512_t1(c', d', e', f', 0x3c9ebe0a15c9bebcu64, w10'); b' = b' + t'; f' = t' + sha512_t2(g', h', a')
+      w11' = w11' + sha512_s0(w12') + w4' + sha512_s1(w9'); t' = sha512_t1(b', c', d', e', 0x431d67c49c100d4cu64, w11'); a' = a' + t'; e' = t' + sha512_t2(f', g', h')
+      w12' = w12' + sha512_s0(w13') + w5' + sha512_s1(w10'); t' = sha512_t1(a', b', c', d', 0x4cc5d4becb3e42b6u64, w12'); h' = h' + t'; d' = t' + sha512_t2(e', f', g')
+      w13' = w13' + sha512_s0(w14') + w6' + sha512_s1(w11'); t' = sha512_t1(h', a', b', c', 0x597f299cfc657e2au64, w13'); g' = g' + t'; c' = t' + sha512_t2(d', e', f')
+      w14' = w14' + sha512_s0(w15') + w7' + sha512_s1(w12'); t' = sha512_t1(g', h', a', b', 0x5fcb6fab3ad6faecu64, w14'); f' = f' + t'; b' = t' + sha512_t2(c', d', e')
+      w15' = w15' + sha512_s0(w0') + w8' + sha512_s1(w13'); t' = sha512_t1(f', g', h', a', 0x6c44198c4a475817u64, w15'); e' = e' + t'; a' = t' + sha512_t2(b', c', d')
+      st.h0 = st.h0 + a'; st.h1 = st.h1 + b'; st.h2 = st.h2 + c'; st.h3 = st.h3 + d'
+      st.h4 = st.h4 + e'; st.h5 = st.h5 + f'; st.h6 = st.h6 + g'; st.h7 = st.h7 + h'
+
+   // Compresses one 128-byte block at `blk_p` into `st` using x86_64 BMI1/BMI2/MOVBE.
+   sha512_compress_bmi2: Sha512State, Addr => ()
+   sha512_compress_bmi2 = st, blk_p =>
+      %target_feature("bmi")
+      %target_feature("bmi2")
+      %target_feature("movbe")
+      blk = Sha512Block(0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64,
+        0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64)
+      mem::copy(&blk, blk_p, 128)
+      w0' = %bswap(blk.w0); w1' = %bswap(blk.w1); w2' = %bswap(blk.w2); w3' = %bswap(blk.w3)
+      w4' = %bswap(blk.w4); w5' = %bswap(blk.w5); w6' = %bswap(blk.w6); w7' = %bswap(blk.w7)
+      w8' = %bswap(blk.w8); w9' = %bswap(blk.w9); w10' = %bswap(blk.w10); w11' = %bswap(blk.w11)
+      w12' = %bswap(blk.w12); w13' = %bswap(blk.w13); w14' = %bswap(blk.w14); w15' = %bswap(blk.w15)
+      a' = st.h0; b' = st.h1; c' = st.h2; d' = st.h3
+      e' = st.h4; f' = st.h5; g' = st.h6; h' = st.h7
+      // Rounds 0..15
+      t' = sha512_t1(e', f', g', h', 0x428a2f98d728ae22u64, w0'); d' = d' + t'; h' = t' + sha512_t2(a', b', c')
+      t' = sha512_t1(d', e', f', g', 0x7137449123ef65cdu64, w1'); c' = c' + t'; g' = t' + sha512_t2(h', a', b')
+      t' = sha512_t1(c', d', e', f', 0xb5c0fbcfec4d3b2fu64, w2'); b' = b' + t'; f' = t' + sha512_t2(g', h', a')
+      t' = sha512_t1(b', c', d', e', 0xe9b5dba58189dbbcu64, w3'); a' = a' + t'; e' = t' + sha512_t2(f', g', h')
+      t' = sha512_t1(a', b', c', d', 0x3956c25bf348b538u64, w4'); h' = h' + t'; d' = t' + sha512_t2(e', f', g')
+      t' = sha512_t1(h', a', b', c', 0x59f111f1b605d019u64, w5'); g' = g' + t'; c' = t' + sha512_t2(d', e', f')
+      t' = sha512_t1(g', h', a', b', 0x923f82a4af194f9bu64, w6'); f' = f' + t'; b' = t' + sha512_t2(c', d', e')
+      t' = sha512_t1(f', g', h', a', 0xab1c5ed5da6d8118u64, w7'); e' = e' + t'; a' = t' + sha512_t2(b', c', d')
+      t' = sha512_t1(e', f', g', h', 0xd807aa98a3030242u64, w8'); d' = d' + t'; h' = t' + sha512_t2(a', b', c')
+      t' = sha512_t1(d', e', f', g', 0x12835b0145706fbeu64, w9'); c' = c' + t'; g' = t' + sha512_t2(h', a', b')
+      t' = sha512_t1(c', d', e', f', 0x243185be4ee4b28cu64, w10'); b' = b' + t'; f' = t' + sha512_t2(g', h', a')
+      t' = sha512_t1(b', c', d', e', 0x550c7dc3d5ffb4e2u64, w11'); a' = a' + t'; e' = t' + sha512_t2(f', g', h')
+      t' = sha512_t1(a', b', c', d', 0x72be5d74f27b896fu64, w12'); h' = h' + t'; d' = t' + sha512_t2(e', f', g')
+      t' = sha512_t1(h', a', b', c', 0x80deb1fe3b1696b1u64, w13'); g' = g' + t'; c' = t' + sha512_t2(d', e', f')
+      t' = sha512_t1(g', h', a', b', 0x9bdc06a725c71235u64, w14'); f' = f' + t'; b' = t' + sha512_t2(c', d', e')
+      t' = sha512_t1(f', g', h', a', 0xc19bf174cf692694u64, w15'); e' = e' + t'; a' = t' + sha512_t2(b', c', d')
+      // Rounds 16..31
+      w0' = w0' + sha512_s0(w1') + w9' + sha512_s1(w14'); t' = sha512_t1(e', f', g', h', 0xe49b69c19ef14ad2u64, w0'); d' = d' + t'; h' = t' + sha512_t2(a', b', c')
+      w1' = w1' + sha512_s0(w2') + w10' + sha512_s1(w15'); t' = sha512_t1(d', e', f', g', 0xefbe4786384f25e3u64, w1'); c' = c' + t'; g' = t' + sha512_t2(h', a', b')
+      w2' = w2' + sha512_s0(w3') + w11' + sha512_s1(w0'); t' = sha512_t1(c', d', e', f', 0x0fc19dc68b8cd5b5u64, w2'); b' = b' + t'; f' = t' + sha512_t2(g', h', a')
+      w3' = w3' + sha512_s0(w4') + w12' + sha512_s1(w1'); t' = sha512_t1(b', c', d', e', 0x240ca1cc77ac9c65u64, w3'); a' = a' + t'; e' = t' + sha512_t2(f', g', h')
+      w4' = w4' + sha512_s0(w5') + w13' + sha512_s1(w2'); t' = sha512_t1(a', b', c', d', 0x2de92c6f592b0275u64, w4'); h' = h' + t'; d' = t' + sha512_t2(e', f', g')
+      w5' = w5' + sha512_s0(w6') + w14' + sha512_s1(w3'); t' = sha512_t1(h', a', b', c', 0x4a7484aa6ea6e483u64, w5'); g' = g' + t'; c' = t' + sha512_t2(d', e', f')
+      w6' = w6' + sha512_s0(w7') + w15' + sha512_s1(w4'); t' = sha512_t1(g', h', a', b', 0x5cb0a9dcbd41fbd4u64, w6'); f' = f' + t'; b' = t' + sha512_t2(c', d', e')
+      w7' = w7' + sha512_s0(w8') + w0' + sha512_s1(w5'); t' = sha512_t1(f', g', h', a', 0x76f988da831153b5u64, w7'); e' = e' + t'; a' = t' + sha512_t2(b', c', d')
+      w8' = w8' + sha512_s0(w9') + w1' + sha512_s1(w6'); t' = sha512_t1(e', f', g', h', 0x983e5152ee66dfabu64, w8'); d' = d' + t'; h' = t' + sha512_t2(a', b', c')
+      w9' = w9' + sha512_s0(w10') + w2' + sha512_s1(w7'); t' = sha512_t1(d', e', f', g', 0xa831c66d2db43210u64, w9'); c' = c' + t'; g' = t' + sha512_t2(h', a', b')
+      w10' = w10' + sha512_s0(w11') + w3' + sha512_s1(w8'); t' = sha512_t1(c', d', e', f', 0xb00327c898fb213fu64, w10'); b' = b' + t'; f' = t' + sha512_t2(g', h', a')
+      w11' = w11' + sha512_s0(w12') + w4' + sha512_s1(w9'); t' = sha512_t1(b', c', d', e', 0xbf597fc7beef0ee4u64, w11'); a' = a' + t'; e' = t' + sha512_t2(f', g', h')
+      w12' = w12' + sha512_s0(w13') + w5' + sha512_s1(w10'); t' = sha512_t1(a', b', c', d', 0xc6e00bf33da88fc2u64, w12'); h' = h' + t'; d' = t' + sha512_t2(e', f', g')
+      w13' = w13' + sha512_s0(w14') + w6' + sha512_s1(w11'); t' = sha512_t1(h', a', b', c', 0xd5a79147930aa725u64, w13'); g' = g' + t'; c' = t' + sha512_t2(d', e', f')
+      w14' = w14' + sha512_s0(w15') + w7' + sha512_s1(w12'); t' = sha512_t1(g', h', a', b', 0x06ca6351e003826fu64, w14'); f' = f' + t'; b' = t' + sha512_t2(c', d', e')
+      w15' = w15' + sha512_s0(w0') + w8' + sha512_s1(w13'); t' = sha512_t1(f', g', h', a', 0x142929670a0e6e70u64, w15'); e' = e' + t'; a' = t' + sha512_t2(b', c', d')
+      // Rounds 32..47
+      w0' = w0' + sha512_s0(w1') + w9' + sha512_s1(w14'); t' = sha512_t1(e', f', g', h', 0x27b70a8546d22ffcu64, w0'); d' = d' + t'; h' = t' + sha512_t2(a', b', c')
+      w1' = w1' + sha512_s0(w2') + w10' + sha512_s1(w15'); t' = sha512_t1(d', e', f', g', 0x2e1b21385c26c926u64, w1'); c' = c' + t'; g' = t' + sha512_t2(h', a', b')
+      w2' = w2' + sha512_s0(w3') + w11' + sha512_s1(w0'); t' = sha512_t1(c', d', e', f', 0x4d2c6dfc5ac42aedu64, w2'); b' = b' + t'; f' = t' + sha512_t2(g', h', a')
+      w3' = w3' + sha512_s0(w4') + w12' + sha512_s1(w1'); t' = sha512_t1(b', c', d', e', 0x53380d139d95b3dfu64, w3'); a' = a' + t'; e' = t' + sha512_t2(f', g', h')
+      w4' = w4' + sha512_s0(w5') + w13' + sha512_s1(w2'); t' = sha512_t1(a', b', c', d', 0x650a73548baf63deu64, w4'); h' = h' + t'; d' = t' + sha512_t2(e', f', g')
+      w5' = w5' + sha512_s0(w6') + w14' + sha512_s1(w3'); t' = sha512_t1(h', a', b', c', 0x766a0abb3c77b2a8u64, w5'); g' = g' + t'; c' = t' + sha512_t2(d', e', f')
+      w6' = w6' + sha512_s0(w7') + w15' + sha512_s1(w4'); t' = sha512_t1(g', h', a', b', 0x81c2c92e47edaee6u64, w6'); f' = f' + t'; b' = t' + sha512_t2(c', d', e')
+      w7' = w7' + sha512_s0(w8') + w0' + sha512_s1(w5'); t' = sha512_t1(f', g', h', a', 0x92722c851482353bu64, w7'); e' = e' + t'; a' = t' + sha512_t2(b', c', d')
+      w8' = w8' + sha512_s0(w9') + w1' + sha512_s1(w6'); t' = sha512_t1(e', f', g', h', 0xa2bfe8a14cf10364u64, w8'); d' = d' + t'; h' = t' + sha512_t2(a', b', c')
+      w9' = w9' + sha512_s0(w10') + w2' + sha512_s1(w7'); t' = sha512_t1(d', e', f', g', 0xa81a664bbc423001u64, w9'); c' = c' + t'; g' = t' + sha512_t2(h', a', b')
+      w10' = w10' + sha512_s0(w11') + w3' + sha512_s1(w8'); t' = sha512_t1(c', d', e', f', 0xc24b8b70d0f89791u64, w10'); b' = b' + t'; f' = t' + sha512_t2(g', h', a')
+      w11' = w11' + sha512_s0(w12') + w4' + sha512_s1(w9'); t' = sha512_t1(b', c', d', e', 0xc76c51a30654be30u64, w11'); a' = a' + t'; e' = t' + sha512_t2(f', g', h')
+      w12' = w12' + sha512_s0(w13') + w5' + sha512_s1(w10'); t' = sha512_t1(a', b', c', d', 0xd192e819d6ef5218u64, w12'); h' = h' + t'; d' = t' + sha512_t2(e', f', g')
+      w13' = w13' + sha512_s0(w14') + w6' + sha512_s1(w11'); t' = sha512_t1(h', a', b', c', 0xd69906245565a910u64, w13'); g' = g' + t'; c' = t' + sha512_t2(d', e', f')
+      w14' = w14' + sha512_s0(w15') + w7' + sha512_s1(w12'); t' = sha512_t1(g', h', a', b', 0xf40e35855771202au64, w14'); f' = f' + t'; b' = t' + sha512_t2(c', d', e')
+      w15' = w15' + sha512_s0(w0') + w8' + sha512_s1(w13'); t' = sha512_t1(f', g', h', a', 0x106aa07032bbd1b8u64, w15'); e' = e' + t'; a' = t' + sha512_t2(b', c', d')
+      // Rounds 48..63
+      w0' = w0' + sha512_s0(w1') + w9' + sha512_s1(w14'); t' = sha512_t1(e', f', g', h', 0x19a4c116b8d2d0c8u64, w0'); d' = d' + t'; h' = t' + sha512_t2(a', b', c')
+      w1' = w1' + sha512_s0(w2') + w10' + sha512_s1(w15'); t' = sha512_t1(d', e', f', g', 0x1e376c085141ab53u64, w1'); c' = c' + t'; g' = t' + sha512_t2(h', a', b')
+      w2' = w2' + sha512_s0(w3') + w11' + sha512_s1(w0'); t' = sha512_t1(c', d', e', f', 0x2748774cdf8eeb99u64, w2'); b' = b' + t'; f' = t' + sha512_t2(g', h', a')
+      w3' = w3' + sha512_s0(w4') + w12' + sha512_s1(w1'); t' = sha512_t1(b', c', d', e', 0x34b0bcb5e19b48a8u64, w3'); a' = a' + t'; e' = t' + sha512_t2(f', g', h')
+      w4' = w4' + sha512_s0(w5') + w13' + sha512_s1(w2'); t' = sha512_t1(a', b', c', d', 0x391c0cb3c5c95a63u64, w4'); h' = h' + t'; d' = t' + sha512_t2(e', f', g')
+      w5' = w5' + sha512_s0(w6') + w14' + sha512_s1(w3'); t' = sha512_t1(h', a', b', c', 0x4ed8aa4ae3418acbu64, w5'); g' = g' + t'; c' = t' + sha512_t2(d', e', f')
+      w6' = w6' + sha512_s0(w7') + w15' + sha512_s1(w4'); t' = sha512_t1(g', h', a', b', 0x5b9cca4f7763e373u64, w6'); f' = f' + t'; b' = t' + sha512_t2(c', d', e')
+      w7' = w7' + sha512_s0(w8') + w0' + sha512_s1(w5'); t' = sha512_t1(f', g', h', a', 0x682e6ff3d6b2b8a3u64, w7'); e' = e' + t'; a' = t' + sha512_t2(b', c', d')
+      w8' = w8' + sha512_s0(w9') + w1' + sha512_s1(w6'); t' = sha512_t1(e', f', g', h', 0x748f82ee5defb2fcu64, w8'); d' = d' + t'; h' = t' + sha512_t2(a', b', c')
+      w9' = w9' + sha512_s0(w10') + w2' + sha512_s1(w7'); t' = sha512_t1(d', e', f', g', 0x78a5636f43172f60u64, w9'); c' = c' + t'; g' = t' + sha512_t2(h', a', b')
+      w10' = w10' + sha512_s0(w11') + w3' + sha512_s1(w8'); t' = sha512_t1(c', d', e', f', 0x84c87814a1f0ab72u64, w10'); b' = b' + t'; f' = t' + sha512_t2(g', h', a')
+      w11' = w11' + sha512_s0(w12') + w4' + sha512_s1(w9'); t' = sha512_t1(b', c', d', e', 0x8cc702081a6439ecu64, w11'); a' = a' + t'; e' = t' + sha512_t2(f', g', h')
+      w12' = w12' + sha512_s0(w13') + w5' + sha512_s1(w10'); t' = sha512_t1(a', b', c', d', 0x90befffa23631e28u64, w12'); h' = h' + t'; d' = t' + sha512_t2(e', f', g')
+      w13' = w13' + sha512_s0(w14') + w6' + sha512_s1(w11'); t' = sha512_t1(h', a', b', c', 0xa4506cebde82bde9u64, w13'); g' = g' + t'; c' = t' + sha512_t2(d', e', f')
+      w14' = w14' + sha512_s0(w15') + w7' + sha512_s1(w12'); t' = sha512_t1(g', h', a', b', 0xbef9a3f7b2c67915u64, w14'); f' = f' + t'; b' = t' + sha512_t2(c', d', e')
+      w15' = w15' + sha512_s0(w0') + w8' + sha512_s1(w13'); t' = sha512_t1(f', g', h', a', 0xc67178f2e372532bu64, w15'); e' = e' + t'; a' = t' + sha512_t2(b', c', d')
+      // Rounds 64..79
+      w0' = w0' + sha512_s0(w1') + w9' + sha512_s1(w14'); t' = sha512_t1(e', f', g', h', 0xca273eceea26619cu64, w0'); d' = d' + t'; h' = t' + sha512_t2(a', b', c')
+      w1' = w1' + sha512_s0(w2') + w10' + sha512_s1(w15'); t' = sha512_t1(d', e', f', g', 0xd186b8c721c0c207u64, w1'); c' = c' + t'; g' = t' + sha512_t2(h', a', b')
+      w2' = w2' + sha512_s0(w3') + w11' + sha512_s1(w0'); t' = sha512_t1(c', d', e', f', 0xeada7dd6cde0eb1eu64, w2'); b' = b' + t'; f' = t' + sha512_t2(g', h', a')
+      w3' = w3' + sha512_s0(w4') + w12' + sha512_s1(w1'); t' = sha512_t1(b', c', d', e', 0xf57d4f7fee6ed178u64, w3'); a' = a' + t'; e' = t' + sha512_t2(f', g', h')
+      w4' = w4' + sha512_s0(w5') + w13' + sha512_s1(w2'); t' = sha512_t1(a', b', c', d', 0x06f067aa72176fbau64, w4'); h' = h' + t'; d' = t' + sha512_t2(e', f', g')
+      w5' = w5' + sha512_s0(w6') + w14' + sha512_s1(w3'); t' = sha512_t1(h', a', b', c', 0x0a637dc5a2c898a6u64, w5'); g' = g' + t'; c' = t' + sha512_t2(d', e', f')
+      w6' = w6' + sha512_s0(w7') + w15' + sha512_s1(w4'); t' = sha512_t1(g', h', a', b', 0x113f9804bef90daeu64, w6'); f' = f' + t'; b' = t' + sha512_t2(c', d', e')
+      w7' = w7' + sha512_s0(w8') + w0' + sha512_s1(w5'); t' = sha512_t1(f', g', h', a', 0x1b710b35131c471bu64, w7'); e' = e' + t'; a' = t' + sha512_t2(b', c', d')
+      w8' = w8' + sha512_s0(w9') + w1' + sha512_s1(w6'); t' = sha512_t1(e', f', g', h', 0x28db77f523047d84u64, w8'); d' = d' + t'; h' = t' + sha512_t2(a', b', c')
+      w9' = w9' + sha512_s0(w10') + w2' + sha512_s1(w7'); t' = sha512_t1(d', e', f', g', 0x32caab7b40c72493u64, w9'); c' = c' + t'; g' = t' + sha512_t2(h', a', b')
+      w10' = w10' + sha512_s0(w11') + w3' + sha512_s1(w8'); t' = sha512_t1(c', d', e', f', 0x3c9ebe0a15c9bebcu64, w10'); b' = b' + t'; f' = t' + sha512_t2(g', h', a')
+      w11' = w11' + sha512_s0(w12') + w4' + sha512_s1(w9'); t' = sha512_t1(b', c', d', e', 0x431d67c49c100d4cu64, w11'); a' = a' + t'; e' = t' + sha512_t2(f', g', h')
+      w12' = w12' + sha512_s0(w13') + w5' + sha512_s1(w10'); t' = sha512_t1(a', b', c', d', 0x4cc5d4becb3e42b6u64, w12'); h' = h' + t'; d' = t' + sha512_t2(e', f', g')
+      w13' = w13' + sha512_s0(w14') + w6' + sha512_s1(w11'); t' = sha512_t1(h', a', b', c', 0x597f299cfc657e2au64, w13'); g' = g' + t'; c' = t' + sha512_t2(d', e', f')
+      w14' = w14' + sha512_s0(w15') + w7' + sha512_s1(w12'); t' = sha512_t1(g', h', a', b', 0x5fcb6fab3ad6faecu64, w14'); f' = f' + t'; b' = t' + sha512_t2(c', d', e')
+      w15' = w15' + sha512_s0(w0') + w8' + sha512_s1(w13'); t' = sha512_t1(f', g', h', a', 0x6c44198c4a475817u64, w15'); e' = e' + t'; a' = t' + sha512_t2(b', c', d')
+      st.h0 = st.h0 + a'; st.h1 = st.h1 + b'; st.h2 = st.h2 + c'; st.h3 = st.h3 + d'
+      st.h4 = st.h4 + e'; st.h5 = st.h5 + f'; st.h6 = st.h6 + g'; st.h7 = st.h7 + h'
+
+   sha512_compress_block: Sha512State, Addr, <> => ()
+   sha512_compress_block = st, blk_p, use_bmi2 =>
+      use_bmi2
+         | sha512_compress_bmi2(st, blk_p)
+         | sha512_compress_portable(st, blk_p)
+
+   sha384_bytes_impl: String, <> => String
+   sha384_bytes_impl = msg, use_bmi2 =>
+      st = Sha512State(
+         0xcbbb9d5dc1059ed8u64, 0x629a292a367cd507u64, 0x9159015a3070dd17u64, 0x152fecd8f70e5939u64,
+         0x67332667ffc00b31u64, 0x8eb44a8768581511u64, 0xdb0c2e0d64f98fa7u64, 0x47b5481dbefa4fa4u64
+      )
+      mlen = ?msg
+      msg_p = &msg
+      nfull = mlen / 128
+      nfull @ blk =>
+         sha512_compress_block(st, Addr(Int(msg_p) + blk * 128), use_bmi2)
+      rem = mlen - nfull * 128
+      tail = Sha512Block(0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64,
+        0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64)
+      rem > 0 | mem::copy(&tail, Addr(Int(msg_p) + nfull * 128), rem)
+      mark_byte = u8(0x80)
+      mem::copy(Addr(Int(&tail) + rem), &mark_byte, 1)
+      rem !< 112 |
+         sha512_compress_block(st, &tail, use_bmi2)
+         tail.w0 = 0u64; tail.w1 = 0u64; tail.w2 = 0u64; tail.w3 = 0u64
+         tail.w4 = 0u64; tail.w5 = 0u64; tail.w6 = 0u64; tail.w7 = 0u64
+         tail.w8 = 0u64; tail.w9 = 0u64; tail.w10 = 0u64; tail.w11 = 0u64
+         tail.w12 = 0u64; tail.w13 = 0u64; tail.w14 = 0u64; tail.w15 = 0u64
+      tail.w14 = %bswap(u64(mlen) .>. 61u64)
+      tail.w15 = %bswap(u64(mlen) .<. 3u64)
+      sha512_compress_block(st, &tail, use_bmi2)
+      out = {48}
+      binary::write_u64_be(out, Int(st.h0))
+      binary::write_u64_be(out, Int(st.h1))
+      binary::write_u64_be(out, Int(st.h2))
+      binary::write_u64_be(out, Int(st.h3))
+      binary::write_u64_be(out, Int(st.h4))
+      binary::write_u64_be(out, Int(st.h5))
+      +out

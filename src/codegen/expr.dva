@@ -9315,6 +9315,9 @@ codegen_eval_target_feature = cg, args =>
             ["aes"]    "+aes"
             ["pclmul"] "+pclmul"
             ["sha"]    "+sha"
+            ["bmi"]    "+bmi"
+            ["bmi2"]   "+bmi2"
+            ["movbe"]  "+movbe"
             | ""
          llvm_feat != "" | add_fn_target_feature(cg, llvm_feat)
    (LLVMConstInt(i64t, 0, 0), ast::ValueType(Unit))
@@ -9339,7 +9342,10 @@ codegen_eval_cpu_has = cg, args =>
             ["pclmul"] (1, 2, 0x00000002)
             ["sse4.2"] (1, 2, 0x00100000)
             ["avx"]    (1, 2, 0x10000000)
+            ["movbe"]  (1, 2, 0x00400000)
+            ["bmi"]    (7, 1, 0x00000008)
             ["avx2"]   (7, 1, 0x00000020)
+            ["bmi2"]   (7, 1, 0x00000100)
             ["sha"]    (7, 1, 0x20000000)
             | (-1, 0, 0)
          spec.0 < 0 | --| (LLVMConstInt(i1t, 0, 0), ast::ValueType(Flag))

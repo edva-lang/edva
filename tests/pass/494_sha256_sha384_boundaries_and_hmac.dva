@@ -1,0 +1,52 @@
+#use crypto
+#use hex
+#use io
+#use tls/sha384
+
+payload: Int => String
+payload = n =>
+   b = {n}
+   n @ i => b += i .&. 255
+   +b
+
+check_eq: String, String, String => ()
+check_eq = label, got, exp =>
+   got == exp
+      | io::out("PASS ${label}")
+      | io::out("FAIL ${label}: got=${got} exp=${exp}")
+
+run: () => ()
+run = !=>
+   // Empty + padding boundaries + multi-block SHA-256 & SHA-384 (verified against OpenSSL)
+   check_eq("sha256 0", crypto::sha256(""), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+   check_eq("sha384 0", hex::encode(sha384::sha384_bytes("")), "38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b")
+   check_eq("sha256 3", crypto::sha256(payload(3)), "ae4b3280e56e2faf83f414a6e3dabe9d5fbe18976544c05fed121accb85b53fc")
+   check_eq("sha384 3", hex::encode(sha384::sha384_bytes(payload(3))), "4f895854c1a4fc5aa2e0456eaf8d0ecaa70c196bd901153861d76b8fa3cd95ceea29eab6a279f8b08437703ce0b4b91a")
+   check_eq("sha256 55", crypto::sha256(payload(55)), "463eb28e72f82e0a96c0a4cc53690c571281131f672aa229e0d45ae59b598b59")
+   check_eq("sha256 56", crypto::sha256(payload(56)), "da2ae4d6b36748f2a318f23e7ab1dfdf45acdc9d049bd80e59de82a60895f562")
+   check_eq("sha256 63", crypto::sha256(payload(63)), "29af2686fd53374a36b0846694cc342177e428d1647515f078784d69cdb9e488")
+   check_eq("sha256 64", crypto::sha256(payload(64)), "fdeab9acf3710362bd2658cdc9a29e8f9c757fcf9811603a8c447cd1d9151108")
+   check_eq("sha256 65", crypto::sha256(payload(65)), "4bfd2c8b6f1eec7a2afeb48b934ee4b2694182027e6d0fc075074f2fabb31781")
+   check_eq("sha384 111", hex::encode(sha384::sha384_bytes(payload(111))), "f5f9fe110d809d34029de262a01b208356caec6e054c7f926b2591f6c9780579d4b59f5578c6f531a84f158a33660cef")
+   check_eq("sha384 112", hex::encode(sha384::sha384_bytes(payload(112))), "33ba080ec0ccb378e4e95fed3b26c23aa1a280476e007519ee47f60cd9c5c8a65d627259a9aa2fd33ca06d3c14ee5548")
+   check_eq("sha384 127", hex::encode(sha384::sha384_bytes(payload(127))), "d5fcfe2fcf6b3ef375ede37c8123d9b78065fecc1d55197e2f7721e6e9a93d0ba4d7fd15f9b96dea2744df24141ba2ef")
+   check_eq("sha384 128", hex::encode(sha384::sha384_bytes(payload(128))), "ca2385773319124534111a36d0581fc3f00815e907034b90cff9c3a861e126a741d5dfcff65a417b6d7296863ac0ec17")
+   check_eq("sha384 129", hex::encode(sha384::sha384_bytes(payload(129))), "ef49ae5b9ad51433d00323528d81ea8d2e4d2b507dbd9f1cb84f952b66249a788b1c89fcdb77a0db9f1feb901d47fc73")
+   check_eq("sha256 128", crypto::sha256(payload(128)), "471fb943aa23c511f6f72f8d1652d9c880cfa392ad80503120547703e56a2be5")
+   check_eq("sha256 256", crypto::sha256(payload(256)), "40aff2e9d2d8922e47afd4648e6967497158785fbd1da870e7110266bf944880")
+   check_eq("sha384 256", hex::encode(sha384::sha384_bytes(payload(256))), "ffdaebff65ed05cf400f0221c4ccfb4b2104fb6a51f87e40be6c4309386bfdec2892e9179b34632331a59592737db5c5")
+   check_eq("sha256 16384", crypto::sha256(payload(16384)), "a1f259d4365ed4320c377ce26f5c8c56dcdc9a89e7b641bfd8eabfbbeac86654")
+   check_eq("sha384 16384", hex::encode(sha384::sha384_bytes(payload(16384))), "53292ba625a41c1d28c85ff6ee0126bd7c7d2bda3062d1dbbc4bcec80877540523686aaa89c1d1a6b9679c1740d4d003")
+
+   // HMAC-SHA256 & HMAC-SHA384 (RFC 4231 Test Case 2)
+   check_eq("hmac_sha256", crypto::hmac_sha256("Jefe", "what do ya want for nothing?"),
+     "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843")
+   check_eq("hmac_sha384", hex::encode(sha384::hmac_sha384_bytes("Jefe", "what do ya want for nothing?")),
+     "af45d2e376484031617f78d2b58a6b1b9c7ef464f5a01b47e42ec3736322445e8e2240ca5e69e2c78b3239ecfab21649")
+
+   // TLS 1.3 HKDF-SHA384 extract + expand sanity (non-empty deterministic derivation)
+   prk384 = sha384::hkdf_extract_sha384(payload(48), payload(32))
+   okm384 = sha384::hkdf_expand_sha384(prk384, "tls13 derived", 48) | hex::encode(_) | ""
+   check_eq("hkdf_sha384 len", "${?okm384}", "96")
+
+run!
