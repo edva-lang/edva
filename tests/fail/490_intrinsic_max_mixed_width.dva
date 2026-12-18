@@ -1,0 +1,2 @@
+#use io
+io::out $ %max(0, 255u8)

@@ -1,0 +1,138 @@
+#use io
+#use test
+
+// --- DVA-195: unsigned scalar broadcast to wider integer vectors ---
+v4_i = (0, 10, 100, 1000)
+b_u8 = 255u8
+b_u8_hi = 128u8
+b_u16 = 65535u16
+b_u32 = 4294967295u32
+
+// <= 128B SIMD path, both operand orders, arithmetic
+sum_r = v4_i + b_u8
+sum_l = b_u8 + v4_i
+test::eq(sum_r(0), 255, "vec + 255u8 [0]")
+test::eq(sum_r(1), 265, "vec + 255u8 [1]")
+test::eq(sum_l(0), 255, "255u8 + vec [0]")
+test::eq(sum_l(2), 355, "255u8 + vec [2]")
+
+sum_u16 = v4_i + b_u16
+test::eq(sum_u16(0), 65535, "vec + 65535u16 [0]")
+sum_u32 = b_u32 + v4_i
+test::eq(sum_u32(0), 4294967295, "4294967295u32 + vec [0]")
+
+// <= 128B SIMD path, comparisons
+cmp_eq = (255, 128, 0, -1) == b_u8
+test::ok(cmp_eq(0), "255 == 255u8")
+test::ok(!cmp_eq(1), "128 != 255u8")
+test::ok(!cmp_eq(3), "-1 != 255u8")
+cmp_lt = b_u8_hi < (100, 128, 129, 255)
+test::ok(!cmp_lt(0), "128u8 < 100 false")
+test::ok(!cmp_lt(1), "128u8 < 128 false")
+test::ok(cmp_lt(2), "128u8 < 129 true")
+test::ok(cmp_lt(3), "128u8 < 255 true")
+
+// > 128B loop fallback path (20 * 8 = 160 bytes)
+v20 = (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19)
+v20_r = v20 + b_u8
+v20_l = b_u8 + v20
+test::eq(v20_r(0), 255, "v20 + 255u8 [0]")
+test::eq(v20_r(19), 274, "v20 + 255u8 [19]")
+test::eq(v20_l(10), 265, "255u8 + v20 [10]")
+v20_cmp = (255, 0, -1, 255, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 255) == b_u8
+test::ok(v20_cmp(0), "v20 cmp [0]")
+test::ok(!v20_cmp(2), "v20 cmp -1 != 255u8")
+test::ok(v20_cmp(19), "v20 cmp [19]")
+
+// Signed scalar controls still sign-extend
+s_i8 = -1i8
+s_i16 = -2i16
+s_i32 = -3i32
+test::eq((v4_i + s_i8)(1), 9, "vec + (-1i8)")
+test::eq((s_i16 + v4_i)(1), 8, "(-2i16) + vec")
+test::eq((v4_i + s_i32)(1), 7, "vec + (-3i32)")
+
+// --- DVA-196: %abs on unsigned scalars and vectors ---
+test::eq(Int(%abs(0u8)), 0, "%abs(0u8)")
+test::eq(Int(%abs(128u8)), 128, "%abs(128u8)")
+test::eq(Int(%abs(255u8)), 255, "%abs(255u8)")
+test::eq(Int(%abs(0u16)), 0, "%abs(0u16)")
+test::eq(Int(%abs(32768u16)), 32768, "%abs(32768u16)")
+test::eq(Int(%abs(65535u16)), 65535, "%abs(65535u16)")
+test::eq(Int(%abs(0u32)), 0, "%abs(0u32)")
+test::eq(Int(%abs(2147483648u32)), 2147483648, "%abs(2147483648u32)")
+test::eq(Int(%abs(4294967295u32)), 4294967295, "%abs(4294967295u32)")
+u64_hi = 9223372036854775808u64
+u64_max = 18446744073709551615u64
+test::ok(%abs(0u64) == 0u64, "%abs(0u64)")
+test::ok(%abs(u64_hi) == u64_hi, "%abs(u64 high bit)")
+test::ok(%abs(u64_max) == u64_max, "%abs(u64 max)")
+
+abs_v_u8 = %abs((0u8, 127u8, 128u8, 255u8))
+test::eq(Int(abs_v_u8(0)), 0, "%abs u8 vec [0]")
+test::eq(Int(abs_v_u8(1)), 127, "%abs u8 vec [1]")
+test::eq(Int(abs_v_u8(2)), 128, "%abs u8 vec [2]")
+test::eq(Int(abs_v_u8(3)), 255, "%abs u8 vec [3]")
+
+abs_v_u16 = %abs((0u16, 32768u16, 65535u16))
+test::eq(Int(abs_v_u16(1)), 32768, "%abs u16 vec [1]")
+test::eq(Int(abs_v_u16(2)), 65535, "%abs u16 vec [2]")
+
+// Signed & float %abs controls
+test::eq(%abs(-42), 42, "%abs(-42)")
+test::eq(Int(%abs(-127i8)), 127, "%abs(-127i8)")
+abs_v_s = %abs((-1, 0, -3))
+test::eq(abs_v_s(0), 1, "%abs signed vec [0]")
+test::eq(abs_v_s(2), 3, "%abs signed vec [2]")
+test::ok(%abs(-3.5) == 3.5, "%abs(-3.5)")
+
+// --- DVA-197: matching-width %min, %max, %clamp & explicit conversion controls ---
+test::eq(Int(%min(255u8, 100u8)), 100, "%min(u8, u8)")
+test::eq(Int(%max(0u8, 255u8)), 255, "%max(u8, u8)")
+test::eq(Int(%clamp(255u8, 10u8, 200u8)), 200, "%clamp(u8, u8, u8)")
+test::eq(%min(Int(255u8), 100), 100, "%min(Int(u8), Int)")
+test::eq(%max(0, Int(255u8)), 255, "%max(Int, Int(u8))")
+test::eq(%clamp(Int(255u8), 10, 200), 200, "%clamp(Int(u8), Int, Int)")
+vmin_u8 = %min((10u8, 255u8, 128u8), 200u8)
+test::eq(Int(vmin_u8(0)), 10, "%min u8 vec [0]")
+test::eq(Int(vmin_u8(1)), 200, "%min u8 vec [1]")
+test::eq(Int(vmin_u8(2)), 128, "%min u8 vec [2]")
+
+// --- DVA-198: valid 1-source and 2-source literal tuple %shuffle masks ---
+sh1 = %shuffle((10, 20, 30, 40), (3, 1, 2, 0))
+test::eq(sh1(0), 40, "%shuffle 1-src [0]")
+test::eq(sh1(3), 10, "%shuffle 1-src [3]")
+sh2 = %shuffle((1, 2), (3, 4), (3, 0, 2, 1))
+test::eq(sh2(0), 4, "%shuffle 2-src [0]")
+test::eq(sh2(1), 1, "%shuffle 2-src [1]")
+test::eq(sh2(2), 3, "%shuffle 2-src [2]")
+test::eq(sh2(3), 2, "%shuffle 2-src [3]")
+
+// --- DVA-199: mutable middle operand in chained comparisons ---
+::middle = 5
+left = !=>
+   middle = 20
+   1
+
+middle = 5
+res_var = left! < middle < 10
+middle = 5
+res_expr = left! < middle + 0 < 10
+test::ok(res_var, "left! < middle < 10 snapshots middle before left!")
+test::ok(res_var == res_expr, "left! < middle < 10 matches left! < middle + 0 < 10")
+
+::right_calls = 0
+right = !=>
+   right_calls = right_calls + 1
+   10
+
+middle = 5
+res_sc = 10 < middle < right!
+test::ok(!res_sc, "10 < middle < right! is false")
+test::eq(right_calls, 0, "short-circuits right! when first comparison fails")
+
+in_range = (1 < _ < 10)
+test::ok(in_range(5), "placeholder chained cmp hit")
+test::ok(!in_range(10), "placeholder chained cmp miss")
+
+io::out $ "ok"

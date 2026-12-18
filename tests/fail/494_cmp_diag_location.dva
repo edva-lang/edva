@@ -1,0 +1,7 @@
+#use io
+report: u8 => ()
+report = n =>
+   io::out $ Int(n)
+   valid = 42
+   io::out $ (n > 1.0)
+report(5u8)

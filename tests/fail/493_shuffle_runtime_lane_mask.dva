@@ -1,0 +1,4 @@
+#use io
+xs = (10, 20)
+lane = 1
+io::out $ %shuffle(xs, (lane, 0))

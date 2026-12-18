@@ -2031,7 +2031,7 @@ codegen_scalar_to_elem = cg, sv, elem_llvm, elem_vt =>
                           "arr.scalar.fptrunc")
                         | LLVMBuildFPExt(cg.builder, sv.0, elem_llvm,
                           "arr.scalar.fpext")
-      | stmt::coerce_int(cg, sv.0, elem_llvm)
+      | stmt::coerce_int_ext(cg, sv.0, elem_llvm, types::is_unsigned_vt(sv.1))
 
 codegen_array_vector_op: types::Cg, ast::BinaryOp, Addr, <>, Addr, <>,
   (Int, Int, ast::ValueType, Addr, <Addr|>, ast::VTypes) => (Addr, ast::ValueType)
@@ -8645,10 +8645,13 @@ codegen_eval_scalar_math = cg, fname, ev0, ev1, ev2 =>
                (call_fn1(cg, types::fn_type1(flt_ll1, flt_ll1), fn, ev0.0, "fabs"),
                  flt_vt1)
             |
-               fn = get_or_add_intrinsic(cg, "llvm.abs." + int_tstr,
-                 intrin_fn_type2(int_ll, int_ll, i1t))
-               (call_fn2(cg, intrin_fn_type2(int_ll, int_ll, i1t), fn, ev0.0,
-                 LLVMConstInt(i1t, 0, 0), "abs"), int_vt)
+               types::is_unsigned_vt(ev0.1)
+                  | (ev0.0, int_vt)
+                  |
+                     fn = get_or_add_intrinsic(cg, "llvm.abs." + int_tstr,
+                       intrin_fn_type2(int_ll, int_ll, i1t))
+                     (call_fn2(cg, intrin_fn_type2(int_ll, int_ll, i1t), fn, ev0.0,
+                       LLVMConstInt(i1t, 0, 0), "abs"), int_vt)
       ["%min"]
          types::is_float_vt(ev0.1) || types::is_float_vt(ev1.1)
             |
@@ -8660,8 +8663,8 @@ codegen_eval_scalar_math = cg, fname, ev0, ev1, ev2 =>
                (call_fn2(cg, intrin_fn_type2(flt_ll2, flt_ll2, flt_ll2), fn, a0,
                  a1, "min"), flt_vt2)
             |
-               a0 = coerce_math_arg(cg, ev0.0, int_ll, is_uns)
-               a1 = coerce_math_arg(cg, ev1.0, int_ll, is_uns)
+               a0 = coerce_math_arg(cg, ev0.0, int_ll, types::is_unsigned_vt(ev0.1))
+               a1 = coerce_math_arg(cg, ev1.0, int_ll, types::is_unsigned_vt(ev1.1))
                iname = is_uns | "llvm.umin." + int_tstr | "llvm.smin." + int_tstr
                fn = get_or_add_intrinsic(cg, iname,
                  intrin_fn_type2(int_ll, int_ll, int_ll))
@@ -8678,8 +8681,8 @@ codegen_eval_scalar_math = cg, fname, ev0, ev1, ev2 =>
                (call_fn2(cg, intrin_fn_type2(flt_ll2, flt_ll2, flt_ll2), fn, a0,
                  a1, "max"), flt_vt2)
             |
-               a0 = coerce_math_arg(cg, ev0.0, int_ll, is_uns)
-               a1 = coerce_math_arg(cg, ev1.0, int_ll, is_uns)
+               a0 = coerce_math_arg(cg, ev0.0, int_ll, types::is_unsigned_vt(ev0.1))
+               a1 = coerce_math_arg(cg, ev1.0, int_ll, types::is_unsigned_vt(ev1.1))
                iname = is_uns | "llvm.umax." + int_tstr | "llvm.smax." + int_tstr
                fn = get_or_add_intrinsic(cg, iname,
                  intrin_fn_type2(int_ll, int_ll, int_ll))
@@ -8704,9 +8707,9 @@ codegen_eval_scalar_math = cg, fname, ev0, ev1, ev2 =>
                  max_v, a2, "clamp.min")
                (res_v, flt_vt3)
             |
-               a0 = coerce_math_arg(cg, ev0.0, int_ll, is_uns)
-               a1 = coerce_math_arg(cg, ev1.0, int_ll, is_uns)
-               a2 = coerce_math_arg(cg, ev2.0, int_ll, is_uns)
+               a0 = coerce_math_arg(cg, ev0.0, int_ll, types::is_unsigned_vt(ev0.1))
+               a1 = coerce_math_arg(cg, ev1.0, int_ll, types::is_unsigned_vt(ev1.1))
+               a2 = coerce_math_arg(cg, ev2.0, int_ll, types::is_unsigned_vt(ev2.1))
                max_name = is_uns | "llvm.umax." + int_tstr | "llvm.smax." + int_tstr
                min_name = is_uns | "llvm.umin." + int_tstr | "llvm.smin." + int_tstr
                max_fn = get_or_add_intrinsic(cg, max_name,
@@ -8782,18 +8785,18 @@ codegen_eval_vec_math = cg, fname, args, ti, ev0, ev1, ev2 =>
    vstr = "v" + str::from_int(vec_count) + vec_elem_type_str(elem_vt)
    v0 = is_rec0
       | load_rec_vec(cg, ev0.0, elem_llvm, elem_vt, vec_count)
-      | codegen_build_splat(cg, ev0.0, elem_llvm, vec_count)
+      | codegen_build_splat(cg, codegen_scalar_to_elem(cg, ev0, elem_llvm, elem_vt), elem_llvm, vec_count)
    v1 = nargs > 1
       |
          is_rec1
             | load_rec_vec(cg, ev1.0, elem_llvm, elem_vt, vec_count)
-            | codegen_build_splat(cg, ev1.0, elem_llvm, vec_count)
+            | codegen_build_splat(cg, codegen_scalar_to_elem(cg, ev1, elem_llvm, elem_vt), elem_llvm, vec_count)
       | v0
    v2 = nargs > 2
       |
          is_rec2
             | load_rec_vec(cg, ev2.0, elem_llvm, elem_vt, vec_count)
-            | codegen_build_splat(cg, ev2.0, elem_llvm, vec_count)
+            | codegen_build_splat(cg, codegen_scalar_to_elem(cg, ev2, elem_llvm, elem_vt), elem_llvm, vec_count)
       | v0
    i1t = LLVMInt1Type!
    fname
@@ -8845,11 +8848,14 @@ codegen_eval_vec_math = cg, fname, args, ti, ev0, ev1, ev2 =>
                  "vec.fabs")
                store_rec_vec(cg, vec_res, ti, elem_llvm, elem_vt, vec_count)
             |
-               fn = get_or_add_intrinsic(cg, "llvm.abs." + vstr,
-                 intrin_fn_type2(vec_ty, vec_ty, i1t))
-               vec_res = call_fn2(cg, intrin_fn_type2(vec_ty, vec_ty, i1t), fn,
-                 v0, LLVMConstInt(i1t, 0, 0), "vec.abs")
-               store_rec_vec(cg, vec_res, ti, elem_llvm, elem_vt, vec_count)
+               is_uns
+                  | store_rec_vec(cg, v0, ti, elem_llvm, elem_vt, vec_count)
+                  |
+                     fn = get_or_add_intrinsic(cg, "llvm.abs." + vstr,
+                       intrin_fn_type2(vec_ty, vec_ty, i1t))
+                     vec_res = call_fn2(cg, intrin_fn_type2(vec_ty, vec_ty, i1t), fn,
+                       v0, LLVMConstInt(i1t, 0, 0), "vec.abs")
+                     store_rec_vec(cg, vec_res, ti, elem_llvm, elem_vt, vec_count)
       ["%min"]
          is_flt
             |

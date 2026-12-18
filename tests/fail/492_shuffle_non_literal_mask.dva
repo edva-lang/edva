@@ -1,0 +1,5 @@
+#use io
+#type Pair (a: Int, b: Int)
+xs = (10, 20)
+named = Pair(1, 0)
+io::out $ %shuffle(xs, named)

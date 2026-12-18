@@ -3641,7 +3641,12 @@ annotate_expr = ctx, env, expr =>
                      op1 = b.0
                      lhs1 = annotate_expr(ctx, env, b.1)
                      rhs1 = annotate_expr(ctx, env, b.2)
+                     saved_bl1 = ctx.cur_line
+                     saved_bc1 = ctx.cur_col
+                     b.line > 0 | unify::set_pos(ctx, b.line, b.col)
                      res_ut1 = annotate_bin_op(ctx, op1, lhs1.ut, rhs1.ut)
+                     ctx.cur_line = saved_bl1
+                     ctx.cur_col = saved_bc1
                      ti1 = unify::type_info_from_utype(ctx, res_ut1)
                      lay1 = layout::compute_layout(ctx, res_ut1)
                      tast::mk_typed_bin(op1, lhs1, rhs1, res_ut1, ti1,
@@ -3660,7 +3665,12 @@ annotate_expr = ctx, env, expr =>
                            --| tast::mk_lit_flag(res_f, 0, 0)
                lhs2 = annotate_expr(ctx, env, b.1)
                rhs2 = annotate_expr(ctx, env, b.2)
+               saved_bl2 = ctx.cur_line
+               saved_bc2 = ctx.cur_col
+               b.line > 0 | unify::set_pos(ctx, b.line, b.col)
                res_ut2 = annotate_bin_op(ctx, op2, lhs2.ut, rhs2.ut)
+               ctx.cur_line = saved_bl2
+               ctx.cur_col = saved_bc2
                ti2 = unify::type_info_from_utype(ctx, res_ut2)
                lay2 = layout::compute_layout(ctx, res_ut2)
                tast::mk_typed_bin(op2, lhs2, rhs2, res_ut2, ti2, lay2, b.line, b.col)
@@ -3804,7 +3814,8 @@ annotate_expr = ctx, env, expr =>
                                           |
                                              check_no_closing_return(ctx, fe.body)
                                              annotate_expr(ctx, env, fe.body)
-                                       assign_fn_errs1 = unify::error_count(ctx) > assign_fn_errs0
+                                       is_inv_scc = is_top && has_name_in(invalid_scc_fns, name)
+                                       assign_fn_errs1 = is_inv_scc || unify::error_count(ctx) > assign_fn_errs0
                                        cur_fn_name ::= saved_assign_fn
                                        cur_expected_ut ::= saved_assign_exp
                                        is_view_expr(fe.body)
@@ -5587,6 +5598,61 @@ check_bitcast_types = ctx, tgt_ut, src_ut =>
                  str::from_int(b_src) + "-bit value to " +
                  str::from_int(b_tgt) + "-bit type.")
 
+same_intrin_int_uprim: unify::UPrim, unify::UPrim => <>
+same_intrin_int_uprim = p1, p2 =>
+   p1 == p2 || ((p1 [Int, I64]) && (p2 [Int, I64]))
+
+check_intrin_same_int_type: unify::Ctx, String, unify::UType, unify::UType => ()
+check_intrin_same_int_type = ctx, name, t1, t2 =>
+   c1 = unify::canon(ctx, t1)
+   c2 = unify::canon(ctx, t2)
+   c1
+      [Prim p1]
+         c2
+            [Prim p2]
+               is_integerish_ut(ctx, c1) && is_integerish_ut(ctx, c2) && !same_intrin_int_uprim(p1, p2)
+                  |
+                     unify::add_error(ctx, 3084,
+                       "Intrinsic '" + name + "' requires matching integer types, got " +
+                       unify::show_utype(ctx, c1) + " and " + unify::show_utype(ctx, c2) + ".")
+
+check_shuffle_mask: unify::Ctx, tast::TypedExpr, Int => ()
+check_shuffle_mask = ctx, mask_te, total_lanes =>
+   c_mask = unify::canon(ctx, mask_te.ut)
+   is_named_rec = c_mask
+      [Rec mflds] ?mflds > 0 && (mflds(0) | f0 => f0.rec_name != "" | <->)
+      | <->
+   is_named_rec
+      |
+         unify::add_error(ctx, 3084,
+           "Intrinsic '%shuffle' requires a literal tuple of integer literals as its mask.")
+      |
+         mask_te.kind
+            [Record m_fields]
+               ?m_fields == 0
+                  |
+                     unify::add_error(ctx, 3084,
+                       "Intrinsic '%shuffle' requires a non-empty literal tuple mask.")
+                  |
+                     bad_lane' = <->
+                     m_fields @ mfld =>
+                        mfld.val.kind
+                           [LitInt idx]
+                              total_lanes > 0 && (idx < 0 || idx !< total_lanes)
+                                 |
+                                    unify::add_error(ctx, 3084,
+                                      "Shuffle mask index " + str::from_int(idx) +
+                                      " out of range (0.." + str::from_int(total_lanes - 1) +
+                                      ") in '%shuffle'.")
+                           | (bad_lane' = <+>)
+                     bad_lane'
+                        |
+                           unify::add_error(ctx, 3084,
+                             "Intrinsic '%shuffle' requires a literal tuple of integer literals as its mask.")
+            |
+               unify::add_error(ctx, 3084,
+                 "Intrinsic '%shuffle' requires a literal tuple of integer literals as its mask.")
+
 intrin_scalar_ut: unify::Ctx, unify::UType => unify::UType
 intrin_scalar_ut = ctx, ut =>
    c = unify::canon(ctx, ut)
@@ -5700,8 +5766,16 @@ compute_intrinsic_ret_ut = ctx, name, args, a0, a1, a2 =>
             | a0.ut
       ["%shuffle"]
          mask_te = ?args == 3 | a2 | a1
+         check_intrin_arg(ctx, name, is_cmp_rec(ctx, a0.ut))
+         ?args == 3
+            |
+               check_intrin_arg(ctx, name, is_cmp_rec(ctx, a1.ut))
+               unify::unify(ctx, a0.ut, a1.ut)
          c_mask = unify::canon(ctx, mask_te.ut)
          c_v0 = unify::canon(ctx, a0.ut)
+         v0_count = c_v0 [Rec vflds] ?vflds | 0
+         total_lanes = ?args == 3 | v0_count * 2 | v0_count
+         check_shuffle_mask(ctx, mask_te, total_lanes)
          elem_ut = c_v0
             [Rec vflds] first_rec_field_ut(vflds)
             | a0.ut
@@ -5712,7 +5786,10 @@ compute_intrinsic_ret_ut = ctx, name, args, a0, a1, a2 =>
          unify::mk_rec(out_flds)
       ["%min", "%max"]
          check_intrin_arg(ctx, name, is_num_or_num_rec_ut(ctx, a0.ut) && is_num_or_num_rec_ut(ctx, a1.ut))
-         unify::unify(ctx, intrin_scalar_ut(ctx, a0.ut), intrin_scalar_ut(ctx, a1.ut))
+         s0 = intrin_scalar_ut(ctx, a0.ut)
+         s1 = intrin_scalar_ut(ctx, a1.ut)
+         check_intrin_same_int_type(ctx, name, s0, s1)
+         unify::unify(ctx, s0, s1)
          c0 = unify::canon(ctx, a0.ut)
          c1 = unify::canon(ctx, a1.ut)
          c0 [Rec] a0.ut | (c1 [Rec] a1.ut | a0.ut)
@@ -5732,8 +5809,13 @@ compute_intrinsic_ret_ut = ctx, name, args, a0, a1, a2 =>
          check_intrin_arg(ctx, name, is_num_or_num_rec_ut(ctx, a0.ut) &&
            is_num_or_num_rec_ut(ctx, a1.ut) && is_num_or_num_rec_ut(ctx, a2.ut))
          s0 = intrin_scalar_ut(ctx, a0.ut)
-         unify::unify(ctx, s0, intrin_scalar_ut(ctx, a1.ut))
-         unify::unify(ctx, s0, intrin_scalar_ut(ctx, a2.ut))
+         s1 = intrin_scalar_ut(ctx, a1.ut)
+         s2 = intrin_scalar_ut(ctx, a2.ut)
+         check_intrin_same_int_type(ctx, name, s0, s1)
+         check_intrin_same_int_type(ctx, name, s0, s2)
+         check_intrin_same_int_type(ctx, name, s1, s2)
+         unify::unify(ctx, s0, s1)
+         unify::unify(ctx, s0, s2)
          c0 = unify::canon(ctx, a0.ut)
          c1 = unify::canon(ctx, a1.ut)
          c2 = unify::canon(ctx, a2.ut)
@@ -8678,6 +8760,8 @@ annotate_scc = ctx, env, exprs, name, is_recursive =>
                                              inv0 = invalid_scc_fns
                                              inv0 += name
                                              invalid_scc_fns ::= inv0
+                                             type_env::cache_fn_body(env, name,
+                                               body_te)
                                              unify::canon(ctx, f.ret) [Var] unify::unify(ctx, f.ret, unify::poison_utype!)
                                           |
                                              can_cache

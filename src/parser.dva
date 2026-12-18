@@ -888,7 +888,7 @@ parse_bp_rhs = p, i =>
             | <-->
 
 is_cmp_atom: ast::Expr => <>
-is_cmp_atom = [Int, Float, Rune, Str, Var]
+is_cmp_atom = [Int, Float, Rune, Str]
 
 chain_cmp: Parser, ast::Expr, ast::BinaryOp, ast::Expr, Int, Int => ast::Expr
 chain_cmp = p, prev, op2, rhs, line, col =>
