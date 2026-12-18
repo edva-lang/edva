@@ -1,8 +1,9 @@
 // std/tls/aes_gcm.dva — AES-128-GCM and AES-256-GCM AEAD (FIPS 197 + NIST SP 800-38D).
-// Uses x86_64 AES-NI (%aesenc/%aesenclast) and PCLMULQDQ (%pclmulqdq) when available,
-// with full portable software fallbacks.
+// Uses x86_64 4-way pipelined AES-NI (%aesenc_into/%aesenclast_into) and 4-way aggregated
+// PCLMULQDQ GHASH (%pclmulqdq_into) when available, with full portable software fallbacks.
 
 #use crypto
+#use mem
 
 #public
    // Encrypts and authenticates `plaintext` with `aad` using AES-128-GCM (16-byte key)
@@ -19,7 +20,7 @@
       h = aes_encrypt_block_sw(rk, nr, zeros_16!)
       j0 = make_ctr_block(nonce, 1)
       ct = aes_ctr_xor_sw(rk, nr, nonce, 2, plaintext, ?plaintext)
-      (s_hi, s_lo) = ghash_calc(read_u64_be(h, 0), read_u64_be(h, 8), aad, ct, ?ct)
+      (s_hi, s_lo) = ghash_calc_raw(read_u64_be(h, 0), read_u64_be(h, 8), aad, &ct, ?ct)
       enc_j0 = aes_encrypt_block_sw(rk, nr, j0)
       t_hi = s_hi .^. read_u64_be(enc_j0, 0)
       t_lo = s_lo .^. read_u64_be(enc_j0, 8)
@@ -44,7 +45,7 @@
          | --| open_ni(rk, nr, nonce, aad, sealed, ct_len)
       h = aes_encrypt_block_sw(rk, nr, zeros_16!)
       j0 = make_ctr_block(nonce, 1)
-      (s_hi, s_lo) = ghash_calc(read_u64_be(h, 0), read_u64_be(h, 8), aad, sealed, ct_len)
+      (s_hi, s_lo) = ghash_calc_raw(read_u64_be(h, 0), read_u64_be(h, 8), aad, &sealed, ct_len)
       enc_j0 = aes_encrypt_block_sw(rk, nr, j0)
       exp_hi = s_hi .^. read_u64_be(enc_j0, 0)
       exp_lo = s_lo .^. read_u64_be(enc_j0, 8)
@@ -64,6 +65,8 @@
       k5: AesBlock, k6: AesBlock, k7: AesBlock, k8: AesBlock, k9: AesBlock,
       k10: AesBlock, k11: AesBlock, k12: AesBlock, k13: AesBlock, k14: AesBlock
    )
+
+   #type GhashState (hi: u64, lo: u64)
 
    get_i: Int{}, Int => Int
    get_i = xs, i =>
@@ -90,27 +93,12 @@
       b += ctr .&. 0xFF
       +b
 
-   // --- Byte/Word Conversion Helpers ---
+   // --- Byte/Word Helpers ---
 
-   bswap64: u64 => u64
-   bswap64 = x =>
-      b0 = (x .&. 0x00000000000000FFu64) .<. 56u64
-      b1 = (x .&. 0x000000000000FF00u64) .<. 40u64
-      b2 = (x .&. 0x0000000000FF0000u64) .<. 24u64
-      b3 = (x .&. 0x00000000FF000000u64) .<. 8u64
-      b4 = (x .&. 0x000000FF00000000u64) .>. 8u64
-      b5 = (x .&. 0x0000FF0000000000u64) .>. 24u64
-      b6 = (x .&. 0x00FF000000000000u64) .>. 40u64
-      b7 = (x .&. 0xFF00000000000000u64) .>. 56u64
-      b0 .|. b1 .|. b2 .|. b3 .|. b4 .|. b5 .|. b6 .|. b7
-
-   bswap32_u64: u64 => u64
-   bswap32_u64 = x =>
-      b0 = (x .&. 0xFFu64) .<. 24u64
-      b1 = (x .&. 0xFF00u64) .<. 8u64
-      b2 = (x .&. 0xFF0000u64) .>. 8u64
-      b3 = (x .&. 0xFF000000u64) .>. 24u64
-      b0 .|. b1 .|. b2 .|. b3
+   bswap32_hi: Int => u64
+   bswap32_hi = ctr =>
+      u = u64(ctr)
+      (%bswap(u) .&. 0xFFFFFFFF00000000u64)
 
    read_u64_be: String, Int => u64
    read_u64_be = s, off =>
@@ -146,17 +134,6 @@
       b += Int((v .>. 16u64) .&. 0xFFu64)
       b += Int((v .>. 8u64) .&. 0xFFu64)
       b += Int(v .&. 0xFFu64)
-
-   write_u64_le: Builder, u64 => ()
-   write_u64_le = b, v =>
-      b += Int(v .&. 0xFFu64)
-      b += Int((v .>. 8u64) .&. 0xFFu64)
-      b += Int((v .>. 16u64) .&. 0xFFu64)
-      b += Int((v .>. 24u64) .&. 0xFFu64)
-      b += Int((v .>. 32u64) .&. 0xFFu64)
-      b += Int((v .>. 40u64) .&. 0xFFu64)
-      b += Int((v .>. 48u64) .&. 0xFFu64)
-      b += Int((v .>. 56u64) .&. 0xFFu64)
 
    // --- AES Key Schedule (FIPS 197) ---
 
@@ -231,25 +208,131 @@
          k11, k12, k13, k14
       )
 
-   // Unrolled hardware AES-NI block encryption (zero allocations, all in registers).
-   aes_enc_ni: AesNiKeys, AesBlock => AesBlock
-   aes_enc_ni = ks, inp =>
-      s0 = AesBlock(inp.0 .^. ks.k0.0, inp.1 .^. ks.k0.1)
-      s1 = %aesenc(s0, ks.k1)
-      s2 = %aesenc(s1, ks.k2)
-      s3 = %aesenc(s2, ks.k3)
-      s4 = %aesenc(s3, ks.k4)
-      s5 = %aesenc(s4, ks.k5)
-      s6 = %aesenc(s5, ks.k6)
-      s7 = %aesenc(s6, ks.k7)
-      s8 = %aesenc(s7, ks.k8)
-      s9 = %aesenc(s8, ks.k9)
-      ks.nr == 10 | --| %aesenclast(s9, ks.k10)
-      s10 = %aesenc(s9, ks.k10)
-      s11 = %aesenc(s10, ks.k11)
-      s12 = %aesenc(s11, ks.k12)
-      s13 = %aesenc(s12, ks.k13)
-      %aesenclast(s13, ks.k14)
+   // Zero-allocation single-block AES-NI encryption into `st` (in-place).
+   aes_enc_ni_ip: AesNiKeys, AesBlock => ()
+   aes_enc_ni_ip = ks, st =>
+      x0 = st.0 .^. ks.k0.0
+      x1 = st.1 .^. ks.k0.1
+      st.0 = x0
+      st.1 = x1
+      %aesenc_into(st, st, ks.k1)
+      %aesenc_into(st, st, ks.k2)
+      %aesenc_into(st, st, ks.k3)
+      %aesenc_into(st, st, ks.k4)
+      %aesenc_into(st, st, ks.k5)
+      %aesenc_into(st, st, ks.k6)
+      %aesenc_into(st, st, ks.k7)
+      %aesenc_into(st, st, ks.k8)
+      %aesenc_into(st, st, ks.k9)
+      ks.nr == 10
+         |
+            %aesenclast_into(st, st, ks.k10)
+            --|
+      %aesenc_into(st, st, ks.k10)
+      %aesenc_into(st, st, ks.k11)
+      %aesenc_into(st, st, ks.k12)
+      %aesenc_into(st, st, ks.k13)
+      %aesenclast_into(st, st, ks.k14)
+
+   // Zero-allocation 4-way interleaved AES-NI encryption into `s0..s3`.
+   aes_enc_ni_4x_ip: AesNiKeys, AesBlock, AesBlock, AesBlock, AesBlock => ()
+   aes_enc_ni_4x_ip = ks, s0, s1, s2, s3 =>
+      k0_0 = ks.k0.0
+      k0_1 = ks.k0.1
+      a0 = s0.0 .^. k0_0
+      a1 = s0.1 .^. k0_1
+      s0.0 = a0
+      s0.1 = a1
+      b0 = s1.0 .^. k0_0
+      b1 = s1.1 .^. k0_1
+      s1.0 = b0
+      s1.1 = b1
+      c0 = s2.0 .^. k0_0
+      c1 = s2.1 .^. k0_1
+      s2.0 = c0
+      s2.1 = c1
+      d0 = s3.0 .^. k0_0
+      d1 = s3.1 .^. k0_1
+      s3.0 = d0
+      s3.1 = d1
+
+      %aesenc_into(s0, s0, ks.k1)
+      %aesenc_into(s1, s1, ks.k1)
+      %aesenc_into(s2, s2, ks.k1)
+      %aesenc_into(s3, s3, ks.k1)
+
+      %aesenc_into(s0, s0, ks.k2)
+      %aesenc_into(s1, s1, ks.k2)
+      %aesenc_into(s2, s2, ks.k2)
+      %aesenc_into(s3, s3, ks.k2)
+
+      %aesenc_into(s0, s0, ks.k3)
+      %aesenc_into(s1, s1, ks.k3)
+      %aesenc_into(s2, s2, ks.k3)
+      %aesenc_into(s3, s3, ks.k3)
+
+      %aesenc_into(s0, s0, ks.k4)
+      %aesenc_into(s1, s1, ks.k4)
+      %aesenc_into(s2, s2, ks.k4)
+      %aesenc_into(s3, s3, ks.k4)
+
+      %aesenc_into(s0, s0, ks.k5)
+      %aesenc_into(s1, s1, ks.k5)
+      %aesenc_into(s2, s2, ks.k5)
+      %aesenc_into(s3, s3, ks.k5)
+
+      %aesenc_into(s0, s0, ks.k6)
+      %aesenc_into(s1, s1, ks.k6)
+      %aesenc_into(s2, s2, ks.k6)
+      %aesenc_into(s3, s3, ks.k6)
+
+      %aesenc_into(s0, s0, ks.k7)
+      %aesenc_into(s1, s1, ks.k7)
+      %aesenc_into(s2, s2, ks.k7)
+      %aesenc_into(s3, s3, ks.k7)
+
+      %aesenc_into(s0, s0, ks.k8)
+      %aesenc_into(s1, s1, ks.k8)
+      %aesenc_into(s2, s2, ks.k8)
+      %aesenc_into(s3, s3, ks.k8)
+
+      %aesenc_into(s0, s0, ks.k9)
+      %aesenc_into(s1, s1, ks.k9)
+      %aesenc_into(s2, s2, ks.k9)
+      %aesenc_into(s3, s3, ks.k9)
+
+      ks.nr == 10
+         |
+            %aesenclast_into(s0, s0, ks.k10)
+            %aesenclast_into(s1, s1, ks.k10)
+            %aesenclast_into(s2, s2, ks.k10)
+            %aesenclast_into(s3, s3, ks.k10)
+            --|
+
+      %aesenc_into(s0, s0, ks.k10)
+      %aesenc_into(s1, s1, ks.k10)
+      %aesenc_into(s2, s2, ks.k10)
+      %aesenc_into(s3, s3, ks.k10)
+
+      %aesenc_into(s0, s0, ks.k11)
+      %aesenc_into(s1, s1, ks.k11)
+      %aesenc_into(s2, s2, ks.k11)
+      %aesenc_into(s3, s3, ks.k11)
+
+      %aesenc_into(s0, s0, ks.k12)
+      %aesenc_into(s1, s1, ks.k12)
+      %aesenc_into(s2, s2, ks.k12)
+      %aesenc_into(s3, s3, ks.k12)
+
+      %aesenc_into(s0, s0, ks.k13)
+      %aesenc_into(s1, s1, ks.k13)
+      %aesenc_into(s2, s2, ks.k13)
+      %aesenc_into(s3, s3, ks.k13)
+
+      %aesenclast_into(s0, s0, ks.k14)
+      %aesenclast_into(s1, s1, ks.k14)
+      %aesenclast_into(s2, s2, ks.k14)
+      %aesenclast_into(s3, s3, ks.k14)
 
    nonce_to_le: String => (u64, u64)
    nonce_to_le = nonce =>
@@ -260,72 +343,143 @@
       b11 = u64(nonce(11) .&. 0xFF) .<. 24u64
       (lo, b8 .|. b9 .|. b10 .|. b11)
 
-   aes_ctr_xor_ni_into: AesNiKeys, u64, u64, Int, String, Int, Builder => ()
-   aes_ctr_xor_ni_into = ks, n_lo, n_hi_base, start_ctr, data, n, out =>
-      full = n / 16
-      ctr_blk = AesBlock(n_lo, n_hi_base)
-      full @ b =>
-         ctr_be = bswap32_u64(u64(start_ctr + b))
-         ctr_hi = n_hi_base .|. (ctr_be .<. 32u64)
-         ctr_blk.1 = ctr_hi
-         ks_blk = aes_enc_ni(ks, ctr_blk)
+   // 4-way pipelined AES-CTR XOR directly from `src_base` into `dst_base` (16-byte bulk mem::copy).
+   aes_ctr_xor_ni_raw: AesNiKeys, u64, u64, Int, Addr, Addr, Int => ()
+   aes_ctr_xor_ni_raw = ks, n_lo, n_hi_base, start_ctr, src_base, dst_base, n =>
+      s0 = AesBlock(0u64, 0u64)
+      s1 = AesBlock(0u64, 0u64)
+      s2 = AesBlock(0u64, 0u64)
+      s3 = AesBlock(0u64, 0u64)
+      pt0 = AesBlock(0u64, 0u64)
+      pt1 = AesBlock(0u64, 0u64)
+      pt2 = AesBlock(0u64, 0u64)
+      pt3 = AesBlock(0u64, 0u64)
+
+      src_i = Int(src_base)
+      dst_i = Int(dst_base)
+      quads = n / 64
+      quads @ q =>
+         ctr = start_ctr + q * 4
+         s0.0 = n_lo
+         h0 = n_hi_base .|. bswap32_hi(ctr)
+         s0.1 = h0
+         s1.0 = n_lo
+         h1 = n_hi_base .|. bswap32_hi(ctr + 1)
+         s1.1 = h1
+         s2.0 = n_lo
+         h2 = n_hi_base .|. bswap32_hi(ctr + 2)
+         s2.1 = h2
+         s3.0 = n_lo
+         h3 = n_hi_base .|. bswap32_hi(ctr + 3)
+         s3.1 = h3
+         aes_enc_ni_4x_ip(ks, s0, s1, s2, s3)
+
+         off = q * 64
+         mem::copy(&pt0, Addr(src_i + off), 16)
+         mem::copy(&pt1, Addr(src_i + off + 16), 16)
+         mem::copy(&pt2, Addr(src_i + off + 32), 16)
+         mem::copy(&pt3, Addr(src_i + off + 48), 16)
+
+         x00 = pt0.0 .^. s0.0
+         x01 = pt0.1 .^. s0.1
+         pt0.0 = x00
+         pt0.1 = x01
+         x10 = pt1.0 .^. s1.0
+         x11 = pt1.1 .^. s1.1
+         pt1.0 = x10
+         pt1.1 = x11
+         x20 = pt2.0 .^. s2.0
+         x21 = pt2.1 .^. s2.1
+         pt2.0 = x20
+         pt2.1 = x21
+         x30 = pt3.0 .^. s3.0
+         x31 = pt3.1 .^. s3.1
+         pt3.0 = x30
+         pt3.1 = x31
+
+         mem::copy(Addr(dst_i + off), &pt0, 16)
+         mem::copy(Addr(dst_i + off + 16), &pt1, 16)
+         mem::copy(Addr(dst_i + off + 32), &pt2, 16)
+         mem::copy(Addr(dst_i + off + 48), &pt3, 16)
+
+      done_blocks' = quads * 4
+      full_blocks = n / 16
+      done_blocks'..full_blocks @ b =>
+         s0.0 = n_lo
+         hb = n_hi_base .|. bswap32_hi(start_ctr + b)
+         s0.1 = hb
+         aes_enc_ni_ip(ks, s0)
          off = b * 16
-         c_lo = read_u64_le(data, off) .^. ks_blk.0
-         c_hi = read_u64_le(data, off + 8) .^. ks_blk.1
-         write_u64_le(out, c_lo)
-         write_u64_le(out, c_hi)
-      rem = n - full * 16
+         mem::copy(&pt0, Addr(src_i + off), 16)
+         xb0 = pt0.0 .^. s0.0
+         xb1 = pt0.1 .^. s0.1
+         pt0.0 = xb0
+         pt0.1 = xb1
+         mem::copy(Addr(dst_i + off), &pt0, 16)
+
+      rem = n - full_blocks * 16
       rem > 0
          |
-            ctr_be = bswap32_u64(u64(start_ctr + full))
-            ctr_hi = n_hi_base .|. (ctr_be .<. 32u64)
-            ctr_blk.1 = ctr_hi
-            ks_blk = aes_enc_ni(ks, ctr_blk)
-            off = full * 16
-            rem @ j =>
-               kbyte = j < 8
-                  | Int((ks_blk.0 .>. u64(j * 8)) .&. 0xFFu64)
-                  | Int((ks_blk.1 .>. u64((j - 8) * 8)) .&. 0xFFu64)
-               out += (data(off + j) .^. kbyte) .&. 0xFF
+            s0.0 = n_lo
+            hr = n_hi_base .|. bswap32_hi(start_ctr + full_blocks)
+            s0.1 = hr
+            aes_enc_ni_ip(ks, s0)
+            off = full_blocks * 16
+            pt0.0 = 0u64
+            pt0.1 = 0u64
+            mem::copy(&pt0, Addr(src_i + off), rem)
+            xr0 = pt0.0 .^. s0.0
+            xr1 = pt0.1 .^. s0.1
+            pt0.0 = xr0
+            pt0.1 = xr1
+            mem::copy(Addr(dst_i + off), &pt0, rem)
 
    seal_ni: Int{}, Int, String, String, String => < String | String >
    seal_ni = rk, nr, nonce, aad, plaintext =>
       ks = build_ni_keys(rk, nr)
-      h_blk = aes_enc_ni(ks, AesBlock(0u64, 0u64))
-      h_hi = bswap64(h_blk.0)
-      h_lo = bswap64(h_blk.1)
+      h_blk = AesBlock(0u64, 0u64)
+      aes_enc_ni_ip(ks, h_blk)
+      h_hi = %bswap(h_blk.0)
+      h_lo = %bswap(h_blk.1)
       (n_lo, n_hi_base) = nonce_to_le(nonce)
-      j0_blk = aes_enc_ni(ks, AesBlock(n_lo, n_hi_base .|. (bswap32_u64(1u64) .<. 32u64)))
-      j0_hi = bswap64(j0_blk.0)
-      j0_lo = bswap64(j0_blk.1)
+      j0_blk = AesBlock(n_lo, n_hi_base .|. bswap32_hi(1))
+      aes_enc_ni_ip(ks, j0_blk)
+      j0_hi = %bswap(j0_blk.0)
+      j0_lo = %bswap(j0_blk.1)
+
       n = ?plaintext
-      out = {n + 16}
-      aes_ctr_xor_ni_into(ks, n_lo, n_hi_base, 2, plaintext, n, out)
-      // GHASH directly over the ciphertext bytes already in `out` (0 extra copy!)
-      (s_hi, s_lo) = ghash_calc_builder(h_hi, h_lo, aad, out, n)
-      write_u64_be(out, s_hi .^. j0_hi)
-      write_u64_be(out, s_lo .^. j0_lo)
+      out = mem::zero_buf(n + 16)
+      n > 0 | aes_ctr_xor_ni_raw(ks, n_lo, n_hi_base, 2, &plaintext, &out, n)
+      (s_hi, s_lo) = ghash_calc_raw(h_hi, h_lo, aad, &out, n)
+      tag_blk = AesBlock(%bswap(s_hi .^. j0_hi), %bswap(s_lo .^. j0_lo))
+      mem::copy(Addr(Int(&out) + n), &tag_blk, 16)
       <+ +out ->
 
    open_ni: Int{}, Int, String, String, String, Int => < String | String >
    open_ni = rk, nr, nonce, aad, sealed, ct_len =>
       ks = build_ni_keys(rk, nr)
-      h_blk = aes_enc_ni(ks, AesBlock(0u64, 0u64))
-      h_hi = bswap64(h_blk.0)
-      h_lo = bswap64(h_blk.1)
+      h_blk = AesBlock(0u64, 0u64)
+      aes_enc_ni_ip(ks, h_blk)
+      h_hi = %bswap(h_blk.0)
+      h_lo = %bswap(h_blk.1)
       (n_lo, n_hi_base) = nonce_to_le(nonce)
-      j0_blk = aes_enc_ni(ks, AesBlock(n_lo, n_hi_base .|. (bswap32_u64(1u64) .<. 32u64)))
-      j0_hi = bswap64(j0_blk.0)
-      j0_lo = bswap64(j0_blk.1)
-      (s_hi, s_lo) = ghash_calc(h_hi, h_lo, aad, sealed, ct_len)
+      j0_blk = AesBlock(n_lo, n_hi_base .|. bswap32_hi(1))
+      aes_enc_ni_ip(ks, j0_blk)
+      j0_hi = %bswap(j0_blk.0)
+      j0_lo = %bswap(j0_blk.1)
+
+      (s_hi, s_lo) = ghash_calc_raw(h_hi, h_lo, aad, &sealed, ct_len)
       exp_hi = s_hi .^. j0_hi
       exp_lo = s_lo .^. j0_lo
-      got_hi = read_u64_be(sealed, ct_len)
-      got_lo = read_u64_be(sealed, ct_len + 8)
+      got_blk = AesBlock(0u64, 0u64)
+      mem::copy(&got_blk, Addr(Int(&sealed) + ct_len), 16)
+      got_hi = %bswap(got_blk.0)
+      got_lo = %bswap(got_blk.1)
       ((got_hi .^. exp_hi) .|. (got_lo .^. exp_lo)) != 0u64
          | --| <- "aes_gcm: authentication tag mismatch" +>
-      out = {ct_len}
-      aes_ctr_xor_ni_into(ks, n_lo, n_hi_base, 2, sealed, ct_len, out)
+      ct_len == 0 | --| <+ "" ->
+      out = mem::zero_buf(ct_len)
+      aes_ctr_xor_ni_raw(ks, n_lo, n_hi_base, 2, &sealed, &out, ct_len)
       <+ +out ->
 
    // --- Portable Software AES Fallback ---
@@ -412,7 +566,7 @@
             out += (data(off + j) .^. ks(j)) .&. 0xFF
       +out
 
-   // --- GHASH over GF(2^128) (Hardware PCLMULQDQ + Portable Fallback) ---
+   // --- GHASH over GF(2^128) (4-way Aggregated PCLMULQDQ + Portable Fallback) ---
 
    ghash_prepare_h: u64, u64 => AesBlock
    ghash_prepare_h = h_hi, h_lo =>
@@ -422,28 +576,28 @@
       nlo = h_lo .<. 1u64
       AesBlock(nlo .^. (1u64 .&. mask), nhi .^. (0xC200000000000000u64 .&. mask))
 
-   #type GhashState (hi: u64, lo: u64)
-
-   gf128_mul_pclmul_ip: GhashState, AesBlock, AesBlock => ()
-   gf128_mul_pclmul_ip = st, a_tmp, h_scaled =>
-      a_tmp.0 = st.lo
-      a_tmp.1 = st.hi
-      t0 = %pclmulqdq(a_tmp, h_scaled, 0x00)
-      t1 = %pclmulqdq(a_tmp, h_scaled, 0x10)
-      t2 = %pclmulqdq(a_tmp, h_scaled, 0x01)
-      t3 = %pclmulqdq(a_tmp, h_scaled, 0x11)
-      lo0 = t0.0
-      lo1 = t0.1 .^. t1.0 .^. t2.0
-      hi0 = t3.0 .^. t1.1 .^. t2.1
-      hi1 = t3.1
-
+   ghash_reduce_into: GhashState, u64, u64, u64, u64 => ()
+   ghash_reduce_into = st, lo0, lo1, hi0, hi1 =>
       lo1_a = lo1 .^. (lo0 .<. 63u64) .^. (lo0 .<. 62u64) .^. (lo0 .<. 57u64)
       hi0_a = hi0 .^. lo0 .^. (lo0 .>. 1u64) .^. (lo0 .>. 2u64) .^. (lo0 .>. 7u64)
-
       hi0_b = hi0_a .^. (lo1_a .<. 63u64) .^. (lo1_a .<. 62u64) .^. (lo1_a .<. 57u64)
       hi1_b = hi1 .^. lo1_a .^. (lo1_a .>. 1u64) .^. (lo1_a .>. 2u64) .^. (lo1_a .>. 7u64)
       st.hi = hi1_b
       st.lo = hi0_b
+
+   gf128_mul_pclmul_ip: GhashState, AesBlock, AesBlock, AesBlock, AesBlock, AesBlock, AesBlock => ()
+   gf128_mul_pclmul_ip = st, a_tmp, h_scaled, t0, t1, t2, t3 =>
+      a_tmp.0 = st.lo
+      a_tmp.1 = st.hi
+      %pclmulqdq_into(t0, a_tmp, h_scaled, 0x00)
+      %pclmulqdq_into(t1, a_tmp, h_scaled, 0x10)
+      %pclmulqdq_into(t2, a_tmp, h_scaled, 0x01)
+      %pclmulqdq_into(t3, a_tmp, h_scaled, 0x11)
+      lo0 = t0.0
+      lo1 = t0.1 .^. t1.0 .^. t2.0
+      hi0 = t3.0 .^. t1.1 .^. t2.1
+      hi1 = t3.1
+      ghash_reduce_into(st, lo0, lo1, hi0, hi1)
 
    gf128_mul_sw_ip: GhashState, u64, u64 => ()
    gf128_mul_sw_ip = st, y_hi, y_lo =>
@@ -468,128 +622,174 @@
       st.hi = z_hi'
       st.lo = z_lo'
 
-   read_partial_be: String, Int, Int => (u64, u64)
-   read_partial_be = s, off, rem =>
-      hi' = 0u64
-      lo' = 0u64
-      rem @ j =>
-         bv = u64(s(off + j) .&. 0xFF)
-         j < 8
-            |
-               sh = bv .<. u64((7 - j) * 8)
-               hi' = hi' .|. sh
-            |
-               sh = bv .<. u64((15 - j) * 8)
-               lo' = lo' .|. sh
-      (hi', lo')
+   // 4-way aggregated PCLMULQDQ update over `raw_ptr[0..n]` (single reduction per 64 bytes).
+   ghash_update_pclmul_raw: GhashState, AesBlock, AesBlock, AesBlock, AesBlock, Addr, Int => ()
+   ghash_update_pclmul_raw = st, h1, h2, h3, h4, raw_ptr, n =>
+      n !> 0 | --|
+      base_i = Int(raw_ptr)
+      a0 = AesBlock(0u64, 0u64)
+      a1 = AesBlock(0u64, 0u64)
+      a2 = AesBlock(0u64, 0u64)
+      a3 = AesBlock(0u64, 0u64)
+      t0 = AesBlock(0u64, 0u64)
+      t1 = AesBlock(0u64, 0u64)
+      t2 = AesBlock(0u64, 0u64)
+      t3 = AesBlock(0u64, 0u64)
 
-   read_u64_be_builder: Builder, Int => u64
-   read_u64_be_builder = s, off =>
-      b0 = u64(s(off) .&. 0xFF) .<. 56u64
-      b1 = u64(s(off + 1) .&. 0xFF) .<. 48u64
-      b2 = u64(s(off + 2) .&. 0xFF) .<. 40u64
-      b3 = u64(s(off + 3) .&. 0xFF) .<. 32u64
-      b4 = u64(s(off + 4) .&. 0xFF) .<. 24u64
-      b5 = u64(s(off + 5) .&. 0xFF) .<. 16u64
-      b6 = u64(s(off + 6) .&. 0xFF) .<. 8u64
-      b7 = u64(s(off + 7) .&. 0xFF)
-      b0 .|. b1 .|. b2 .|. b3 .|. b4 .|. b5 .|. b6 .|. b7
+      quads = n / 64
+      quads @ q =>
+         off = q * 64
+         mem::copy(&a0, Addr(base_i + off), 16)
+         mem::copy(&a1, Addr(base_i + off + 16), 16)
+         mem::copy(&a2, Addr(base_i + off + 32), 16)
+         mem::copy(&a3, Addr(base_i + off + 48), 16)
 
-   read_partial_be_builder: Builder, Int, Int => (u64, u64)
-   read_partial_be_builder = s, off, rem =>
-      hi' = 0u64
-      lo' = 0u64
-      rem @ j =>
-         bv = u64(s(off + j) .&. 0xFF)
-         j < 8
-            |
-               sh = bv .<. u64((7 - j) * 8)
-               hi' = hi' .|. sh
-            |
-               sh = bv .<. u64((15 - j) * 8)
-               lo' = lo' .|. sh
-      (hi', lo')
+         // Convert BE blocks to reflected (lo, hi) and XOR Y into block 0
+         x0_hi = %bswap(a0.0) .^. st.hi
+         x0_lo = %bswap(a0.1) .^. st.lo
+         a0.0 = x0_lo
+         a0.1 = x0_hi
 
-   ghash_update_str: GhashState, AesBlock, u64, u64, AesBlock, <>, String, Int => ()
-   ghash_update_str = st, a_tmp, h_hi, h_lo, h_scaled, use_pclmul, data, n =>
+         x1_hi = %bswap(a1.0)
+         x1_lo = %bswap(a1.1)
+         a1.0 = x1_lo
+         a1.1 = x1_hi
+
+         x2_hi = %bswap(a2.0)
+         x2_lo = %bswap(a2.1)
+         a2.0 = x2_lo
+         a2.1 = x2_hi
+
+         x3_hi = %bswap(a3.0)
+         x3_lo = %bswap(a3.1)
+         a3.0 = x3_lo
+         a3.1 = x3_hi
+
+         // Accumulate a0*H^4 + a1*H^3 + a2*H^2 + a3*H^1 before a single reduction
+         %pclmulqdq_into(t0, a0, h4, 0x00)
+         %pclmulqdq_into(t1, a0, h4, 0x10)
+         %pclmulqdq_into(t2, a0, h4, 0x01)
+         %pclmulqdq_into(t3, a0, h4, 0x11)
+         acc_lo0' = t0.0
+         acc_lo1' = t0.1 .^. t1.0 .^. t2.0
+         acc_hi0' = t3.0 .^. t1.1 .^. t2.1
+         acc_hi1' = t3.1
+
+         %pclmulqdq_into(t0, a1, h3, 0x00)
+         %pclmulqdq_into(t1, a1, h3, 0x10)
+         %pclmulqdq_into(t2, a1, h3, 0x01)
+         %pclmulqdq_into(t3, a1, h3, 0x11)
+         acc_lo0' = acc_lo0' .^. t0.0
+         acc_lo1' = acc_lo1' .^. t0.1 .^. t1.0 .^. t2.0
+         acc_hi0' = acc_hi0' .^. t3.0 .^. t1.1 .^. t2.1
+         acc_hi1' = acc_hi1' .^. t3.1
+
+         %pclmulqdq_into(t0, a2, h2, 0x00)
+         %pclmulqdq_into(t1, a2, h2, 0x10)
+         %pclmulqdq_into(t2, a2, h2, 0x01)
+         %pclmulqdq_into(t3, a2, h2, 0x11)
+         acc_lo0' = acc_lo0' .^. t0.0
+         acc_lo1' = acc_lo1' .^. t0.1 .^. t1.0 .^. t2.0
+         acc_hi0' = acc_hi0' .^. t3.0 .^. t1.1 .^. t2.1
+         acc_hi1' = acc_hi1' .^. t3.1
+
+         %pclmulqdq_into(t0, a3, h1, 0x00)
+         %pclmulqdq_into(t1, a3, h1, 0x10)
+         %pclmulqdq_into(t2, a3, h1, 0x01)
+         %pclmulqdq_into(t3, a3, h1, 0x11)
+         acc_lo0' = acc_lo0' .^. t0.0
+         acc_lo1' = acc_lo1' .^. t0.1 .^. t1.0 .^. t2.0
+         acc_hi0' = acc_hi0' .^. t3.0 .^. t1.1 .^. t2.1
+         acc_hi1' = acc_hi1' .^. t3.1
+
+         ghash_reduce_into(st, acc_lo0', acc_lo1', acc_hi0', acc_hi1')
+
       full = n / 16
-      full @ b =>
-         off = b * 16
-         nh = st.hi .^. read_u64_be(data, off)
-         nl = st.lo .^. read_u64_be(data, off + 8)
+      (quads * 4)..full @ b =>
+         mem::copy(&a0, Addr(base_i + b * 16), 16)
+         nh = st.hi .^. %bswap(a0.0)
+         nl = st.lo .^. %bswap(a0.1)
          st.hi = nh
          st.lo = nl
-         use_pclmul
-            | gf128_mul_pclmul_ip(st, a_tmp, h_scaled)
-            | gf128_mul_sw_ip(st, h_hi, h_lo)
+         gf128_mul_pclmul_ip(st, a0, h1, t0, t1, t2, t3)
+
       rem = n - full * 16
       rem > 0
          |
-            (p_hi, p_lo) = read_partial_be(data, full * 16, rem)
-            nh = st.hi .^. p_hi
-            nl = st.lo .^. p_lo
+            a0.0 = 0u64
+            a0.1 = 0u64
+            mem::copy(&a0, Addr(base_i + full * 16), rem)
+            nh = st.hi .^. %bswap(a0.0)
+            nl = st.lo .^. %bswap(a0.1)
             st.hi = nh
             st.lo = nl
-            use_pclmul
-               | gf128_mul_pclmul_ip(st, a_tmp, h_scaled)
-               | gf128_mul_sw_ip(st, h_hi, h_lo)
+            gf128_mul_pclmul_ip(st, a0, h1, t0, t1, t2, t3)
 
-   ghash_update_builder: GhashState, AesBlock, u64, u64, AesBlock, <>, Builder, Int => ()
-   ghash_update_builder = st, a_tmp, h_hi, h_lo, h_scaled, use_pclmul, data, n =>
+   ghash_update_sw_raw: GhashState, u64, u64, Addr, Int => ()
+   ghash_update_sw_raw = st, h_hi, h_lo, raw_ptr, n =>
+      n !> 0 | --|
+      base_i = Int(raw_ptr)
+      a0 = AesBlock(0u64, 0u64)
       full = n / 16
       full @ b =>
-         off = b * 16
-         nh = st.hi .^. read_u64_be_builder(data, off)
-         nl = st.lo .^. read_u64_be_builder(data, off + 8)
+         mem::copy(&a0, Addr(base_i + b * 16), 16)
+         nh = st.hi .^. %bswap(a0.0)
+         nl = st.lo .^. %bswap(a0.1)
          st.hi = nh
          st.lo = nl
-         use_pclmul
-            | gf128_mul_pclmul_ip(st, a_tmp, h_scaled)
-            | gf128_mul_sw_ip(st, h_hi, h_lo)
+         gf128_mul_sw_ip(st, h_hi, h_lo)
       rem = n - full * 16
       rem > 0
          |
-            (p_hi, p_lo) = read_partial_be_builder(data, full * 16, rem)
-            nh = st.hi .^. p_hi
-            nl = st.lo .^. p_lo
+            a0.0 = 0u64
+            a0.1 = 0u64
+            mem::copy(&a0, Addr(base_i + full * 16), rem)
+            nh = st.hi .^. %bswap(a0.0)
+            nl = st.lo .^. %bswap(a0.1)
             st.hi = nh
             st.lo = nl
-            use_pclmul
-               | gf128_mul_pclmul_ip(st, a_tmp, h_scaled)
-               | gf128_mul_sw_ip(st, h_hi, h_lo)
+            gf128_mul_sw_ip(st, h_hi, h_lo)
 
-   ghash_calc: u64, u64, String, String, Int => (u64, u64)
-   ghash_calc = h_hi, h_lo, aad, ct, ct_len =>
-      use_pclmul = #arch == "x86_64" && %cpu_has("pclmul")
-      h_scaled = ghash_prepare_h(h_hi, h_lo)
+   ghash_calc_raw: u64, u64, String, Addr, Int => (u64, u64)
+   ghash_calc_raw = h_hi, h_lo, aad, ct_ptr, ct_len =>
       st = GhashState(0u64, 0u64)
-      a_tmp = AesBlock(0u64, 0u64)
-      ghash_update_str(st, a_tmp, h_hi, h_lo, h_scaled, use_pclmul, aad, ?aad)
-      ghash_update_str(st, a_tmp, h_hi, h_lo, h_scaled, use_pclmul, ct, ct_len)
+      use_pclmul = #arch == "x86_64" && %cpu_has("pclmul")
+      use_pclmul
+         |
+            h1 = ghash_prepare_h(h_hi, h_lo)
+            a_tmp = AesBlock(0u64, 0u64)
+            t0 = AesBlock(0u64, 0u64)
+            t1 = AesBlock(0u64, 0u64)
+            t2 = AesBlock(0u64, 0u64)
+            t3 = AesBlock(0u64, 0u64)
+            // Compute H^2, H^3, H^4 only when ct_len >= 64
+            h2' = h1
+            h3' = h1
+            h4' = h1
+            ct_len !< 64
+               |
+                  pw = GhashState(h_hi, h_lo)
+                  gf128_mul_pclmul_ip(pw, a_tmp, h1, t0, t1, t2, t3)
+                  h2' = ghash_prepare_h(pw.hi, pw.lo)
+                  gf128_mul_pclmul_ip(pw, a_tmp, h1, t0, t1, t2, t3)
+                  h3' = ghash_prepare_h(pw.hi, pw.lo)
+                  gf128_mul_pclmul_ip(pw, a_tmp, h1, t0, t1, t2, t3)
+                  h4' = ghash_prepare_h(pw.hi, pw.lo)
+            ?aad > 0 | ghash_update_pclmul_raw(st, h1, h2', h3', h4', &aad, ?aad)
+            ct_len > 0 | ghash_update_pclmul_raw(st, h1, h2', h3', h4', ct_ptr, ct_len)
+            nh = st.hi .^. (u64(?aad) * 8u64)
+            nl = st.lo .^. (u64(ct_len) * 8u64)
+            st.hi = nh
+            st.lo = nl
+            gf128_mul_pclmul_ip(st, a_tmp, h1, t0, t1, t2, t3)
+            --| (st.hi, st.lo)
+      ?aad > 0 | ghash_update_sw_raw(st, h_hi, h_lo, &aad, ?aad)
+      ct_len > 0 | ghash_update_sw_raw(st, h_hi, h_lo, ct_ptr, ct_len)
       nh = st.hi .^. (u64(?aad) * 8u64)
       nl = st.lo .^. (u64(ct_len) * 8u64)
       st.hi = nh
       st.lo = nl
-      use_pclmul
-         | gf128_mul_pclmul_ip(st, a_tmp, h_scaled)
-         | gf128_mul_sw_ip(st, h_hi, h_lo)
-      (st.hi, st.lo)
-
-   ghash_calc_builder: u64, u64, String, Builder, Int => (u64, u64)
-   ghash_calc_builder = h_hi, h_lo, aad, ct, ct_len =>
-      use_pclmul = #arch == "x86_64" && %cpu_has("pclmul")
-      h_scaled = ghash_prepare_h(h_hi, h_lo)
-      st = GhashState(0u64, 0u64)
-      a_tmp = AesBlock(0u64, 0u64)
-      ghash_update_str(st, a_tmp, h_hi, h_lo, h_scaled, use_pclmul, aad, ?aad)
-      ghash_update_builder(st, a_tmp, h_hi, h_lo, h_scaled, use_pclmul, ct, ct_len)
-      nh = st.hi .^. (u64(?aad) * 8u64)
-      nl = st.lo .^. (u64(ct_len) * 8u64)
-      st.hi = nh
-      st.lo = nl
-      use_pclmul
-         | gf128_mul_pclmul_ip(st, a_tmp, h_scaled)
-         | gf128_mul_sw_ip(st, h_hi, h_lo)
+      gf128_mul_sw_ip(st, h_hi, h_lo)
       (st.hi, st.lo)
 
    RCON = (0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x1B, 0x36)

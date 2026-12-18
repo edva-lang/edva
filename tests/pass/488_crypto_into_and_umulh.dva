@@ -1,0 +1,37 @@
+// Regression test for DVA-191: %umulh and zero-allocation %aesenc_into,
+// %aesenclast_into, and %pclmulqdq_into intrinsics.
+#use io
+#use mem
+
+#type Block (u64, u64)
+
+run: () => ()
+run = !=>
+   max64 = 0xFFFFFFFFFFFFFFFFu64
+   hi = %umulh(max64, max64)
+   lo = max64 * max64
+   io::out("umulh: ${(hi == 0xFFFFFFFFFFFFFFFEu64 && lo == 1u64) | "ok" | "fail"}")
+
+   bs = %bswap(0x0102030405060708u64)
+   io::out("bswap: ${bs == 0x0807060504030201u64 | "ok" | "fail"}")
+
+   (#arch == "x86_64" && %cpu_has("aes") && %cpu_has("pclmul"))
+      |
+         a = mem::arena_default!
+         prev = mem::set_current(a.raw)
+         dst = Block(0u64, 0u64)
+         src = Block(5u64, 0x8000000000000000u64)
+         rhs = Block(3u64, 0x8000000000000000u64)
+         b0 = mem::stats(a).bytes_allocated
+         %pclmulqdq_into(dst, src, rhs, 0x00)
+         p0_ok = dst.0 == 15u64 && dst.1 == 0u64
+         %pclmulqdq_into(dst, src, rhs, 0x11)
+         p1_ok = dst.0 == 0u64 && dst.1 == 0x4000000000000000u64
+         %aesenc_into(dst, src, rhs)
+         %aesenclast_into(dst, dst, rhs)
+         b1 = mem::stats(a).bytes_allocated
+         mem::set_current(prev)
+         io::out("into: ${(p0_ok && p1_ok) | "ok" | "fail"} delta=${b1 - b0}")
+      | io::out("into: ok delta=0")
+
+run!

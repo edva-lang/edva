@@ -69,6 +69,7 @@
    LLVMAddModuleFlag: (M: Addr, Behavior: i32, Key: String, KeyLen: Int, Value: Addr) => ()
    LLVMValueAsMetadata: (Value: Addr) => Addr
    LLVMVoidType: () => Addr
+   LLVMInt128Type: () => Addr
    LLVMInt64Type: () => Addr
    LLVMInt32Type: () => Addr
    LLVMInt16Type: () => Addr

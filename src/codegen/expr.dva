@@ -9192,6 +9192,17 @@ codegen_typed_eval_intrinsic = cg, fname, args, ti =>
          (res, ev0.1)
       ["%cpu_has"]
          codegen_eval_cpu_has(cg, args)
+      ["%umulh"]
+         i64t = LLVMInt64Type!
+         i128t = LLVMInt128Type!
+         a128 = LLVMBuildZExt(cg.builder, ev0.0, i128t, "umulh.a")
+         b128 = LLVMBuildZExt(cg.builder, ev1.0, i128t, "umulh.b")
+         prod = LLVMBuildMul(cg.builder, a128, b128, "umulh.p")
+         hi = LLVMBuildLShr(cg.builder, prod, LLVMConstInt(i128t, 64, 0), "umulh.hi")
+         res = LLVMBuildTrunc(cg.builder, hi, i64t, "umulh.r")
+         (res, ev0.1)
+      ["%aesenc_into", "%aesenclast_into", "%pclmulqdq_into"]
+         codegen_eval_crypto_into_intrinsic(cg, fname, args, ev0, ev1, ev2)
       ["%aesenc", "%aesenclast", "%aesdec", "%aesdeclast", "%aesimc", "%aeskeygenassist", "%pclmulqdq"]
          codegen_eval_crypto_intrinsic(cg, fname, args, ti, ev0, ev1)
       ["%bitcast"]
@@ -9318,6 +9329,44 @@ codegen_eval_crypto_intrinsic = cg, fname, args, ti, ev0, ev1 =>
          fn = get_or_add_intrinsic(cg, "llvm.x86.pclmulqdq", fty)
          res = call_fn3(cg, fty, fn, v0, v1, LLVMConstInt(i8t, imm, 0), "pclmul")
          store_rec_vec(cg, res, ti, i64t, ast::ValueType(U64), 2)
+
+codegen_eval_crypto_into_intrinsic: types::Cg, String, tast::TypedExprs,
+  (Addr, ast::ValueType), (Addr, ast::ValueType), (Addr, ast::ValueType) => (Addr, ast::ValueType)
+codegen_eval_crypto_into_intrinsic = cg, fname, args, ev0, ev1, ev2 =>
+   i64t = LLVMInt64Type!
+   i8t = LLVMInt8Type!
+   vec_ty = codegen_vector_type(i64t, 2)
+   arr_ptr_ty = LLVMPointerType(vec_ty, 0)
+   is_x86_64 = str::starts_with(cg.opts.target_triple, "x86_64")
+   !is_x86_64
+      |
+         bc0 = LLVMBuildPointerCast(cg.builder, ev0.0, arr_ptr_ty, "vec.dst.bc")
+         st0 = LLVMBuildStore(cg.builder, LLVMConstNull(vec_ty), bc0)
+         LLVMSetAlignment(st0, 8)
+         --| (LLVMConstInt(i64t, 0, 0), ast::ValueType(Unit))
+   v1 = load_rec_vec(cg, ev1.0, i64t, ast::ValueType(U64), 2)
+   v2 = load_rec_vec(cg, ev2.0, i64t, ast::ValueType(U64), 2)
+   res = fname
+      ["%aesenc_into", "%aesenclast_into"]
+         add_fn_target_feature(cg, "+aes")
+         iname = fname == "%aesenc_into"
+            | "llvm.x86.aesni.aesenc"
+            | "llvm.x86.aesni.aesenclast"
+         fty = intrin_fn_type2(vec_ty, vec_ty, vec_ty)
+         fn = get_or_add_intrinsic(cg, iname, fty)
+         call_fn2(cg, fty, fn, v1, v2, "aesni")
+      |
+         add_fn_target_feature(cg, "+pclmul")
+         imm_te = args(3).expect("missing args")
+         imm = imm_te.kind [LitInt iv] iv | 0
+         parr = (vec_ty, vec_ty, i8t)
+         fty = LLVMFunctionType(vec_ty, &parr, 3, 0)
+         fn = get_or_add_intrinsic(cg, "llvm.x86.pclmulqdq", fty)
+         call_fn3(cg, fty, fn, v1, v2, LLVMConstInt(i8t, imm, 0), "pclmul")
+   bc_res = LLVMBuildPointerCast(cg.builder, ev0.0, arr_ptr_ty, "vec.dst.bc")
+   st = LLVMBuildStore(cg.builder, res, bc_res)
+   LLVMSetAlignment(st, 8)
+   (LLVMConstInt(i64t, 0, 0), ast::ValueType(Unit))
 
 codegen_eval_legacy_intrinsic: types::Cg, ast::CallExpr => (Addr, ast::ValueType)
 codegen_eval_legacy_intrinsic = cg, t =>

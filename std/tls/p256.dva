@@ -1,9 +1,10 @@
 // std/tls/p256.dva — Fast, constant-time NIST P-256 (secp256r1) field, scalar, and point ops.
-// Uses 8 x 32-bit limbs in u64, FIPS 186-4 Solinas reduction mod p, CIOS Montgomery
-// multiplication mod n, Renes-Costello-Batina (2015) complete projective formulas (a = -3),
-// and 4-bit fixed-window constant-time scalar multiplication.
+// Uses 4 x 64-bit Montgomery arithmetic via %umulh for both prime p and order n,
+// Renes-Costello-Batina (2015) complete projective formulas (a = -3), and a module-cached
+// 64-window precomputed generator table for zero-doubling constant-time k * G.
 
 #use crypto
+#use mem
 
 #public
    // Computes uncompressed P-256 public key `0x04 || X || Y` (65 bytes) from 32-byte private key.
@@ -13,9 +14,8 @@
       d = fe_from_be_bytes(priv)
       (fe_is_zero(d) == 1 || fe_ge_n(d) == 1) | --| <- "ecdsa: invalid P-256 scalar" +>
       ws = make_ws!
-      g = pt_generator!
       res = pt_inf!
-      scalar_mul(res, g, d, ws)
+      scalar_mul_g(res, d, ws)
       pt_is_inf(res) == 1 | --| <- "ecdsa: point at infinity" +>
       ax = fe_new!
       ay = fe_new!
@@ -35,7 +35,7 @@
       ws = make_ws!
       peer = decode_uncompressed(peer_pub, ws) | _ | --| <- "ecdsa: invalid P-256 peer key" +>
       res = pt_inf!
-      scalar_mul(res, peer, d, ws)
+      scalar_mul_var(res, peer, d, ws)
       pt_is_inf(res) == 1 | --| <- "ecdsa: ECDHE resulted in infinity" +>
       ax = fe_new!
       ay = fe_new!
@@ -51,7 +51,6 @@
       z = fe_from_be_bytes(crypto::sha256_bytes(msg))
       fn_reduce_once(z)
       ws = make_ws!
-      g = pt_generator!
       k = fe_new!
       res = pt_inf!
       ax = fe_new!
@@ -66,7 +65,7 @@
          fe_load_be_bytes(k, k_bytes)
          fn_reduce_once(k)
          fe_is_zero(k) == 1 | --^
-         scalar_mul(res, g, k, ws)
+         scalar_mul_g(res, k, ws)
          pt_is_inf(res) == 1 | --^
          to_affine(ax, ay, res, ws)
          fe_copy(r, ax)
@@ -81,124 +80,97 @@
       <- "ecdsa: failed to generate valid P-256 signature" +>
 
 #private
-   MASK32: u64
-   MASK32 = 0xFFFFFFFFu64
-   ALL64: u64
-   ALL64 = 0xFFFFFFFFFFFFFFFFu64
-   BASE32 = 4294967296
-
-   // P-256 prime p = 2^256 - 2^224 + 2^192 + 2^96 - 1
+   // P-256 prime p = 2^256 - 2^224 + 2^192 + 2^96 - 1 (4 x 64-bit limbs)
    P0: u64
-   P0 = 0xFFFFFFFFu64
+   P0 = 0xFFFFFFFFFFFFFFFFu64
    P1: u64
-   P1 = 0xFFFFFFFFu64
+   P1 = 0x00000000FFFFFFFFu64
    P2: u64
-   P2 = 0xFFFFFFFFu64
+   P2 = 0x0000000000000000u64
    P3: u64
-   P3 = 0x00000000u64
-   P4: u64
-   P4 = 0x00000000u64
-   P5: u64
-   P5 = 0x00000000u64
-   P6: u64
-   P6 = 0x00000001u64
-   P7: u64
-   P7 = 0xFFFFFFFFu64
+   P3 = 0xFFFFFFFF00000001u64
 
-   // P-256 curve parameter b
-   B0: u64
-   B0 = 0x27D2604Bu64
-   B1: u64
-   B1 = 0x3BCE3C3Eu64
-   B2: u64
-   B2 = 0xCC53B0F6u64
-   B3: u64
-   B3 = 0x651D06B0u64
-   B4: u64
-   B4 = 0x769886BCu64
-   B5: u64
-   B5 = 0xB3EBBD55u64
-   B6: u64
-   B6 = 0xAA3A93E7u64
-   B7: u64
-   B7 = 0x5AC635D8u64
+   // R = 2^256 mod p, R^2 = 2^512 mod p
+   R_P0: u64
+   R_P0 = 1u64
+   R_P1: u64
+   R_P1 = 18446744069414584320u64
+   R_P2: u64
+   R_P2 = 18446744073709551615u64
+   R_P3: u64
+   R_P3 = 4294967294u64
 
-   // P-256 generator G = (Gx, Gy)
-   GX0: u64
-   GX0 = 0xD898C296u64
-   GX1: u64
-   GX1 = 0xF4A13945u64
-   GX2: u64
-   GX2 = 0x2DEB33A0u64
-   GX3: u64
-   GX3 = 0x77037D81u64
-   GX4: u64
-   GX4 = 0x63A440F2u64
-   GX5: u64
-   GX5 = 0xF8BCE6E5u64
-   GX6: u64
-   GX6 = 0xE12C4247u64
-   GX7: u64
-   GX7 = 0x6B17D1F2u64
+   R2_P0: u64
+   R2_P0 = 3u64
+   R2_P1: u64
+   R2_P1 = 18446744056529682431u64
+   R2_P2: u64
+   R2_P2 = 18446744073709551614u64
+   R2_P3: u64
+   R2_P3 = 21474836477u64
 
-   GY0: u64
-   GY0 = 0x37BF51F5u64
-   GY1: u64
-   GY1 = 0xCBB64068u64
-   GY2: u64
-   GY2 = 0x6B315ECEu64
-   GY3: u64
-   GY3 = 0x2BCE3357u64
-   GY4: u64
-   GY4 = 0x7C0F9E16u64
-   GY5: u64
-   GY5 = 0x8EE7EB4Au64
-   GY6: u64
-   GY6 = 0xFE1A7F9Bu64
-   GY7: u64
-   GY7 = 0x4FE342E2u64
+   // Curve parameter b in Montgomery domain (b * R mod p)
+   BM_P0: u64
+   BM_P0 = 15608596021259845087u64
+   BM_P1: u64
+   BM_P1 = 12461466548982526096u64
+   BM_P2: u64
+   BM_P2 = 16546823903870267094u64
+   BM_P3: u64
+   BM_P3 = 15866188208926050356u64
 
-   // P-256 group order n
+   // Generator G = (Gx, Gy) in Montgomery domain (G * R mod p)
+   GXM0: u64
+   GXM0 = 8784043285714375740u64
+   GXM1: u64
+   GXM1 = 8483257759279461889u64
+   GXM2: u64
+   GXM2 = 8789745728267363600u64
+   GXM3: u64
+   GXM3 = 1770019616739251654u64
+
+   GYM0: u64
+   GYM0 = 15992936863339206154u64
+   GYM1: u64
+   GYM1 = 10037038012062884956u64
+   GYM2: u64
+   GYM2 = 15197544864945402661u64
+   GYM3: u64
+   GYM3 = 9615747158586711429u64
+
+   // P-256 group order n (4 x 64-bit limbs)
    N0: u64
-   N0 = 0xFC632551u64
+   N0 = 0xF3B9CAC2FC632551u64
    N1: u64
-   N1 = 0xF3B9CAC2u64
+   N1 = 0xBCE6FAADA7179E84u64
    N2: u64
-   N2 = 0xA7179E84u64
+   N2 = 0xFFFFFFFFFFFFFFFFu64
    N3: u64
-   N3 = 0xBCE6FAADu64
-   N4: u64
-   N4 = 0xFFFFFFFFu64
-   N5: u64
-   N5 = 0xFFFFFFFFu64
-   N6: u64
-   N6 = 0x00000000u64
-   N7: u64
-   N7 = 0xFFFFFFFFu64
+   N3 = 0xFFFFFFFF00000000u64
 
-   // -n^{-1} mod 2^32 for CIOS Montgomery multiplication mod n
-   N0_INV: u64
-   N0_INV = 0xEE00BC4Fu64
+   // -n0^{-1} mod 2^64, R mod n, R^2 mod n
+   N0_INV64: u64
+   N0_INV64 = 14758798090332847183u64
 
-   // R^2 mod n (where R = 2^256)
-   R2N0: u64
-   R2N0 = 3195661986u64
-   R2N1: u64
-   R2N1 = 2200194197u64
-   R2N2: u64
-   R2N2 = 1237151654u64
-   R2N3: u64
-   R2N3 = 1184463260u64
-   R2N4: u64
-   R2N4 = 728493145u64
-   R2N5: u64
-   R2N5 = 675656249u64
-   R2N6: u64
-   R2N6 = 4091106848u64
-   R2N7: u64
-   R2N7 = 1726033300u64
+   R_N0: u64
+   R_N0 = 884452912994769583u64
+   R_N1: u64
+   R_N1 = 4834901526196019579u64
+   R_N2: u64
+   R_N2 = 0u64
+   R_N3: u64
+   R_N3 = 4294967295u64
 
-   #type Fe (l0: u64, l1: u64, l2: u64, l3: u64, l4: u64, l5: u64, l6: u64, l7: u64)
+   R2_N0: u64
+   R2_N0 = 9449762124159643298u64
+   R2_N1: u64
+   R2_N1 = 5087230966250696614u64
+   R2_N2: u64
+   R2_N2 = 2901921493521525849u64
+   R2_N3: u64
+   R2_N3 = 7413256579398063648u64
+
+   #type Fe (l0: u64, l1: u64, l2: u64, l3: u64)
    #type ProjPt (x: Fe, y: Fe, z: Fe)
 
    #type Ws (
@@ -206,35 +178,37 @@
       t0: Fe, t1: Fe, t2: Fe, t3: Fe, t4: Fe,
       x3: Fe, y3: Fe, z3: Fe,
       f2: Fe, f4: Fe, f8: Fe, f16: Fe, f32: Fe,
-      tmp_pt: ProjPt,
-      tbl: ProjPt{}
+      tmp_pt: ProjPt
    )
+
+   // Module-cached 64-window precomputed generator table: g_comb[w * 16 + j] = j * 2^(4*w) * G
+   g_comb = ProjPt{}()
 
    fe_new: () => Fe
    fe_new = !=>
-      Fe(u64(0), u64(0), u64(0), u64(0), u64(0), u64(0), u64(0), u64(0))
+      Fe(0u64, 0u64, 0u64, 0u64)
 
    fe_zero: Fe => ()
    fe_zero = d =>
-      d.l0 = u64(0)
-      d.l1 = u64(0)
-      d.l2 = u64(0)
-      d.l3 = u64(0)
-      d.l4 = u64(0)
-      d.l5 = u64(0)
-      d.l6 = u64(0)
-      d.l7 = u64(0)
+      d.l0 = 0u64
+      d.l1 = 0u64
+      d.l2 = 0u64
+      d.l3 = 0u64
+
+   // Sets `d` to 1 in Montgomery domain (= R mod p)
+   fe_mont_one: Fe => ()
+   fe_mont_one = d =>
+      d.l0 = R_P0
+      d.l1 = R_P1
+      d.l2 = R_P2
+      d.l3 = R_P3
 
    fe_one: Fe => ()
    fe_one = d =>
-      d.l0 = u64(1)
-      d.l1 = u64(0)
-      d.l2 = u64(0)
-      d.l3 = u64(0)
-      d.l4 = u64(0)
-      d.l5 = u64(0)
-      d.l6 = u64(0)
-      d.l7 = u64(0)
+      d.l0 = 1u64
+      d.l1 = 0u64
+      d.l2 = 0u64
+      d.l3 = 0u64
 
    fe_copy: Fe, Fe => ()
    fe_copy = d, s =>
@@ -242,10 +216,6 @@
       d.l1 = s.l1
       d.l2 = s.l2
       d.l3 = s.l3
-      d.l4 = s.l4
-      d.l5 = s.l5
-      d.l6 = s.l6
-      d.l7 = s.l7
 
    ct_mask: Int => u64
    ct_mask = cond =>
@@ -263,32 +233,46 @@
       d.l1 = ct_sel(a.l1, b.l1, m)
       d.l2 = ct_sel(a.l2, b.l2, m)
       d.l3 = ct_sel(a.l3, b.l3, m)
-      d.l4 = ct_sel(a.l4, b.l4, m)
-      d.l5 = ct_sel(a.l5, b.l5, m)
-      d.l6 = ct_sel(a.l6, b.l6, m)
-      d.l7 = ct_sel(a.l7, b.l7, m)
 
    fe_is_zero: Fe => Int
    fe_is_zero = a =>
-      v = a.l0 .|. a.l1 .|. a.l2 .|. a.l3 .|. a.l4 .|. a.l5 .|. a.l6 .|. a.l7
-      v == u64(0) | 1 | 0
+      v = a.l0 .|. a.l1 .|. a.l2 .|. a.l3
+      v == 0u64 | 1 | 0
 
    fe_eq: Fe, Fe => Int
    fe_eq = a, b =>
-      d0 = (a.l0 .^. b.l0) .|. (a.l1 .^. b.l1) .|. (a.l2 .^. b.l2) .|. (a.l3 .^. b.l3)
-      d1 = (a.l4 .^. b.l4) .|. (a.l5 .^. b.l5) .|. (a.l6 .^. b.l6) .|. (a.l7 .^. b.l7)
-      (d0 .|. d1) == u64(0) | 1 | 0
+      d = (a.l0 .^. b.l0) .|. (a.l1 .^. b.l1) .|. (a.l2 .^. b.l2) .|. (a.l3 .^. b.l3)
+      d == 0u64 | 1 | 0
+
+   be64: String, Int => u64
+   be64 = s, o =>
+      b0 = u64(s(o) .&. 0xFF) .<. 56u64
+      b1 = u64(s(o + 1) .&. 0xFF) .<. 48u64
+      b2 = u64(s(o + 2) .&. 0xFF) .<. 40u64
+      b3 = u64(s(o + 3) .&. 0xFF) .<. 32u64
+      b4 = u64(s(o + 4) .&. 0xFF) .<. 24u64
+      b5 = u64(s(o + 5) .&. 0xFF) .<. 16u64
+      b6 = u64(s(o + 6) .&. 0xFF) .<. 8u64
+      b7 = u64(s(o + 7) .&. 0xFF)
+      b0 .|. b1 .|. b2 .|. b3 .|. b4 .|. b5 .|. b6 .|. b7
+
+   put_be64: Builder, u64 => ()
+   put_be64 = buf, v =>
+      buf += Int((v .>. 56u64) .&. 0xFFu64)
+      buf += Int((v .>. 48u64) .&. 0xFFu64)
+      buf += Int((v .>. 40u64) .&. 0xFFu64)
+      buf += Int((v .>. 32u64) .&. 0xFFu64)
+      buf += Int((v .>. 24u64) .&. 0xFFu64)
+      buf += Int((v .>. 16u64) .&. 0xFFu64)
+      buf += Int((v .>. 8u64) .&. 0xFFu64)
+      buf += Int(v .&. 0xFFu64)
 
    fe_load_be_bytes: Fe, String => ()
    fe_load_be_bytes = d, b =>
-      d.l7 = be32(b, 0)
-      d.l6 = be32(b, 4)
-      d.l5 = be32(b, 8)
-      d.l4 = be32(b, 12)
-      d.l3 = be32(b, 16)
-      d.l2 = be32(b, 20)
-      d.l1 = be32(b, 24)
-      d.l0 = be32(b, 28)
+      d.l3 = be64(b, 0)
+      d.l2 = be64(b, 8)
+      d.l1 = be64(b, 16)
+      d.l0 = be64(b, 24)
 
    fe_from_be_bytes: String => Fe
    fe_from_be_bytes = b =>
@@ -296,543 +280,224 @@
       fe_load_be_bytes(d, b)
       d
 
-   be32: String, Int => u64
-   be32 = s, o =>
-      b0 = u64(s(o) .&. 0xFF)
-      b1 = u64(s(o + 1) .&. 0xFF)
-      b2 = u64(s(o + 2) .&. 0xFF)
-      b3 = u64(s(o + 3) .&. 0xFF)
-      (b0 .<. u64(24)) .|. (b1 .<. u64(16)) .|. (b2 .<. u64(8)) .|. b3
-
-   put_be32: Builder, u64 => ()
-   put_be32 = buf, v =>
-      buf += (
-         Int((v .>. u64(24)) .&. u64(0xFF)),
-         Int((v .>. u64(16)) .&. u64(0xFF)),
-         Int((v .>. u64(8)) .&. u64(0xFF)),
-         Int(v .&. u64(0xFF))
-      )
-
    fe_to_be_bytes: Fe => String
    fe_to_be_bytes = a =>
       buf = {32}
-      put_be32(buf, a.l7)
-      put_be32(buf, a.l6)
-      put_be32(buf, a.l5)
-      put_be32(buf, a.l4)
-      put_be32(buf, a.l3)
-      put_be32(buf, a.l2)
-      put_be32(buf, a.l1)
-      put_be32(buf, a.l0)
+      put_be64(buf, a.l3)
+      put_be64(buf, a.l2)
+      put_be64(buf, a.l1)
+      put_be64(buf, a.l0)
       +buf
 
    // Constant-time check: returns 1 if a >= p, else 0.
    fe_ge_p: Fe => Int
    fe_ge_p = a =>
-      t0 = Int(a.l0) - Int(P0)
-      b0 = t0 < 0 | 1 | 0
-      t1 = Int(a.l1) - Int(P1) - b0
-      b1 = t1 < 0 | 1 | 0
-      t2 = Int(a.l2) - Int(P2) - b1
-      b2 = t2 < 0 | 1 | 0
-      t3 = Int(a.l3) - Int(P3) - b2
-      b3 = t3 < 0 | 1 | 0
-      t4 = Int(a.l4) - Int(P4) - b3
-      b4 = t4 < 0 | 1 | 0
-      t5 = Int(a.l5) - Int(P5) - b4
-      b5 = t5 < 0 | 1 | 0
-      t6 = Int(a.l6) - Int(P6) - b5
-      b6 = t6 < 0 | 1 | 0
-      t7 = Int(a.l7) - Int(P7) - b6
-      t7 < 0 | 0 | 1
+      b0 = a.l0 < P0 | 1u64 | 0u64
+      d1 = a.l1 - b0
+      b1 = (a.l1 < b0 | 1u64 | 0u64) + (d1 < P1 | 1u64 | 0u64)
+      d2 = a.l2 - b1
+      b2 = (a.l2 < b1 | 1u64 | 0u64) + (d2 < P2 | 1u64 | 0u64)
+      d3 = a.l3 - b2
+      b3 = (a.l3 < b2 | 1u64 | 0u64) + (d3 < P3 | 1u64 | 0u64)
+      b3 == 0u64 | 1 | 0
 
    // Constant-time check: returns 1 if a >= n, else 0.
    fe_ge_n: Fe => Int
    fe_ge_n = a =>
-      t0 = Int(a.l0) - Int(N0)
-      b0 = t0 < 0 | 1 | 0
-      t1 = Int(a.l1) - Int(N1) - b0
-      b1 = t1 < 0 | 1 | 0
-      t2 = Int(a.l2) - Int(N2) - b1
-      b2 = t2 < 0 | 1 | 0
-      t3 = Int(a.l3) - Int(N3) - b2
-      b3 = t3 < 0 | 1 | 0
-      t4 = Int(a.l4) - Int(N4) - b3
-      b4 = t4 < 0 | 1 | 0
-      t5 = Int(a.l5) - Int(N5) - b4
-      b5 = t5 < 0 | 1 | 0
-      t6 = Int(a.l6) - Int(N6) - b5
-      b6 = t6 < 0 | 1 | 0
-      t7 = Int(a.l7) - Int(N7) - b6
-      t7 < 0 | 0 | 1
+      b0 = a.l0 < N0 | 1u64 | 0u64
+      d1 = a.l1 - b0
+      b1 = (a.l1 < b0 | 1u64 | 0u64) + (d1 < N1 | 1u64 | 0u64)
+      d2 = a.l2 - b1
+      b2 = (a.l2 < b1 | 1u64 | 0u64) + (d2 < N2 | 1u64 | 0u64)
+      d3 = a.l3 - b2
+      b3 = (a.l3 < b2 | 1u64 | 0u64) + (d3 < N3 | 1u64 | 0u64)
+      b3 == 0u64 | 1 | 0
 
-   // --- Field Arithmetic mod p ---
+   // --- 4 x 64-bit Field Arithmetic mod p (Montgomery domain) ---
 
    fe_add: Fe, Fe, Fe => ()
    fe_add = dst, a, b =>
-      s0 = a.l0 + b.l0
-      r0 = s0 .&. MASK32
-      s1 = a.l1 + b.l1 + (s0 .>. u64(32))
-      r1 = s1 .&. MASK32
-      s2 = a.l2 + b.l2 + (s1 .>. u64(32))
-      r2 = s2 .&. MASK32
-      s3 = a.l3 + b.l3 + (s2 .>. u64(32))
-      r3 = s3 .&. MASK32
-      s4 = a.l4 + b.l4 + (s3 .>. u64(32))
-      r4 = s4 .&. MASK32
-      s5 = a.l5 + b.l5 + (s4 .>. u64(32))
-      r5 = s5 .&. MASK32
-      s6 = a.l6 + b.l6 + (s5 .>. u64(32))
-      r6 = s6 .&. MASK32
-      s7 = a.l7 + b.l7 + (s6 .>. u64(32))
-      r7 = s7 .&. MASK32
-      carry = Int(s7 .>. u64(32))
+      r0 = a.l0 + b.l0
+      c0 = r0 < a.l0 | 1u64 | 0u64
+      t1 = a.l1 + b.l1
+      r1 = t1 + c0
+      c1 = (t1 < a.l1 | 1u64 | 0u64) + (r1 < t1 | 1u64 | 0u64)
+      t2 = a.l2 + b.l2
+      r2 = t2 + c1
+      c2 = (t2 < a.l2 | 1u64 | 0u64) + (r2 < t2 | 1u64 | 0u64)
+      t3 = a.l3 + b.l3
+      r3 = t3 + c2
+      carry = (t3 < a.l3 | 1u64 | 0u64) + (r3 < t3 | 1u64 | 0u64)
 
       // Trial subtract p
-      d0 = Int(r0) - Int(P0)
-      bw0 = d0 < 0 | 1 | 0
-      q0 = u64(d0 + bw0 * BASE32)
-      d1 = Int(r1) - Int(P1) - bw0
-      bw1 = d1 < 0 | 1 | 0
-      q1 = u64(d1 + bw1 * BASE32)
-      d2 = Int(r2) - Int(P2) - bw1
-      bw2 = d2 < 0 | 1 | 0
-      q2 = u64(d2 + bw2 * BASE32)
-      d3 = Int(r3) - Int(P3) - bw2
-      bw3 = d3 < 0 | 1 | 0
-      q3 = u64(d3 + bw3 * BASE32)
-      d4 = Int(r4) - Int(P4) - bw3
-      bw4 = d4 < 0 | 1 | 0
-      q4 = u64(d4 + bw4 * BASE32)
-      d5 = Int(r5) - Int(P5) - bw4
-      bw5 = d5 < 0 | 1 | 0
-      q5 = u64(d5 + bw5 * BASE32)
-      d6 = Int(r6) - Int(P6) - bw5
-      bw6 = d6 < 0 | 1 | 0
-      q6 = u64(d6 + bw6 * BASE32)
-      d7 = Int(r7) - Int(P7) - bw6
-      bw7 = d7 < 0 | 1 | 0
-      q7 = u64(d7 + bw7 * BASE32)
+      q0 = r0 - P0
+      bw0 = r0 < P0 | 1u64 | 0u64
+      s1 = r1 - P1
+      q1 = s1 - bw0
+      bw1 = (r1 < P1 | 1u64 | 0u64) + (s1 < bw0 | 1u64 | 0u64)
+      s2 = r2 - P2
+      q2 = s2 - bw1
+      bw2 = (r2 < P2 | 1u64 | 0u64) + (s2 < bw1 | 1u64 | 0u64)
+      s3 = r3 - P3
+      q3 = s3 - bw2
+      bw3 = (r3 < P3 | 1u64 | 0u64) + (s3 < bw2 | 1u64 | 0u64)
 
-      // Use subtracted value if carry == 1 or bw7 == 0
-      use_sub = (carry - bw7) !< 0 | 1 | 0
+      use_sub = (carry !< bw3) | 1 | 0
       m = ct_mask(use_sub)
       dst.l0 = ct_sel(q0, r0, m)
       dst.l1 = ct_sel(q1, r1, m)
       dst.l2 = ct_sel(q2, r2, m)
       dst.l3 = ct_sel(q3, r3, m)
-      dst.l4 = ct_sel(q4, r4, m)
-      dst.l5 = ct_sel(q5, r5, m)
-      dst.l6 = ct_sel(q6, r6, m)
-      dst.l7 = ct_sel(q7, r7, m)
 
    fe_sub: Fe, Fe, Fe => ()
    fe_sub = dst, a, b =>
-      d0 = Int(a.l0) - Int(b.l0)
-      bw0 = d0 < 0 | 1 | 0
-      r0 = u64(d0 + bw0 * BASE32)
-      d1 = Int(a.l1) - Int(b.l1) - bw0
-      bw1 = d1 < 0 | 1 | 0
-      r1 = u64(d1 + bw1 * BASE32)
-      d2 = Int(a.l2) - Int(b.l2) - bw1
-      bw2 = d2 < 0 | 1 | 0
-      r2 = u64(d2 + bw2 * BASE32)
-      d3 = Int(a.l3) - Int(b.l3) - bw2
-      bw3 = d3 < 0 | 1 | 0
-      r3 = u64(d3 + bw3 * BASE32)
-      d4 = Int(a.l4) - Int(b.l4) - bw3
-      bw4 = d4 < 0 | 1 | 0
-      r4 = u64(d4 + bw4 * BASE32)
-      d5 = Int(a.l5) - Int(b.l5) - bw4
-      bw5 = d5 < 0 | 1 | 0
-      r5 = u64(d5 + bw5 * BASE32)
-      d6 = Int(a.l6) - Int(b.l6) - bw5
-      bw6 = d6 < 0 | 1 | 0
-      r6 = u64(d6 + bw6 * BASE32)
-      d7 = Int(a.l7) - Int(b.l7) - bw6
-      bw7 = d7 < 0 | 1 | 0
-      r7 = u64(d7 + bw7 * BASE32)
+      r0 = a.l0 - b.l0
+      bw0 = a.l0 < b.l0 | 1u64 | 0u64
+      s1 = a.l1 - b.l1
+      r1 = s1 - bw0
+      bw1 = (a.l1 < b.l1 | 1u64 | 0u64) + (s1 < bw0 | 1u64 | 0u64)
+      s2 = a.l2 - b.l2
+      r2 = s2 - bw1
+      bw2 = (a.l2 < b.l2 | 1u64 | 0u64) + (s2 < bw1 | 1u64 | 0u64)
+      s3 = a.l3 - b.l3
+      r3 = s3 - bw2
+      bw3 = (a.l3 < b.l3 | 1u64 | 0u64) + (s3 < bw2 | 1u64 | 0u64)
 
-      // Conditionally add p if bw7 == 1
-      m = ct_mask(bw7)
-      s0 = r0 + (P0 .&. m)
-      o0 = s0 .&. MASK32
+      m = ct_mask(bw3 != 0u64 | 1 | 0)
+      p0m = P0 .&. m
+      p1m = P1 .&. m
+      p3m = P3 .&. m
+      o0 = r0 + p0m
+      c0 = o0 < r0 | 1u64 | 0u64
+      t1 = r1 + p1m
+      o1 = t1 + c0
+      c1 = (t1 < r1 | 1u64 | 0u64) + (o1 < t1 | 1u64 | 0u64)
+      o2 = r2 + c1
+      c2 = o2 < r2 | 1u64 | 0u64
+      o3 = r3 + p3m + c2
       dst.l0 = o0
-      s1 = r1 + (P1 .&. m) + (s0 .>. 32u64)
-      o1 = s1 .&. MASK32
       dst.l1 = o1
-      s2 = r2 + (P2 .&. m) + (s1 .>. 32u64)
-      o2 = s2 .&. MASK32
       dst.l2 = o2
-      s3 = r3 + (P3 .&. m) + (s2 .>. 32u64)
-      o3 = s3 .&. MASK32
       dst.l3 = o3
-      s4 = r4 + (P4 .&. m) + (s3 .>. 32u64)
-      o4 = s4 .&. MASK32
-      dst.l4 = o4
-      s5 = r5 + (P5 .&. m) + (s4 .>. 32u64)
-      o5 = s5 .&. MASK32
-      dst.l5 = o5
-      s6 = r6 + (P6 .&. m) + (s5 .>. 32u64)
-      o6 = s6 .&. MASK32
-      dst.l6 = o6
-      s7 = r7 + (P7 .&. m) + (s6 .>. 32u64)
-      o7 = s7 .&. MASK32
-      dst.l7 = o7
 
-   // Signed floor division by 2^32 (arithmetic right shift by 32)
-   sdiv32: Int => Int
-   sdiv32 = v =>
-      v < 0
-         | -(((-v) + BASE32 - 1) .>. 32)
-         | v .>. 32
-
-   // Multiply two field elements mod p using 8x8 u64 schoolbook + FIPS 186-4 Solinas reduction.
+   // 4 x 64-bit CIOS Montgomery multiplication mod p: dst = a * b * R^{-1} mod p.
+   // Uses -p0^{-1} mod 2^64 == 1 and P2 == 0.
    fe_mul: Fe, Fe, Fe => ()
    fe_mul = dst, a, b =>
-      a0 = a.l0
-      a1 = a.l1
-      a2 = a.l2
-      a3 = a.l3
-      a4 = a.l4
-      a5 = a.l5
-      a6 = a.l6
-      a7 = a.l7
-
       b0 = b.l0
       b1 = b.l1
       b2 = b.l2
       b3 = b.l3
-      b4 = b.l4
-      b5 = b.l5
-      b6 = b.l6
-      b7 = b.l7
 
-      // Row 0: a0 * b[0..7]
-      p00 = a0 * b0
-      c0 = p00 .&. MASK32
-      p01 = a0 * b1 + (p00 .>. u64(32))
-      c1' = p01 .&. MASK32
-      p02 = a0 * b2 + (p01 .>. u64(32))
-      c2' = p02 .&. MASK32
-      p03 = a0 * b3 + (p02 .>. u64(32))
-      c3' = p03 .&. MASK32
-      p04 = a0 * b4 + (p03 .>. u64(32))
-      c4' = p04 .&. MASK32
-      p05 = a0 * b5 + (p04 .>. u64(32))
-      c5' = p05 .&. MASK32
-      p06 = a0 * b6 + (p05 .>. u64(32))
-      c6' = p06 .&. MASK32
-      p07 = a0 * b7 + (p06 .>. u64(32))
-      c7' = p07 .&. MASK32
-      c8' = p07 .>. u64(32)
+      t0' = 0u64
+      t1' = 0u64
+      t2' = 0u64
+      t3' = 0u64
+      t4' = 0u64
+      t5' = 0u64
 
-      // Row 1: a1 * b[0..7]
-      p10 = a1 * b0 + c1'
-      c1' = p10 .&. MASK32
-      p11 = a1 * b1 + c2' + (p10 .>. u64(32))
-      c2' = p11 .&. MASK32
-      p12 = a1 * b2 + c3' + (p11 .>. u64(32))
-      c3' = p12 .&. MASK32
-      p13 = a1 * b3 + c4' + (p12 .>. u64(32))
-      c4' = p13 .&. MASK32
-      p14 = a1 * b4 + c5' + (p13 .>. u64(32))
-      c5' = p14 .&. MASK32
-      p15 = a1 * b5 + c6' + (p14 .>. u64(32))
-      c6' = p15 .&. MASK32
-      p16 = a1 * b6 + c7' + (p15 .>. u64(32))
-      c7' = p16 .&. MASK32
-      p17 = a1 * b7 + c8' + (p16 .>. u64(32))
-      c8' = p17 .&. MASK32
-      c9' = p17 .>. u64(32)
+      4 @ i =>
+         ai = i
+            [0] a.l0
+            [1] a.l1
+            [2] a.l2
+            | a.l3
 
-      // Row 2: a2 * b[0..7]
-      p20 = a2 * b0 + c2'
-      c2' = p20 .&. MASK32
-      p21 = a2 * b1 + c3' + (p20 .>. u64(32))
-      c3' = p21 .&. MASK32
-      p22 = a2 * b2 + c4' + (p21 .>. u64(32))
-      c4' = p22 .&. MASK32
-      p23 = a2 * b3 + c5' + (p22 .>. u64(32))
-      c5' = p23 .&. MASK32
-      p24 = a2 * b4 + c6' + (p23 .>. u64(32))
-      c6' = p24 .&. MASK32
-      p25 = a2 * b5 + c7' + (p24 .>. u64(32))
-      c7' = p25 .&. MASK32
-      p26 = a2 * b6 + c8' + (p25 .>. u64(32))
-      c8' = p26 .&. MASK32
-      p27 = a2 * b7 + c9' + (p26 .>. u64(32))
-      c9' = p27 .&. MASK32
-      c10' = p27 .>. u64(32)
+         // Multiply-accumulate ai * b[0..3] into t[0..5]
+         p0 = ai * b0
+         hi0 = %umulh(ai, b0)
+         s0 = t0' + p0
+         c0 = hi0 + (s0 < t0' | 1u64 | 0u64)
+         t0' = s0
 
-      // Row 3: a3 * b[0..7]
-      p30 = a3 * b0 + c3'
-      c3' = p30 .&. MASK32
-      p31 = a3 * b1 + c4' + (p30 .>. u64(32))
-      c4' = p31 .&. MASK32
-      p32 = a3 * b2 + c5' + (p31 .>. u64(32))
-      c5' = p32 .&. MASK32
-      p33 = a3 * b3 + c6' + (p32 .>. u64(32))
-      c6' = p33 .&. MASK32
-      p34 = a3 * b4 + c7' + (p33 .>. u64(32))
-      c7' = p34 .&. MASK32
-      p35 = a3 * b5 + c8' + (p34 .>. u64(32))
-      c8' = p35 .&. MASK32
-      p36 = a3 * b6 + c9' + (p35 .>. u64(32))
-      c9' = p36 .&. MASK32
-      p37 = a3 * b7 + c10' + (p36 .>. u64(32))
-      c10' = p37 .&. MASK32
-      c11' = p37 .>. u64(32)
+         p1 = ai * b1
+         hi1 = %umulh(ai, b1)
+         u1 = t1' + p1
+         s1 = u1 + c0
+         c1 = hi1 + (u1 < t1' | 1u64 | 0u64) + (s1 < u1 | 1u64 | 0u64)
+         t1' = s1
 
-      // Row 4: a4 * b[0..7]
-      p40 = a4 * b0 + c4'
-      c4' = p40 .&. MASK32
-      p41 = a4 * b1 + c5' + (p40 .>. u64(32))
-      c5' = p41 .&. MASK32
-      p42 = a4 * b2 + c6' + (p41 .>. u64(32))
-      c6' = p42 .&. MASK32
-      p43 = a4 * b3 + c7' + (p42 .>. u64(32))
-      c7' = p43 .&. MASK32
-      p44 = a4 * b4 + c8' + (p43 .>. u64(32))
-      c8' = p44 .&. MASK32
-      p45 = a4 * b5 + c9' + (p44 .>. u64(32))
-      c9' = p45 .&. MASK32
-      p46 = a4 * b6 + c10' + (p45 .>. u64(32))
-      c10' = p46 .&. MASK32
-      p47 = a4 * b7 + c11' + (p46 .>. u64(32))
-      c11' = p47 .&. MASK32
-      c12' = p47 .>. u64(32)
+         p2 = ai * b2
+         hi2 = %umulh(ai, b2)
+         u2 = t2' + p2
+         s2 = u2 + c1
+         c2 = hi2 + (u2 < t2' | 1u64 | 0u64) + (s2 < u2 | 1u64 | 0u64)
+         t2' = s2
 
-      // Row 5: a5 * b[0..7]
-      p50 = a5 * b0 + c5'
-      c5' = p50 .&. MASK32
-      p51 = a5 * b1 + c6' + (p50 .>. u64(32))
-      c6' = p51 .&. MASK32
-      p52 = a5 * b2 + c7' + (p51 .>. u64(32))
-      c7' = p52 .&. MASK32
-      p53 = a5 * b3 + c8' + (p52 .>. u64(32))
-      c8' = p53 .&. MASK32
-      p54 = a5 * b4 + c9' + (p53 .>. u64(32))
-      c9' = p54 .&. MASK32
-      p55 = a5 * b5 + c10' + (p54 .>. u64(32))
-      c10' = p55 .&. MASK32
-      p56 = a5 * b6 + c11' + (p55 .>. u64(32))
-      c11' = p56 .&. MASK32
-      p57 = a5 * b7 + c12' + (p56 .>. u64(32))
-      c12' = p57 .&. MASK32
-      c13' = p57 .>. u64(32)
+         p3 = ai * b3
+         hi3 = %umulh(ai, b3)
+         u3 = t3' + p3
+         s3 = u3 + c2
+         c3 = hi3 + (u3 < t3' | 1u64 | 0u64) + (s3 < u3 | 1u64 | 0u64)
+         t3' = s3
 
-      // Row 6: a6 * b[0..7]
-      p60 = a6 * b0 + c6'
-      c6' = p60 .&. MASK32
-      p61 = a6 * b1 + c7' + (p60 .>. u64(32))
-      c7' = p61 .&. MASK32
-      p62 = a6 * b2 + c8' + (p61 .>. u64(32))
-      c8' = p62 .&. MASK32
-      p63 = a6 * b3 + c9' + (p62 .>. u64(32))
-      c9' = p63 .&. MASK32
-      p64 = a6 * b4 + c10' + (p63 .>. u64(32))
-      c10' = p64 .&. MASK32
-      p65 = a6 * b5 + c11' + (p64 .>. u64(32))
-      c11' = p65 .&. MASK32
-      p66 = a6 * b6 + c12' + (p65 .>. u64(32))
-      c12' = p66 .&. MASK32
-      p67 = a6 * b7 + c13' + (p66 .>. u64(32))
-      c13' = p67 .&. MASK32
-      c14' = p67 .>. u64(32)
+         s4 = t4' + c3
+         t5' = s4 < t4' | 1u64 | 0u64
+         t4' = s4
 
-      // Row 7: a7 * b[0..7]
-      p70 = a7 * b0 + c7'
-      c7' = p70 .&. MASK32
-      p71 = a7 * b1 + c8' + (p70 .>. u64(32))
-      c8' = p71 .&. MASK32
-      p72 = a7 * b2 + c9' + (p71 .>. u64(32))
-      c9' = p72 .&. MASK32
-      p73 = a7 * b3 + c10' + (p72 .>. u64(32))
-      c10' = p73 .&. MASK32
-      p74 = a7 * b4 + c11' + (p73 .>. u64(32))
-      c11' = p74 .&. MASK32
-      p75 = a7 * b5 + c12' + (p74 .>. u64(32))
-      c12' = p75 .&. MASK32
-      p76 = a7 * b6 + c13' + (p75 .>. u64(32))
-      c13' = p76 .&. MASK32
-      p77 = a7 * b7 + c14' + (p76 .>. u64(32))
-      c14' = p77 .&. MASK32
-      c15 = p77 .>. u64(32)
+         // Reduction step: u = t0' (since -p0^{-1} mod 2^64 == 1)
+         // P0 = 2^64 - 1 => u * P0 = (u << 64) - u => lo = -u, hi = u - (u != 0)
+         // Adding u * P0 to t0' gives 0 in low 64 bits and carry = u!
+         u = t0'
+         rc0 = u
 
-      // Solinas reduction mod p = 2^256 - 2^224 + 2^192 + 2^96 - 1
-      m0 = Int(c0)
-      m1 = Int(c1')
-      m2 = Int(c2')
-      m3 = Int(c3')
-      m4 = Int(c4')
-      m5 = Int(c5')
-      m6 = Int(c6')
-      m7 = Int(c7')
-      m8 = Int(c8')
-      m9 = Int(c9')
-      m10 = Int(c10')
-      m11 = Int(c11')
-      m12 = Int(c12')
-      m13 = Int(c13')
-      m14 = Int(c14')
-      m15 = Int(c15)
+         // col 1: t1' + u * P1 + rc0
+         rp1 = u * P1
+         rh1 = %umulh(u, P1)
+         ru1 = t1' + rp1
+         rs1 = ru1 + rc0
+         rc1 = rh1 + (ru1 < t1' | 1u64 | 0u64) + (rs1 < ru1 | 1u64 | 0u64)
+         t0' = rs1
 
-      w0 = m0 + m8 + m9 - m11 - m12 - m13 - m14
-      k0 = sdiv32(w0)
-      v0 = w0 - k0 * BASE32
+         // col 2: P2 == 0 => t2' + rc1
+         rs2 = t2' + rc1
+         rc2 = rs2 < t2' | 1u64 | 0u64
+         t1' = rs2
 
-      w1 = m1 + m9 + m10 - m12 - m13 - m14 - m15 + k0
-      k1 = sdiv32(w1)
-      v1 = w1 - k1 * BASE32
+         // col 3: t3' + u * P3 + rc2
+         rp3 = u * P3
+         rh3 = %umulh(u, P3)
+         ru3 = t3' + rp3
+         rs3 = ru3 + rc2
+         rc3 = rh3 + (ru3 < t3' | 1u64 | 0u64) + (rs3 < ru3 | 1u64 | 0u64)
+         t2' = rs3
 
-      w2 = m2 + m10 + m11 - m13 - m14 - m15 + k1
-      k2 = sdiv32(w2)
-      v2 = w2 - k2 * BASE32
+         // col 4: t4' + rc3
+         rs4 = t4' + rc3
+         rc4 = rs4 < t4' | 1u64 | 0u64
+         t3' = rs4
+         t4' = t5' + rc4
+         t5' = 0u64
 
-      w3 = m3 + 2 * m11 + 2 * m12 + m13 - m15 - m8 - m9 + k2
-      k3 = sdiv32(w3)
-      v3 = w3 - k3 * BASE32
+      // Final conditional subtract p
+      q0 = t0' - P0
+      bw0 = t0' < P0 | 1u64 | 0u64
+      s1 = t1' - P1
+      q1 = s1 - bw0
+      bw1 = (t1' < P1 | 1u64 | 0u64) + (s1 < bw0 | 1u64 | 0u64)
+      s2 = t2' - P2
+      q2 = s2 - bw1
+      bw2 = (t2' < P2 | 1u64 | 0u64) + (s2 < bw1 | 1u64 | 0u64)
+      s3 = t3' - P3
+      q3 = s3 - bw2
+      bw3 = (t3' < P3 | 1u64 | 0u64) + (s3 < bw2 | 1u64 | 0u64)
 
-      w4 = m4 + 2 * m12 + 2 * m13 + m14 - m9 - m10 + k3
-      k4 = sdiv32(w4)
-      v4 = w4 - k4 * BASE32
+      use_sub = (t4' !< bw3) | 1 | 0
+      m = ct_mask(use_sub)
+      dst.l0 = ct_sel(q0, t0', m)
+      dst.l1 = ct_sel(q1, t1', m)
+      dst.l2 = ct_sel(q2, t2', m)
+      dst.l3 = ct_sel(q3, t3', m)
 
-      w5 = m5 + 2 * m13 + 2 * m14 + m15 - m10 - m11 + k4
-      k5 = sdiv32(w5)
-      v5 = w5 - k5 * BASE32
+   fe_to_mont: Fe, Fe => ()
+   fe_to_mont = dst, a =>
+      r2 = Fe(R2_P0, R2_P1, R2_P2, R2_P3)
+      fe_mul(dst, a, r2)
 
-      w6 = m6 + m13 + 3 * m14 + 2 * m15 - m8 - m9 + k5
-      k6 = sdiv32(w6)
-      v6 = w6 - k6 * BASE32
-
-      w7 = m7 + m8 + 3 * m15 - m10 - m11 - m12 - m13 + k6
-      k7 = sdiv32(w7)
-      v7 = w7 - k7 * BASE32
-
-      // Fold top carry k7 * 2^256 == k7 * (2^224 - 2^192 - 2^96 + 1) mod p
-      u0 = v0 + k7
-      c_0 = sdiv32(u0)
-      x0 = u0 - c_0 * BASE32
-
-      u1 = v1 + c_0
-      c_1 = sdiv32(u1)
-      x1 = u1 - c_1 * BASE32
-
-      u2 = v2 + c_1
-      c_2 = sdiv32(u2)
-      x2 = u2 - c_2 * BASE32
-
-      u3 = v3 - k7 + c_2
-      c_3 = sdiv32(u3)
-      x3 = u3 - c_3 * BASE32
-
-      u4 = v4 + c_3
-      c_4 = sdiv32(u4)
-      x4 = u4 - c_4 * BASE32
-
-      u5 = v5 + c_4
-      c_5 = sdiv32(u5)
-      x5 = u5 - c_5 * BASE32
-
-      u6 = v6 - k7 + c_5
-      c_6 = sdiv32(u6)
-      x6 = u6 - c_6 * BASE32
-
-      u7 = v7 + k7 + c_6
-      c_7 = sdiv32(u7)
-      x7 = u7 - c_7 * BASE32
-
-      // Second fold (c_7 is in {-1, 0, 1})
-      y0 = x0 + c_7
-      d_0 = sdiv32(y0)
-      z0 = u64(y0 - d_0 * BASE32)
-
-      y1 = x1 + d_0
-      d_1 = sdiv32(y1)
-      z1 = u64(y1 - d_1 * BASE32)
-
-      y2 = x2 + d_1
-      d_2 = sdiv32(y2)
-      z2 = u64(y2 - d_2 * BASE32)
-
-      y3 = x3 - c_7 + d_2
-      d_3 = sdiv32(y3)
-      z3 = u64(y3 - d_3 * BASE32)
-
-      y4 = x4 + d_3
-      d_4 = sdiv32(y4)
-      z4 = u64(y4 - d_4 * BASE32)
-
-      y5 = x5 + d_4
-      d_5 = sdiv32(y5)
-      z5 = u64(y5 - d_5 * BASE32)
-
-      y6 = x6 - c_7 + d_5
-      d_6 = sdiv32(y6)
-      z6 = u64(y6 - d_6 * BASE32)
-
-      y7 = x7 + c_7 + d_6
-      d_7 = sdiv32(y7)
-      z7 = u64(y7 - d_7 * BASE32)
-
-      // Final canonicalization into [0, p - 1]:
-      // If d_7 < 0, add p; else if (d_7 > 0 or z >= p), subtract p.
-      add_m = ct_mask(d_7 < 0 | 1 | 0)
-      a_0 = z0 + (P0 .&. add_m)
-      q0 = a_0 .&. MASK32
-      a_1 = z1 + (P1 .&. add_m) + (a_0 .>. u64(32))
-      q1 = a_1 .&. MASK32
-      a_2 = z2 + (P2 .&. add_m) + (a_1 .>. u64(32))
-      q2 = a_2 .&. MASK32
-      a_3 = z3 + (P3 .&. add_m) + (a_2 .>. u64(32))
-      q3 = a_3 .&. MASK32
-      a_4 = z4 + (P4 .&. add_m) + (a_3 .>. u64(32))
-      q4 = a_4 .&. MASK32
-      a_5 = z5 + (P5 .&. add_m) + (a_4 .>. u64(32))
-      q5 = a_5 .&. MASK32
-      a_6 = z6 + (P6 .&. add_m) + (a_5 .>. u64(32))
-      q6 = a_6 .&. MASK32
-      a_7 = z7 + (P7 .&. add_m) + (a_6 .>. u64(32))
-      q7 = a_7 .&. MASK32
-      top_c = d_7 + Int(a_7 .>. u64(32))
-
-      // Trial subtract p
-      sb0 = Int(q0) - Int(P0)
-      bw0 = sb0 < 0 | 1 | 0
-      f0 = u64(sb0 + bw0 * BASE32)
-      sb1 = Int(q1) - Int(P1) - bw0
-      bw1 = sb1 < 0 | 1 | 0
-      f1 = u64(sb1 + bw1 * BASE32)
-      sb2 = Int(q2) - Int(P2) - bw1
-      bw2 = sb2 < 0 | 1 | 0
-      f2 = u64(sb2 + bw2 * BASE32)
-      sb3 = Int(q3) - Int(P3) - bw2
-      bw3 = sb3 < 0 | 1 | 0
-      f3 = u64(sb3 + bw3 * BASE32)
-      sb4 = Int(q4) - Int(P4) - bw3
-      bw4 = sb4 < 0 | 1 | 0
-      f4 = u64(sb4 + bw4 * BASE32)
-      sb5 = Int(q5) - Int(P5) - bw4
-      bw5 = sb5 < 0 | 1 | 0
-      f5 = u64(sb5 + bw5 * BASE32)
-      sb6 = Int(q6) - Int(P6) - bw5
-      bw6 = sb6 < 0 | 1 | 0
-      f6 = u64(sb6 + bw6 * BASE32)
-      sb7 = Int(q7) - Int(P7) - bw6
-      bw7 = sb7 < 0 | 1 | 0
-      f7 = u64(sb7 + bw7 * BASE32)
-
-      use_sub = (top_c - bw7) !< 0 | 1 | 0
-      sm = ct_mask(use_sub)
-      dst.l0 = ct_sel(f0, q0, sm)
-      dst.l1 = ct_sel(f1, q1, sm)
-      dst.l2 = ct_sel(f2, q2, sm)
-      dst.l3 = ct_sel(f3, q3, sm)
-      dst.l4 = ct_sel(f4, q4, sm)
-      dst.l5 = ct_sel(f5, q5, sm)
-      dst.l6 = ct_sel(f6, q6, sm)
-      dst.l7 = ct_sel(f7, q7, sm)
+   fe_from_mont: Fe, Fe => ()
+   fe_from_mont = dst, a =>
+      one = Fe(1u64, 0u64, 0u64, 0u64)
+      fe_mul(dst, a, one)
 
    fe_sqr: Fe, Fe => ()
    fe_sqr = dst, a =>
@@ -843,7 +508,7 @@
       count @
          fe_mul(x, x, x)
 
-   // Fermat inversion a^(p-2) mod p using the P-256 addition chain (255 sqr + 12 mul).
+   // Fermat inversion a^(p-2) mod p in Montgomery domain (255 sqr + 12 mul).
    fe_inv: Fe, Fe, Ws => ()
    fe_inv = dst, a, ws =>
       fe_sqr(ws.f2, a)
@@ -865,7 +530,6 @@
       fe_sqrn(ws.f32, 16)
       fe_mul(ws.f32, ws.f32, ws.f16)
 
-      // 0xFFFFFFFF 00000001 00000000 00000000 00000000 FFFFFFFF FFFFFFFF FFFFFFFD
       fe_copy(dst, ws.f32)
       fe_sqrn(dst, 32)
       fe_mul(dst, dst, a)
@@ -885,215 +549,173 @@
       fe_sqrn(dst, 2)
       fe_mul(dst, dst, a)
 
-   // --- Scalar Arithmetic mod n (CIOS Montgomery) ---
+   // --- 4 x 64-bit Scalar Arithmetic mod n (CIOS Montgomery) ---
 
    fn_reduce_once: Fe => ()
    fn_reduce_once = a =>
-      d0 = Int(a.l0) - Int(N0)
-      bw0 = d0 < 0 | 1 | 0
-      q0 = u64(d0 + bw0 * BASE32)
-      d1 = Int(a.l1) - Int(N1) - bw0
-      bw1 = d1 < 0 | 1 | 0
-      q1 = u64(d1 + bw1 * BASE32)
-      d2 = Int(a.l2) - Int(N2) - bw1
-      bw2 = d2 < 0 | 1 | 0
-      q2 = u64(d2 + bw2 * BASE32)
-      d3 = Int(a.l3) - Int(N3) - bw2
-      bw3 = d3 < 0 | 1 | 0
-      q3 = u64(d3 + bw3 * BASE32)
-      d4 = Int(a.l4) - Int(N4) - bw3
-      bw4 = d4 < 0 | 1 | 0
-      q4 = u64(d4 + bw4 * BASE32)
-      d5 = Int(a.l5) - Int(N5) - bw4
-      bw5 = d5 < 0 | 1 | 0
-      q5 = u64(d5 + bw5 * BASE32)
-      d6 = Int(a.l6) - Int(N6) - bw5
-      bw6 = d6 < 0 | 1 | 0
-      q6 = u64(d6 + bw6 * BASE32)
-      d7 = Int(a.l7) - Int(N7) - bw6
-      bw7 = d7 < 0 | 1 | 0
-      q7 = u64(d7 + bw7 * BASE32)
-      m = ct_mask(bw7 == 0 | 1 | 0)
+      q0 = a.l0 - N0
+      bw0 = a.l0 < N0 | 1u64 | 0u64
+      s1 = a.l1 - N1
+      q1 = s1 - bw0
+      bw1 = (a.l1 < N1 | 1u64 | 0u64) + (s1 < bw0 | 1u64 | 0u64)
+      s2 = a.l2 - N2
+      q2 = s2 - bw1
+      bw2 = (a.l2 < N2 | 1u64 | 0u64) + (s2 < bw1 | 1u64 | 0u64)
+      s3 = a.l3 - N3
+      q3 = s3 - bw2
+      bw3 = (a.l3 < N3 | 1u64 | 0u64) + (s3 < bw2 | 1u64 | 0u64)
+      m = ct_mask(bw3 == 0u64 | 1 | 0)
       a.l0 = ct_sel(q0, a.l0, m)
       a.l1 = ct_sel(q1, a.l1, m)
       a.l2 = ct_sel(q2, a.l2, m)
       a.l3 = ct_sel(q3, a.l3, m)
-      a.l4 = ct_sel(q4, a.l4, m)
-      a.l5 = ct_sel(q5, a.l5, m)
-      a.l6 = ct_sel(q6, a.l6, m)
-      a.l7 = ct_sel(q7, a.l7, m)
 
    fn_add: Fe, Fe, Fe => ()
    fn_add = dst, a, b =>
-      s0 = a.l0 + b.l0
-      r0 = s0 .&. MASK32
-      s1 = a.l1 + b.l1 + (s0 .>. u64(32))
-      r1 = s1 .&. MASK32
-      s2 = a.l2 + b.l2 + (s1 .>. u64(32))
-      r2 = s2 .&. MASK32
-      s3 = a.l3 + b.l3 + (s2 .>. u64(32))
-      r3 = s3 .&. MASK32
-      s4 = a.l4 + b.l4 + (s3 .>. u64(32))
-      r4 = s4 .&. MASK32
-      s5 = a.l5 + b.l5 + (s4 .>. u64(32))
-      r5 = s5 .&. MASK32
-      s6 = a.l6 + b.l6 + (s5 .>. u64(32))
-      r6 = s6 .&. MASK32
-      s7 = a.l7 + b.l7 + (s6 .>. u64(32))
-      r7 = s7 .&. MASK32
-      carry = Int(s7 .>. u64(32))
+      r0 = a.l0 + b.l0
+      c0 = r0 < a.l0 | 1u64 | 0u64
+      t1 = a.l1 + b.l1
+      r1 = t1 + c0
+      c1 = (t1 < a.l1 | 1u64 | 0u64) + (r1 < t1 | 1u64 | 0u64)
+      t2 = a.l2 + b.l2
+      r2 = t2 + c1
+      c2 = (t2 < a.l2 | 1u64 | 0u64) + (r2 < t2 | 1u64 | 0u64)
+      t3 = a.l3 + b.l3
+      r3 = t3 + c2
+      carry = (t3 < a.l3 | 1u64 | 0u64) + (r3 < t3 | 1u64 | 0u64)
 
-      d0 = Int(r0) - Int(N0)
-      bw0 = d0 < 0 | 1 | 0
-      q0 = u64(d0 + bw0 * BASE32)
-      d1 = Int(r1) - Int(N1) - bw0
-      bw1 = d1 < 0 | 1 | 0
-      q1 = u64(d1 + bw1 * BASE32)
-      d2 = Int(r2) - Int(N2) - bw1
-      bw2 = d2 < 0 | 1 | 0
-      q2 = u64(d2 + bw2 * BASE32)
-      d3 = Int(r3) - Int(N3) - bw2
-      bw3 = d3 < 0 | 1 | 0
-      q3 = u64(d3 + bw3 * BASE32)
-      d4 = Int(r4) - Int(N4) - bw3
-      bw4 = d4 < 0 | 1 | 0
-      q4 = u64(d4 + bw4 * BASE32)
-      d5 = Int(r5) - Int(N5) - bw4
-      bw5 = d5 < 0 | 1 | 0
-      q5 = u64(d5 + bw5 * BASE32)
-      d6 = Int(r6) - Int(N6) - bw5
-      bw6 = d6 < 0 | 1 | 0
-      q6 = u64(d6 + bw6 * BASE32)
-      d7 = Int(r7) - Int(N7) - bw6
-      bw7 = d7 < 0 | 1 | 0
-      q7 = u64(d7 + bw7 * BASE32)
+      q0 = r0 - N0
+      bw0 = r0 < N0 | 1u64 | 0u64
+      s1 = r1 - N1
+      q1 = s1 - bw0
+      bw1 = (r1 < N1 | 1u64 | 0u64) + (s1 < bw0 | 1u64 | 0u64)
+      s2 = r2 - N2
+      q2 = s2 - bw1
+      bw2 = (r2 < N2 | 1u64 | 0u64) + (s2 < bw1 | 1u64 | 0u64)
+      s3 = r3 - N3
+      q3 = s3 - bw2
+      bw3 = (r3 < N3 | 1u64 | 0u64) + (s3 < bw2 | 1u64 | 0u64)
 
-      use_sub = (carry - bw7) !< 0 | 1 | 0
+      use_sub = (carry !< bw3) | 1 | 0
       m = ct_mask(use_sub)
       dst.l0 = ct_sel(q0, r0, m)
       dst.l1 = ct_sel(q1, r1, m)
       dst.l2 = ct_sel(q2, r2, m)
       dst.l3 = ct_sel(q3, r3, m)
-      dst.l4 = ct_sel(q4, r4, m)
-      dst.l5 = ct_sel(q5, r5, m)
-      dst.l6 = ct_sel(q6, r6, m)
-      dst.l7 = ct_sel(q7, r7, m)
 
-   // CIOS Montgomery multiplication: dst = a * b * R^{-1} mod n
+   // 4 x 64-bit CIOS Montgomery multiplication mod n: dst = a * b * R^{-1} mod n
    fn_mont_mul: Fe, Fe, Fe => ()
    fn_mont_mul = dst, a, b =>
-      t0' = u64(0)
-      t1' = u64(0)
-      t2' = u64(0)
-      t3' = u64(0)
-      t4' = u64(0)
-      t5' = u64(0)
-      t6' = u64(0)
-      t7' = u64(0)
-      t8' = u64(0)
-      t9' = u64(0)
+      b0 = b.l0
+      b1 = b.l1
+      b2 = b.l2
+      b3 = b.l3
 
-      8 @ i =>
+      t0' = 0u64
+      t1' = 0u64
+      t2' = 0u64
+      t3' = 0u64
+      t4' = 0u64
+      t5' = 0u64
+
+      4 @ i =>
          ai = i
             [0] a.l0
             [1] a.l1
             [2] a.l2
-            [3] a.l3
-            [4] a.l4
-            [5] a.l5
-            [6] a.l6
-            | a.l7
+            | a.l3
 
-         p0 = t0' + ai * b.l0
-         t0' = p0 .&. MASK32
-         p1 = t1' + ai * b.l1 + (p0 .>. u64(32))
-         t1' = p1 .&. MASK32
-         p2 = t2' + ai * b.l2 + (p1 .>. u64(32))
-         t2' = p2 .&. MASK32
-         p3 = t3' + ai * b.l3 + (p2 .>. u64(32))
-         t3' = p3 .&. MASK32
-         p4 = t4' + ai * b.l4 + (p3 .>. u64(32))
-         t4' = p4 .&. MASK32
-         p5 = t5' + ai * b.l5 + (p4 .>. u64(32))
-         t5' = p5 .&. MASK32
-         p6 = t6' + ai * b.l6 + (p5 .>. u64(32))
-         t6' = p6 .&. MASK32
-         p7 = t7' + ai * b.l7 + (p6 .>. u64(32))
-         t7' = p7 .&. MASK32
-         p8 = t8' + (p7 .>. u64(32))
-         t8' = p8 .&. MASK32
-         t9' = p8 .>. u64(32)
+         p0 = ai * b0
+         hi0 = %umulh(ai, b0)
+         s0 = t0' + p0
+         c0 = hi0 + (s0 < t0' | 1u64 | 0u64)
+         t0' = s0
 
-         // Reduction step: u = (t0 * N0_INV) mod 2^32
-         u = (t0' * N0_INV) .&. MASK32
-         q0 = t0' + u * N0
-         q1 = t1' + u * N1 + (q0 .>. u64(32))
-         t0' = q1 .&. MASK32
-         q2 = t2' + u * N2 + (q1 .>. u64(32))
-         t1' = q2 .&. MASK32
-         q3 = t3' + u * N3 + (q2 .>. u64(32))
-         t2' = q3 .&. MASK32
-         q4 = t4' + u * N4 + (q3 .>. u64(32))
-         t3' = q4 .&. MASK32
-         q5 = t5' + u * N5 + (q4 .>. u64(32))
-         t4' = q5 .&. MASK32
-         q6 = t6' + u * N6 + (q5 .>. u64(32))
-         t5' = q6 .&. MASK32
-         q7 = t7' + u * N7 + (q6 .>. u64(32))
-         t6' = q7 .&. MASK32
-         q8 = t8' + (q7 .>. u64(32))
-         t7' = q8 .&. MASK32
-         t8' = t9' + (q8 .>. u64(32))
-         t9' = u64(0)
+         p1 = ai * b1
+         hi1 = %umulh(ai, b1)
+         u1 = t1' + p1
+         s1 = u1 + c0
+         c1 = hi1 + (u1 < t1' | 1u64 | 0u64) + (s1 < u1 | 1u64 | 0u64)
+         t1' = s1
 
-      // Final conditional subtract n
-      d0 = Int(t0') - Int(N0)
-      bw0 = d0 < 0 | 1 | 0
-      r0 = u64(d0 + bw0 * BASE32)
-      d1 = Int(t1') - Int(N1) - bw0
-      bw1 = d1 < 0 | 1 | 0
-      r1 = u64(d1 + bw1 * BASE32)
-      d2 = Int(t2') - Int(N2) - bw1
-      bw2 = d2 < 0 | 1 | 0
-      r2 = u64(d2 + bw2 * BASE32)
-      d3 = Int(t3') - Int(N3) - bw2
-      bw3 = d3 < 0 | 1 | 0
-      r3 = u64(d3 + bw3 * BASE32)
-      d4 = Int(t4') - Int(N4) - bw3
-      bw4 = d4 < 0 | 1 | 0
-      r4 = u64(d4 + bw4 * BASE32)
-      d5 = Int(t5') - Int(N5) - bw4
-      bw5 = d5 < 0 | 1 | 0
-      r5 = u64(d5 + bw5 * BASE32)
-      d6 = Int(t6') - Int(N6) - bw5
-      bw6 = d6 < 0 | 1 | 0
-      r6 = u64(d6 + bw6 * BASE32)
-      d7 = Int(t7') - Int(N7) - bw6
-      bw7 = d7 < 0 | 1 | 0
-      r7 = u64(d7 + bw7 * BASE32)
+         p2 = ai * b2
+         hi2 = %umulh(ai, b2)
+         u2 = t2' + p2
+         s2 = u2 + c1
+         c2 = hi2 + (u2 < t2' | 1u64 | 0u64) + (s2 < u2 | 1u64 | 0u64)
+         t2' = s2
 
-      use_sub = (Int(t8') - bw7) !< 0 | 1 | 0
+         p3 = ai * b3
+         hi3 = %umulh(ai, b3)
+         u3 = t3' + p3
+         s3 = u3 + c2
+         c3 = hi3 + (u3 < t3' | 1u64 | 0u64) + (s3 < u3 | 1u64 | 0u64)
+         t3' = s3
+
+         s4 = t4' + c3
+         t5' = s4 < t4' | 1u64 | 0u64
+         t4' = s4
+
+         // Reduction step: u = t0' * N0_INV64 mod 2^64
+         u = t0' * N0_INV64
+         rp0 = u * N0
+         rh0 = %umulh(u, N0)
+         rs0 = t0' + rp0
+         rc0 = rh0 + (rs0 < t0' | 1u64 | 0u64)
+
+         rp1 = u * N1
+         rh1 = %umulh(u, N1)
+         ru1 = t1' + rp1
+         rs1 = ru1 + rc0
+         rc1 = rh1 + (ru1 < t1' | 1u64 | 0u64) + (rs1 < ru1 | 1u64 | 0u64)
+         t0' = rs1
+
+         rp2 = u * N2
+         rh2 = %umulh(u, N2)
+         ru2 = t2' + rp2
+         rs2 = ru2 + rc1
+         rc2 = rh2 + (ru2 < t2' | 1u64 | 0u64) + (rs2 < ru2 | 1u64 | 0u64)
+         t1' = rs2
+
+         rp3 = u * N3
+         rh3 = %umulh(u, N3)
+         ru3 = t3' + rp3
+         rs3 = ru3 + rc2
+         rc3 = rh3 + (ru3 < t3' | 1u64 | 0u64) + (rs3 < ru3 | 1u64 | 0u64)
+         t2' = rs3
+
+         rs4 = t4' + rc3
+         rc4 = rs4 < t4' | 1u64 | 0u64
+         t3' = rs4
+         t4' = t5' + rc4
+         t5' = 0u64
+
+      q0 = t0' - N0
+      bw0 = t0' < N0 | 1u64 | 0u64
+      s1 = t1' - N1
+      q1 = s1 - bw0
+      bw1 = (t1' < N1 | 1u64 | 0u64) + (s1 < bw0 | 1u64 | 0u64)
+      s2 = t2' - N2
+      q2 = s2 - bw1
+      bw2 = (t2' < N2 | 1u64 | 0u64) + (s2 < bw1 | 1u64 | 0u64)
+      s3 = t3' - N3
+      q3 = s3 - bw2
+      bw3 = (t3' < N3 | 1u64 | 0u64) + (s3 < bw2 | 1u64 | 0u64)
+
+      use_sub = (t4' !< bw3) | 1 | 0
       m = ct_mask(use_sub)
-      dst.l0 = ct_sel(r0, t0', m)
-      dst.l1 = ct_sel(r1, t1', m)
-      dst.l2 = ct_sel(r2, t2', m)
-      dst.l3 = ct_sel(r3, t3', m)
-      dst.l4 = ct_sel(r4, t4', m)
-      dst.l5 = ct_sel(r5, t5', m)
-      dst.l6 = ct_sel(r6, t6', m)
-      dst.l7 = ct_sel(r7, t7', m)
+      dst.l0 = ct_sel(q0, t0', m)
+      dst.l1 = ct_sel(q1, t1', m)
+      dst.l2 = ct_sel(q2, t2', m)
+      dst.l3 = ct_sel(q3, t3', m)
 
    fn_mul: Fe, Fe, Fe, Ws => ()
    fn_mul = dst, a, b, ws =>
       r2 = ws.t0
-      r2.l0 = R2N0
-      r2.l1 = R2N1
-      r2.l2 = R2N2
-      r2.l3 = R2N3
-      r2.l4 = R2N4
-      r2.l5 = R2N5
-      r2.l6 = R2N6
-      r2.l7 = R2N7
+      r2.l0 = R2_N0
+      r2.l1 = R2_N1
+      r2.l2 = R2_N2
+      r2.l3 = R2_N3
       fn_mont_mul(ws.t1, a, r2)
       fn_mont_mul(dst, ws.t1, b)
 
@@ -1101,58 +723,51 @@
    fn_inv: Fe, Fe, Ws => ()
    fn_inv = dst, a, ws =>
       r2 = ws.t0
-      r2.l0 = R2N0
-      r2.l1 = R2N1
-      r2.l2 = R2N2
-      r2.l3 = R2N3
-      r2.l4 = R2N4
-      r2.l5 = R2N5
-      r2.l6 = R2N6
-      r2.l7 = R2N7
-      // base = to_mont(a), acc = to_mont(1)
+      r2.l0 = R2_N0
+      r2.l1 = R2_N1
+      r2.l2 = R2_N2
+      r2.l3 = R2_N3
       base = ws.t1
       fn_mont_mul(base, a, r2)
       one_fe = ws.t2
       fe_one(one_fe)
       acc = ws.t3
-      fn_mont_mul(acc, one_fe, r2)
+      acc.l0 = R_N0
+      acc.l1 = R_N1
+      acc.l2 = R_N2
+      acc.l3 = R_N3
       prod = ws.t4
-      // n - 2 = (N7, N6, N5, N4, N3, N2, N1, N0 - 2)
       256 @ iter =>
          bit_i = 255 - iter
-         limb_i = bit_i / 32
-         sh = u64(bit_i % 32)
+         limb_i = bit_i / 64
+         sh = u64(bit_i % 64)
          w = limb_i
-            [0] N0 - u64(2)
+            [0] N0 - 2u64
             [1] N1
             [2] N2
-            [3] N3
-            [4] N4
-            [5] N5
-            [6] N6
-            | N7
-         bit = Int((w .>. sh) .&. u64(1))
+            | N3
+         bit = Int((w .>. sh) .&. 1u64)
          fn_mont_mul(acc, acc, acc)
          fn_mont_mul(prod, acc, base)
          fe_cselect(acc, prod, acc, bit)
       fn_mont_mul(dst, acc, one_fe)
 
-   // --- Projective Point Arithmetic (Renes-Costello-Batina 2015, a = -3) ---
+   // --- Projective Point Arithmetic (RCB 2015 Complete Formulas, a = -3, Montgomery domain) ---
 
    pt_inf: () => ProjPt
    pt_inf = !=>
       x = fe_new!
       y = fe_new!
-      fe_one(y)
+      fe_mont_one(y)
       z = fe_new!
       ProjPt(x, y, z)
 
    pt_generator: () => ProjPt
    pt_generator = !=>
-      gx = Fe(GX0, GX1, GX2, GX3, GX4, GX5, GX6, GX7)
-      gy = Fe(GY0, GY1, GY2, GY3, GY4, GY5, GY6, GY7)
+      gx = Fe(GXM0, GXM1, GXM2, GXM3)
+      gy = Fe(GYM0, GYM1, GYM2, GYM3)
       gz = fe_new!
-      fe_one(gz)
+      fe_mont_one(gz)
       ProjPt(gx, gy, gz)
 
    pt_copy: ProjPt, ProjPt => ()
@@ -1173,20 +788,15 @@
 
    make_ws: () => Ws
    make_ws = !=>
-      tbl = ProjPt{}()
-      16 @
-         tbl += pt_inf!
       Ws(
-         Fe(B0, B1, B2, B3, B4, B5, B6, B7),
+         Fe(BM_P0, BM_P1, BM_P2, BM_P3),
          fe_new!, fe_new!, fe_new!, fe_new!, fe_new!,
          fe_new!, fe_new!, fe_new!,
          fe_new!, fe_new!, fe_new!, fe_new!, fe_new!,
-         pt_inf!,
-         tbl
+         pt_inf!
       )
 
    // Complete projective point addition (RCB 2015 Algorithm 4, a = -3).
-   // Alias-safe: dst may alias p or q.
    pt_add: ProjPt, ProjPt, ProjPt, Ws => ()
    pt_add = dst, p, q, ws =>
       t0 = ws.t0
@@ -1255,7 +865,6 @@
       fe_copy(dst.z, z3)
 
    // Complete projective point doubling (RCB 2015 Algorithm 6, a = -3).
-   // Alias-safe: dst may alias p.
    pt_double: ProjPt, ProjPt, Ws => ()
    pt_double = dst, p, ws =>
       t0 = ws.t0
@@ -1306,51 +915,98 @@
       fe_copy(dst.y, y3)
       fe_copy(dst.z, z3)
 
-   // Constant-time 4-bit fixed-window scalar multiplication: dst = k * base.
-   scalar_mul: ProjPt, ProjPt, Fe, Ws => ()
-   scalar_mul = dst, base, k, ws =>
-      // Build table: tbl[0] = inf, tbl[1] = base, tbl[i] = i * base
-      tbl = ws.tbl
-      t0_pt = tbl(0) | _ | --|
-      fe_zero(t0_pt.x)
-      fe_one(t0_pt.y)
-      fe_zero(t0_pt.z)
-      t1_pt = tbl(1) | _ | --|
-      pt_copy(t1_pt, base)
-      2..16 @ i =>
-         prev_pt = tbl(i - 1) | _ | --|
-         cur_pt = tbl(i) | _ | --|
-         pt_add(cur_pt, prev_pt, base, ws)
+   // Lazily builds and caches the 64-window x 16-entry generator table in the global arena.
+   ensure_g_comb: () => ()
+   ensure_g_comb = !=>
+      ?g_comb > 0 | --|
+      prev = mem::set_global!
+      ws = make_ws!
+      base = pt_generator!
+      64 @ w =>
+         g_comb += pt_inf!
+         p1 = pt_inf!
+         pt_copy(p1, base)
+         g_comb += p1
+         cur = pt_inf!
+         pt_copy(cur, base)
+         2..16 @
+            nxt = pt_inf!
+            pt_add(nxt, cur, base, ws)
+            g_comb += nxt
+            pt_copy(cur, nxt)
+         // Advance base by 2^4 = 16 for the next 4-bit window
+         w < 63
+            |
+               pt_double(base, base, ws)
+               pt_double(base, base, ws)
+               pt_double(base, base, ws)
+               pt_double(base, base, ws)
+      mem::set_current(prev)
 
+   // Zero-doubling constant-time fixed-base scalar multiplication: dst = k * G.
+   scalar_mul_g: ProjPt, Fe, Ws => ()
+   scalar_mul_g = dst, k, ws =>
+      ensure_g_comb!
       fe_zero(dst.x)
-      fe_one(dst.y)
+      fe_mont_one(dst.y)
       fe_zero(dst.z)
       sel = ws.tmp_pt
-
-      // Process 64 4-bit windows from MSB (nibble 63) to LSB (nibble 0)
-      64 @ iter =>
-         nib_idx = 63 - iter
-         limb_i = nib_idx / 8
-         sh = u64((nib_idx % 8) * 4)
-         w = limb_i
+      64 @ w =>
+         limb_i = w / 16
+         sh = u64((w % 16) * 4)
+         kw = limb_i
             [0] k.l0
             [1] k.l1
             [2] k.l2
-            [3] k.l3
-            [4] k.l4
-            [5] k.l5
-            [6] k.l6
-            | k.l7
-         nib = Int((w .>. sh) .&. u64(0xF))
+            | k.l3
+         nib = Int((kw .>. sh) .&. 0xFu64)
+         fe_zero(sel.x)
+         fe_mont_one(sel.y)
+         fe_zero(sel.z)
+         base_idx = w * 16
+         16 @ j =>
+            entry = g_comb(base_idx + j) | _ | --^
+            eq = j == nib | 1 | 0
+            pt_cselect(sel, entry, sel, eq)
+         pt_add(dst, dst, sel, ws)
+
+   // Constant-time 4-bit fixed-window variable-base scalar multiplication: dst = k * base.
+   scalar_mul_var: ProjPt, ProjPt, Fe, Ws => ()
+   scalar_mul_var = dst, base, k, ws =>
+      tbl = ProjPt{}()
+      tbl += pt_inf!
+      p1 = pt_inf!
+      pt_copy(p1, base)
+      tbl += p1
+      2..16 @ i =>
+         prev_pt = tbl(i - 1) | _ | --|
+         nxt = pt_inf!
+         pt_add(nxt, prev_pt, base, ws)
+         tbl += nxt
+
+      fe_zero(dst.x)
+      fe_mont_one(dst.y)
+      fe_zero(dst.z)
+      sel = ws.tmp_pt
+
+      64 @ iter =>
+         nib_idx = 63 - iter
+         limb_i = nib_idx / 16
+         sh = u64((nib_idx % 16) * 4)
+         kw = limb_i
+            [0] k.l0
+            [1] k.l1
+            [2] k.l2
+            | k.l3
+         nib = Int((kw .>. sh) .&. 0xFu64)
          iter > 0
             |
                pt_double(dst, dst, ws)
                pt_double(dst, dst, ws)
                pt_double(dst, dst, ws)
                pt_double(dst, dst, ws)
-         // Constant-time table lookup across all 16 entries
          fe_zero(sel.x)
-         fe_one(sel.y)
+         fe_mont_one(sel.y)
          fe_zero(sel.z)
          16 @ j =>
             entry = tbl(j) | _ | --^
@@ -1358,20 +1014,27 @@
             pt_cselect(sel, entry, sel, eq)
          pt_add(dst, dst, sel, ws)
 
+   // Converts Montgomery projective point to standard affine (ax, ay).
    to_affine: Fe, Fe, ProjPt, Ws => ()
    to_affine = ax, ay, pt, ws =>
       zinv = ws.x3
       fe_inv(zinv, pt.z, ws)
-      fe_mul(ax, pt.x, zinv)
-      fe_mul(ay, pt.y, zinv)
+      fe_mul(ws.t0, pt.x, zinv)
+      fe_mul(ws.t1, pt.y, zinv)
+      fe_from_mont(ax, ws.t0)
+      fe_from_mont(ay, ws.t1)
 
    decode_uncompressed: String, Ws => < ProjPt | >
    decode_uncompressed = raw, ws =>
       (?raw != 65 || (raw(0) .&. 0xFF) != 0x04) |-->
-      x = fe_from_be_bytes(raw(1..33))
-      y = fe_from_be_bytes(raw(33..65))
-      (fe_ge_p(x) == 1 || fe_ge_p(y) == 1) |-->
-      // Check curve equation: y^2 == x^3 - 3x + b (mod p)
+      x_std = fe_from_be_bytes(raw(1..33))
+      y_std = fe_from_be_bytes(raw(33..65))
+      (fe_ge_p(x_std) == 1 || fe_ge_p(y_std) == 1) |-->
+      x = fe_new!
+      y = fe_new!
+      fe_to_mont(x, x_std)
+      fe_to_mont(y, y_std)
+      // Check curve equation in Montgomery domain: y^2 == x^3 - 3x + b (mod p)
       y2 = ws.t0
       x2 = ws.t1
       x3 = ws.t2
@@ -1386,5 +1049,5 @@
       fe_add(rhs, rhs, ws.b_fe)
       fe_eq(y2, rhs) == 0 |-->
       z = fe_new!
-      fe_one(z)
+      fe_mont_one(z)
       <+ ProjPt(x, y, z) +>
