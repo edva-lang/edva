@@ -1,0 +1,99 @@
+#use crypto
+#use hex
+#use io
+#use tls/bigint
+#use tls/ecdsa
+#use tls/p256
+#use tls/x25519
+
+// Regression test for DVA-206:
+// - X25519 fixed-base public_key (Ed25519 Niels table) matches RFC 7748 and scalarmult(k, 9)
+// - P-256 unrolled multiplier-free Montgomery mul/sqr, addition-chain fn_inv, and 5-bit signed
+//   affine g_comb (cold + warm) pass public_key, ECDHE symmetry, and ECDSA verify
+
+ok_str: <> => String
+ok_str = f => f | "ok" | "fail"
+
+make_base9: () => String
+make_base9 = !=>
+   b = {32}
+   b += 9
+   31 @
+      b += 0
+   +b
+
+make_key: Int => String
+make_key = seed =>
+   b = {32}
+   32 @ i =>
+      b += (seed * 37 + i * 17 + 13) .&. 0xFF
+   +b
+
+run: () => ()
+run = !=>
+   base9 = make_base9!
+
+   // 1. RFC 7748 Section 6.1 test vectors
+   alice_priv = hex::decode("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a") |_| ""
+   bob_priv = hex::decode("5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb") |_| ""
+   alice_pub = x25519::public_key(alice_priv) | _ | _e => ""
+   bob_pub = x25519::public_key(bob_priv) | _ | _e => ""
+   shared_a = x25519::scalarmult(alice_priv, bob_pub) | _ | _e => ""
+   shared_b = x25519::scalarmult(bob_priv, alice_pub) | _ | _e => ""
+
+   io::out("x25519_alice=${ok_str(hex::encode(alice_pub) == "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a")}")
+   io::out("x25519_bob=${ok_str(hex::encode(bob_pub) == "de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f")}")
+   io::out("x25519_shared=${ok_str(hex::encode(shared_a) == "4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742" && shared_a == shared_b)}")
+
+   // 2. X25519 fixed-base public_key matches variable-base scalarmult(k, 9) across edge/diverse keys
+   edge_ok' = <+>
+   edge_keys = String{}(
+      hex::decode("0000000000000000000000000000000000000000000000000000000000000000") |_| "",
+      hex::decode("ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff") |_| "",
+      hex::decode("8888888888888888888888888888888888888888888888888888888888888888") |_| "",
+      hex::decode("0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f") |_| ""
+   )
+   edge_keys @ k =>
+      p1 = x25519::public_key(k) | _ | _e => ""
+      p2 = x25519::scalarmult(k, base9) | _ | _e => ""
+      p1 != p2 | edge_ok' = <->
+   16 @ s =>
+      k = make_key(s + 1)
+      p1 = x25519::public_key(k) | _ | _e => ""
+      p2 = x25519::scalarmult(k, base9) | _ | _e => ""
+      p1 != p2 | edge_ok' = <->
+   io::out("x25519_fixed_eq_ladder=${ok_str(edge_ok')}")
+
+   // 3. P-256 known generator test (scalar = 1 -> G)
+   one_be = hex::decode("0000000000000000000000000000000000000000000000000000000000000001") |_| ""
+   g_pub = p256::public_key(one_be) | _ | _e => ""
+   g_exp = "046b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c2964fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5"
+   io::out("p256_gen=${ok_str(hex::encode(g_pub) == g_exp)}")
+
+   // 4. P-256 ECDHE symmetry + ECDSA cold/warm signing and independent verification
+   sk1 = make_key(101)
+   sk2 = make_key(202)
+   pub1 = p256::public_key(sk1) | _ | _e => ""
+   pub2 = p256::public_key(sk2) | _ | _e => ""
+   ecdh1 = p256::ecdhe(sk1, pub2) | _ | _e => ""
+   ecdh2 = p256::ecdhe(sk2, pub1) | _ | _e => ""
+   io::out("p256_ecdhe=${ok_str(?ecdh1 == 32 && ecdh1 == ecdh2)}")
+
+   sig_ok' = <+>
+   6 @ i =>
+      msg = "dva-206 p256 verify message #${i}"
+      (r_be, s_be) = p256::sign_raw(sk1, msg) | _ | _e => ("", "")
+      (?r_be != 32 || ?s_be != 32) | sig_ok' = <->
+      ok = ecdsa::verify(
+         ecdsa::Curve(P256),
+         pub1,
+         msg,
+         bigint::from_be_bytes(r_be),
+         bigint::from_be_bytes(s_be)
+      )
+      !ok | sig_ok' = <->
+   der = ecdsa::sign_p256_der(sk1, "der-check") | _ | _e => ""
+   (?der < 68 || (der(0) .&. 0xFF) != 0x30) | sig_ok' = <->
+   io::out("p256_sign_verify=${ok_str(sig_ok')}")
+
+run!

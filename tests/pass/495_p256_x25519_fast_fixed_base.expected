@@ -1,0 +1,7 @@
+x25519_alice=ok
+x25519_bob=ok
+x25519_shared=ok
+x25519_fixed_eq_ladder=ok
+p256_gen=ok
+p256_ecdhe=ok
+p256_sign_verify=ok
