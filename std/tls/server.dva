@@ -28,9 +28,9 @@
 
    #type ServerSession (
       ctx: ServerCtx,
+      arena: mem::Arena,
       state: Int,
-      in_buf: String,
-      transcript: String,
+      in_buf: Builder,
       suite: Int,
       negotiated_alpn: String,
       c_key: String,
@@ -44,7 +44,7 @@
       s_ap_key: String,
       s_ap_iv: String,
       c_fin_key: String,
-      server_fin_transcript: String,
+      server_fin_hash: String,
       active: <>
    )
 
@@ -52,6 +52,42 @@
 
 #private
    g_sessions = ServerSessions()
+   g_scratch_box = mem::Arena{}()
+
+   get_scratch: () => mem::Arena
+   get_scratch = !=>
+      g_scratch_box(0) | a => --| a
+      prev = mem::set_global!
+      a = mem::arena(262144)
+      g_scratch_box += a
+      mem::set_current(prev)
+      a
+
+   append_builder: Addr, Builder, Builder => ()
+   append_builder = dst_arena_raw, dst_b, src_b =>
+      n = ?src_b
+      n !> 0 | --|
+      src_ptr = &src_b
+      prev = mem::set_current(dst_arena_raw)
+      _w = mem::write_tail(dst_b, n, (dst, avail =>
+         m = %min(n, avail)
+         mem::copy(dst, src_ptr, m)
+         m
+      ))
+      mem::set_current(prev)
+
+   append_str_to_builder: Addr, Builder, String => ()
+   append_str_to_builder = dst_arena_raw, dst_b, src_s =>
+      n = ?src_s
+      n !> 0 | --|
+      src_ptr = &src_s
+      prev = mem::set_current(dst_arena_raw)
+      _w = mem::write_tail(dst_b, n, (dst, avail =>
+         m = %min(n, avail)
+         mem::copy(dst, src_ptr, m)
+         m
+      ))
+      mem::set_current(prev)
 
 #public
    // Loads PEM certificate chain and private key (ECDSA P-256 or RSA) from disk.
@@ -91,12 +127,42 @@
    // Allocates a new sans-I/O TLS 1.3 server session and returns an opaque handle.
    server_session_new: ServerCtx => < Addr | String >
    server_session_new = sc =>
-      prev_a = mem::set_global!
+      caller_a = mem::current!
+      g_sessions @ s, i =>
+         !s.active
+            |
+               mem::reset(s.arena)
+               mem::set_current(s.arena.raw)
+               s.ctx = sc
+               s.state = STATE_WAIT_CH
+               s.in_buf = {0}
+               s.suite = 0
+               s.negotiated_alpn = ""
+               s.c_key = ""
+               s.c_iv = ""
+               s.c_seq = 0
+               s.s_key = ""
+               s.s_iv = ""
+               s.s_seq = 0
+               s.c_ap_key = ""
+               s.c_ap_iv = ""
+               s.s_ap_key = ""
+               s.s_ap_iv = ""
+               s.c_fin_key = ""
+               s.server_fin_hash = ""
+               s.active = <+>
+               mem::set_current(caller_a)
+               --| <+ Addr(i + 1) ->
+      mem::set_global!
+      sa = mem::arena(65536)
+      mem::set_current(sa.raw)
+      ib = {0}
+      mem::set_global!
       sess = ServerSession(
          sc,
+         sa,
          STATE_WAIT_CH,
-         "",
-         "",
+         ib,
          0,
          "",
          "",
@@ -113,138 +179,161 @@
          "",
          <+>
       )
-      slot = alloc_slot(sess)
-      _r = mem::set_current(prev_a)
+      slot = ?g_sessions
+      g_sessions += sess
+      mem::set_current(caller_a)
       <+ Addr(slot + 1) ->
 
    session_free: Addr => ()
    session_free = handle =>
-      prev_a = mem::set_global!
       slot = Int(handle) - 1
       (slot !< 0 && slot < ?g_sessions)
          |
             g_sessions(slot) | s =>
-               g_sessions(slot) = s(active = <->, in_buf = "", transcript = "") !| _
-      _r = mem::set_current(prev_a)
+               s.active = <->
+               s.state = STATE_CLOSED
+               s.negotiated_alpn = ""
+               s.c_key = ""
+               s.c_iv = ""
+               s.s_key = ""
+               s.s_iv = ""
+               s.c_ap_key = ""
+               s.c_ap_iv = ""
+               s.s_ap_key = ""
+               s.s_ap_iv = ""
+               s.c_fin_key = ""
+               s.server_fin_hash = ""
+               mem::reset(s.arena)
 
    // Feeds incoming ciphertext bytes into the session, drives the TLS 1.3 server handshake,
    // drains decrypted plaintext into `plain_out`, and drains outgoing ciphertext into `net_out`.
    // Returns 0 (handshake in progress), 1 (ready/data), or -1 (closed/error).
    session_feed: Addr, Addr, Int, Builder, Builder => Int
    session_feed = handle, raw_in, raw_len, plain_out, net_out =>
-      prev_a = mem::set_global!
-      rc = session_feed_inner(handle, raw_in, raw_len, plain_out, net_out)
-      _r = mem::set_current(prev_a)
+      caller_a = mem::current!
+      scratch = get_scratch!
+      mark = mem::save(scratch)
+      rc = session_feed_inner(handle, raw_in, raw_len, plain_out, net_out, caller_a, scratch)
+      mem::restore_to(scratch, mark)
+      mem::set_current(caller_a)
       rc
 
    // Encrypts `plain_in[0..plain_len]` into `net_out`. Returns 0 on success, -1 on error.
    session_encrypt: Addr, Addr, Int, Builder => Int
    session_encrypt = handle, plain_in, plain_len, net_out =>
-      prev_a = mem::set_global!
-      rc = session_encrypt_inner(handle, plain_in, plain_len, net_out)
-      _r = mem::set_current(prev_a)
+      caller_a = mem::current!
+      scratch = get_scratch!
+      mark = mem::save(scratch)
+      rc = session_encrypt_inner(handle, plain_in, plain_len, net_out, caller_a, scratch)
+      mem::restore_to(scratch, mark)
+      mem::set_current(caller_a)
       rc
 
    session_alpn: Addr => String
    session_alpn = handle =>
-      prev_a = mem::set_global!
       slot = Int(handle) - 1
-      res = (slot < 0 || slot !< ?g_sessions)
+      (slot < 0 || slot !< ?g_sessions)
          | ""
          |
             g_sessions(slot)
                | s =>
                   s.active | ++s.negotiated_alpn | ""
                | ""
-      _r = mem::set_current(prev_a)
-      res
 
    session_shutdown: Addr, Builder => ()
    session_shutdown = handle, net_out =>
-      prev_a = mem::set_global!
-      session_shutdown_inner(handle, net_out)
-      _r = mem::set_current(prev_a)
+      caller_a = mem::current!
+      scratch = get_scratch!
+      mark = mem::save(scratch)
+      session_shutdown_inner(handle, net_out, caller_a, scratch)
+      mem::restore_to(scratch, mark)
+      mem::set_current(caller_a)
 
 #private
-   session_feed_inner: Addr, Addr, Int, Builder, Builder => Int
-   session_feed_inner = handle, raw_in, raw_len, plain_out, net_out =>
+   session_feed_inner: Addr, Addr, Int, Builder, Builder, Addr, mem::Arena => Int
+   session_feed_inner = handle, raw_in, raw_len, plain_out, net_out, caller_a, scratch =>
       slot = Int(handle) - 1
       (slot < 0 || slot !< ?g_sessions) | --| -1
-      s0 = g_sessions(slot) | _ | --| -1
-      !s0.active | --| -1
-      s0.state == STATE_CLOSED | --| -1
+      s = g_sessions(slot) | _ | --| -1
+      !s.active | --| -1
+      s.state == STATE_CLOSED | --| -1
 
-      s' = s0
       raw_len > 0
          |
-            chunk = copy_raw_bytes(raw_in, raw_len)
-            s' = s'(in_buf = "${s'.in_buf}${chunk}")
+            mem::set_current(s.arena.raw)
+            _w = mem::write_tail(s.in_buf, raw_len, (dst, avail =>
+               n = %min(raw_len, avail)
+               mem::copy(dst, raw_in, n)
+               n
+            ))
 
+      mem::set_current(scratch.raw)
+      plain_tmp = {0}
+      net_tmp = {0}
+      pos' = 0
       rc' = 0
       0.. @
-         ?s'.in_buf < 5 | -->
-         rec_type = s'.in_buf(0) .&. 0xFF
-         rec_len = ((s'.in_buf(3) .&. 0xFF) .<. 8) .|. (s'.in_buf(4) .&. 0xFF)
+         avail = ?s.in_buf - pos'
+         avail < 5 | -->
+         rec_type = s.in_buf(pos') .&. 0xFF
+         rec_len = ((s.in_buf(pos' + 3) .&. 0xFF) .<. 8) .|. (s.in_buf(pos' + 4) .&. 0xFF)
          rec_len > 16640
             |
-               s' = s'(state = STATE_CLOSED)
+               s.state = STATE_CLOSED
                rc' = -1
                -->
-         ?s'.in_buf < 5 + rec_len | -->
-         payload = s'.in_buf(5..5 + rec_len)
-         rest = s'.in_buf(5 + rec_len..?s'.in_buf)
-         s' = s'(in_buf = rest)
+         avail < 5 + rec_len | -->
+         payload = s.in_buf(pos' + 5..pos' + 5 + rec_len)
+         pos' = pos' + 5 + rec_len
 
          // Ignore ChangeCipherSpec records (RFC 8446 §5 middlebox compat)
          rec_type == 0x14 | --^
 
-         s'.state == STATE_WAIT_CH
+         s.state == STATE_WAIT_CH
             |
                rec_type != 0x16
                   |
-                     s' = s'(state = STATE_CLOSED)
+                     s.state = STATE_CLOSED
                      rc' = -1
                      -->
-               handle_client_hello(s', payload, net_out)
-                  | next_s =>
-                     s' = next_s
+               handle_client_hello(s, payload, net_tmp, scratch)
+                  |
                      rc' = 0
                   | _err =>
-                     s' = s'(state = STATE_CLOSED)
+                     s.state = STATE_CLOSED
                      rc' = -1
                      -->
                --^
 
-         s'.state == STATE_WAIT_CFIN
+         s.state == STATE_WAIT_CFIN
             |
                rec_type != 0x17
                   |
-                     s' = s'(state = STATE_CLOSED)
+                     s.state = STATE_CLOSED
                      rc' = -1
                      -->
-               decrypt_record(s'.suite, s'.c_key, s'.c_iv, s'.c_seq, rec_len, payload)
+               decrypt_record(s.suite, s.c_key, s.c_iv, s.c_seq, rec_len, payload)
                   | dec =>
-                     s' = s'(c_seq = s'.c_seq + 1)
+                     s.c_seq = s.c_seq + 1
                      dec.inner_type == 0x15
                         |
-                           s' = s'(state = STATE_CLOSED)
+                           s.state = STATE_CLOSED
                            rc' = -1
                            -->
                      dec.inner_type != 0x16
                         |
-                           s' = s'(state = STATE_CLOSED)
+                           s.state = STATE_CLOSED
                            rc' = -1
                            -->
-                     verify_client_finished(s', dec.data)
-                        | next_s =>
-                           s' = next_s
+                     verify_client_finished(s, dec.data)
+                        |
                            rc' = 1
                         | _err =>
-                           s' = s'(state = STATE_CLOSED)
+                           s.state = STATE_CLOSED
                            rc' = -1
                            -->
                   | _err =>
-                     s' = s'(state = STATE_CLOSED)
+                     s.state = STATE_CLOSED
                      rc' = -1
                      -->
                --^
@@ -252,64 +341,77 @@
          // STATE_OPEN: application data
          rec_type != 0x17
             |
-               s' = s'(state = STATE_CLOSED)
+               s.state = STATE_CLOSED
                rc' = -1
                -->
-         decrypt_record(s'.suite, s'.c_key, s'.c_iv, s'.c_seq, rec_len, payload)
+         decrypt_record(s.suite, s.c_key, s.c_iv, s.c_seq, rec_len, payload)
             | dec =>
-               s' = s'(c_seq = s'.c_seq + 1)
+               s.c_seq = s.c_seq + 1
                dec.inner_type == 0x17
-                  | plain_out += dec.data
+                  | plain_tmp += dec.data
                   | dec.inner_type == 0x15
                      |
-                        s' = s'(state = STATE_CLOSED)
+                        s.state = STATE_CLOSED
                         rc' = -1
                         -->
                rc' = 1
             | _err =>
-               s' = s'(state = STATE_CLOSED)
+               s.state = STATE_CLOSED
                rc' = -1
                -->
 
-      g_sessions(slot) = s' !| _
-      rc' < 0 | --| -1
-      s'.state == STATE_OPEN | 1 | 0
+      pos' == ?s.in_buf
+         | mem::clear(s.in_buf)
+         | pos' > 0
+            |
+               rem_len = ?s.in_buf - pos'
+               mem::move(&s.in_buf, Addr(Int(&s.in_buf) + pos'), rem_len)
+               mem::truncate(s.in_buf, rem_len)
 
-   session_encrypt_inner: Addr, Addr, Int, Builder => Int
-   session_encrypt_inner = handle, plain_in, plain_len, net_out =>
+      append_builder(caller_a, plain_out, plain_tmp)
+      append_builder(caller_a, net_out, net_tmp)
+
+      rc' < 0 | --| -1
+      s.state == STATE_OPEN | 1 | 0
+
+   session_encrypt_inner: Addr, Addr, Int, Builder, Addr, mem::Arena => Int
+   session_encrypt_inner = handle, plain_in, plain_len, net_out, caller_a, scratch =>
       plain_len !> 0 | --| 0
       slot = Int(handle) - 1
       (slot < 0 || slot !< ?g_sessions) | --| -1
-      s0 = g_sessions(slot) | _ | --| -1
-      (!s0.active || s0.state != STATE_OPEN) | --| -1
+      s = g_sessions(slot) | _ | --| -1
+      (!s.active || s.state != STATE_OPEN) | --| -1
+      mem::set_current(scratch.raw)
       data = copy_raw_bytes(plain_in, plain_len)
-      s' = s0
+      net_tmp = {plain_len + 64}
       pos' = 0
       0.. @
          pos' !< ?data | -->
          end = %min(?data, pos' + 16384)
          chunk = data(pos'..end)
-         rec = encrypt_record(s'.suite, s'.s_key, s'.s_iv, s'.s_seq, 0x17, chunk)
+         rec = encrypt_record(s.suite, s.s_key, s.s_iv, s.s_seq, 0x17, chunk)
             | _
             | _err => --| -1
-         net_out += rec
-         s' = s'(s_seq = s'.s_seq + 1)
+         net_tmp += rec
+         s.s_seq = s.s_seq + 1
          pos' = end
-      g_sessions(slot) = s' !| _
+      append_builder(caller_a, net_out, net_tmp)
       0
 
-   session_shutdown_inner: Addr, Builder => ()
-   session_shutdown_inner = handle, net_out =>
+   session_shutdown_inner: Addr, Builder, Addr, mem::Arena => ()
+   session_shutdown_inner = handle, net_out, caller_a, scratch =>
       slot = Int(handle) - 1
       (slot < 0 || slot !< ?g_sessions) | --|
-      s0 = g_sessions(slot) | _ | --|
-      (!s0.active || s0.state != STATE_OPEN) | --|
+      s = g_sessions(slot) | _ | --|
+      (!s.active || s.state != STATE_OPEN) | --|
+      mem::set_current(scratch.raw)
       alert = {2}
       alert += (0x01, 0x00)
-      encrypt_record(s0.suite, s0.s_key, s0.s_iv, s0.s_seq, 0x15, +alert)
+      encrypt_record(s.suite, s.s_key, s.s_iv, s.s_seq, 0x15, +alert)
          | rec =>
-            net_out += rec
-            g_sessions(slot) = s0(s_seq = s0.s_seq + 1, state = STATE_CLOSED) !| _
+            append_str_to_builder(caller_a, net_out, rec)
+            s.s_seq = s.s_seq + 1
+            s.state = STATE_CLOSED
 
    STATE_WAIT_CH   = 0
    STATE_WAIT_CFIN = 1
@@ -342,17 +444,6 @@
       crypto::random_bytes(n)
          | b => <+ b ->
          | err => <- "tls: random_bytes failed: ${err.msg}" +>
-
-   alloc_slot: ServerSession => Int
-   alloc_slot = sess =>
-      g_sessions @ s, i =>
-         !s.active
-            |
-               g_sessions(i) = sess !| _
-               --| i
-      idx = ?g_sessions
-      g_sessions += sess
-      idx
 
    copy_raw_bytes: Addr, Int => String
    copy_raw_bytes = raw_ptr, n =>
@@ -607,12 +698,12 @@
       ""
 
    // --- Server Handshake Execution ---
-   handle_client_hello: ServerSession, String, Builder => < ServerSession | String >
-   handle_client_hello = s0, ch_rec, net_out =>
+   handle_client_hello: ServerSession, String, Builder, mem::Arena => < | String >
+   handle_client_hello = s0, ch_rec, net_out, scratch =>
       ch = parse_client_hello(ch_rec)--!
-      !ch.has_tls13 | --| <- "tls: client does not support TLS 1.3" +>
+      !ch.has_tls13 | --| <- "tls: client does not support TLS 1.3" ->
       suite = select_cipher_suite(ch.suites)
-      suite == 0 | --| <- "tls: no mutually supported TLS 1.3 cipher suite" +>
+      suite == 0 | --| <- "tls: no mutually supported TLS 1.3 cipher suite" ->
 
       // Key exchange (prefer x25519, fallback to secp256r1)
       (sel_group, srv_pub, shared_secret) = ?ch.x25519_pub == 32
@@ -627,7 +718,7 @@
                pub = ecdsa::p256_public_key(priv)--!
                ss = ecdsa::p256_ecdhe(priv, ch.p256_pub)--!
                (GROUP_SECP256R1, pub, ss)
-            | --| <- "tls: client offered no supported key_share (x25519/secp256r1)" +>
+            | --| <- "tls: client offered no supported key_share (x25519/secp256r1)" ->
 
       alpn = select_alpn(s0.ctx.alpn_protos, ch.alpns)
 
@@ -752,6 +843,7 @@
 
       // Application traffic keys (derived from transcript through server Finished)
       tr_srv_fin = "${tr_fin}${fin_msg}"
+      srv_fin_hash = t_hash(suite, tr_srv_fin)
       derived2 = derive_secret(suite, hs_secret, "derived", "")
       master_secret = t_hkdf_extract(suite, derived2, zeros(hlen))
       c_ap_ts = derive_secret(suite, master_secret, "c ap traffic", tr_srv_fin)
@@ -762,37 +854,38 @@
       s_ap_iv  = t_hkdf_expand_label(suite, s_ap_ts, "iv", "", 12)
       c_fin_key = t_hkdf_expand_label(suite, c_hs_ts, "finished", "", hlen)
 
-      <+ s0(
-         state = STATE_WAIT_CFIN,
-         transcript = tr_srv_fin,
-         suite = suite,
-         negotiated_alpn = alpn,
-         c_key = c_hs_key,
-         c_iv = c_hs_iv,
-         c_seq = 0,
-         s_key = s_ap_key,
-         s_iv = s_ap_iv,
-         s_seq = 0,
-         c_ap_key = c_ap_key,
-         c_ap_iv = c_ap_iv,
-         s_ap_key = s_ap_key,
-         s_ap_iv = s_ap_iv,
-         c_fin_key = c_fin_key,
-         server_fin_transcript = tr_srv_fin
-      ) ->
+      mem::set_current(s0.arena.raw)
+      s0.state = STATE_WAIT_CFIN
+      s0.suite = suite
+      s0.negotiated_alpn = ++alpn
+      s0.c_key = ++c_hs_key
+      s0.c_iv = ++c_hs_iv
+      s0.c_seq = 0
+      s0.s_key = ++s_ap_key
+      s0.s_iv = ++s_ap_iv
+      s0.s_seq = 0
+      s0.c_ap_key = ++c_ap_key
+      s0.c_ap_iv = ++c_ap_iv
+      s0.s_ap_key = s0.s_key
+      s0.s_ap_iv = s0.s_iv
+      s0.c_fin_key = ++c_fin_key
+      s0.server_fin_hash = ++srv_fin_hash
+      mem::set_current(scratch.raw)
+      <++>
 
-   verify_client_finished: ServerSession, String => < ServerSession | String >
+   verify_client_finished: ServerSession, String => < | String >
    verify_client_finished = s0, hs_data =>
-      ?hs_data < 4 | --| <- "tls: client Finished too short" +>
-      (hs_data(0) .&. 0xFF) != 0x14 | --| <- "tls: expected client Finished" +>
+      ?hs_data < 4 | --| <- "tls: client Finished too short" ->
+      (hs_data(0) .&. 0xFF) != 0x14 | --| <- "tls: expected client Finished" ->
       flen = u24_be(hs_data, 1)
-      4 + flen > ?hs_data | --| <- "tls: client Finished truncated" +>
+      4 + flen > ?hs_data | --| <- "tls: client Finished truncated" ->
       got = hs_data(4..4 + flen)
-      exp = t_hmac(s0.suite, s0.c_fin_key, t_hash(s0.suite, s0.server_fin_transcript))
-      !crypto::ct_eq(got, exp) | --| <- "tls: client Finished MAC mismatch" +>
-      <+ s0(
-         state = STATE_OPEN,
-         c_key = s0.c_ap_key,
-         c_iv = s0.c_ap_iv,
-         c_seq = 0
-      ) ->
+      exp = t_hmac(s0.suite, s0.c_fin_key, s0.server_fin_hash)
+      !crypto::ct_eq(got, exp) | --| <- "tls: client Finished MAC mismatch" ->
+      s0.state = STATE_OPEN
+      s0.c_key = s0.c_ap_key
+      s0.c_iv = s0.c_ap_iv
+      s0.c_seq = 0
+      s0.c_fin_key = ""
+      s0.server_fin_hash = ""
+      <++>

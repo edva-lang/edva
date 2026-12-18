@@ -1,0 +1,6 @@
+fail_ok: ok
+churn_ok: ok delta=0
+partial_ok: ok
+echo_ok: ok delta=0
+interleaved_ok: ok
+client_ab: from-A/from-B-1/from-B-2

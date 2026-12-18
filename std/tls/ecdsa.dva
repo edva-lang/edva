@@ -5,6 +5,7 @@
 #use str
 #use ./asn1
 #use ./bigint
+#use ./p256
 #use ./sha384
 
 #public
@@ -39,59 +40,20 @@
    // Generates an uncompressed P-256 public key `0x04 || X || Y` from a 32-byte private key.
    p256_public_key: String => < String | String >
    p256_public_key = priv =>
-      ?priv != 32 | --| <- "ecdsa: P-256 private key must be 32 bytes" +>
-      params = curve_params(P256)
-      d = bigint::from_be_bytes(priv)
-      (bigint::is_zero(d) || bigint::ge(d, params.n)) | --| <- "ecdsa: invalid P-256 scalar" +>
-      g = JPoint(params.gx, params.gy, bigint::one!, <->)
-      pt = scalar_mul(params, g, d)
-      pt.inf | --| <- "ecdsa: point at infinity" +>
-      (x, y) = to_affine(params, pt)
-      out = {65}
-      out += 0x04
-      out += bigint::to_be_bytes(x, 32)
-      out += bigint::to_be_bytes(y, 32)
-      <+ +out ->
+      p256::public_key(priv)
 
    // Computes a 32-byte P-256 ECDHE shared secret (x-coordinate) from 32-byte `priv` and
    // 65-byte uncompressed peer public key.
    p256_ecdhe: String, String => < String | String >
    p256_ecdhe = priv, peer_pub =>
-      ?priv != 32 | --| <- "ecdsa: P-256 private key must be 32 bytes" +>
-      params = curve_params(P256)
-      d = bigint::from_be_bytes(priv)
-      (bigint::is_zero(d) || bigint::ge(d, params.n)) | --| <- "ecdsa: invalid P-256 scalar" +>
-      peer = decode_uncompressed(params, peer_pub) | _ | --| <- "ecdsa: invalid P-256 peer key" +>
-      pt = scalar_mul(params, peer, d)
-      pt.inf | --| <- "ecdsa: ECDHE resulted in infinity" +>
-      (x, _y) = to_affine(params, pt)
-      <+ bigint::to_be_bytes(x, 32) ->
+      p256::ecdhe(priv, peer_pub)
 
    // Signs `msg` with a 32-byte P-256 private scalar using ECDSA-SHA256,
    // returning the ASN.1 DER `SEQUENCE { INTEGER r, INTEGER s }` signature.
    sign_p256_der: String, String => < String | String >
    sign_p256_der = priv, msg =>
-      ?priv != 32 | --| <- "ecdsa: P-256 private key must be 32 bytes" +>
-      params = curve_params(P256)
-      d = bigint::from_be_bytes(priv)
-      (bigint::is_zero(d) || bigint::ge(d, params.n)) | --| <- "ecdsa: invalid P-256 scalar" +>
-      z = bigint::from_be_bytes(crypto::sha256_bytes(msg))
-      g = JPoint(params.gx, params.gy, bigint::one!, <->)
-      16 @
-         k_bytes = crypto::random_bytes(32) | _ | --| <- "ecdsa: random_bytes failed" +>
-         k = bigint::mod(bigint::from_be_bytes(k_bytes), params.n)
-         bigint::is_zero(k) | --^
-         pt = scalar_mul(params, g, k)
-         pt.inf | --^
-         (rx, _ry) = to_affine(params, pt)
-         r = bigint::mod(rx, params.n)
-         bigint::is_zero(r) | --^
-         k_inv = bigint::inv_mod_prime(k, params.n)
-         rd = bigint::mul_mod(r, d, params.n)
-         s = bigint::mul_mod(k_inv, bigint::add_mod(z, rd, params.n), params.n)
-         bigint::is_zero(s) | --^
-         --| <+ encode_ecdsa_sig_der(bigint::to_be_bytes(r, 32), bigint::to_be_bytes(s, 32)) ->
-      <- "ecdsa: failed to generate valid P-256 signature" +>
+      (r_be, s_be) = p256::sign_raw(priv, msg)--!
+      <+ encode_ecdsa_sig_der(r_be, s_be) ->
 
    // Parses a PEM-encoded P-256 private key (SEC1 `EC PRIVATE KEY` or PKCS#8 `PRIVATE KEY`).
    parse_p256_private_key_pem: String => < String | String >

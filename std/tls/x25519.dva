@@ -9,45 +9,64 @@
    scalarmult: String, String => < String | String >
    scalarmult = scalar, u_bytes =>
       (?scalar != 32 || ?u_bytes != 32) | --| <- "x25519: inputs must be 32 bytes" +>
-      // Clamp scalar per RFC 7748 Section 5
-      k = Int{}()
-      32 @ i =>
-         k += scalar(i) .&. 0xFF
-      set_i(k, 0, get_i(k, 0) .&. 248)
-      set_i(k, 31, (get_i(k, 31) .&. 127) .|. 64)
+      x1 = fe10_from_bytes(u_bytes)
+      x2 = fe10_one!
+      z2 = fe10_zero!
+      x3 = fe10_new!
+      fe10_copy(x3, x1)
+      z3 = fe10_one!
 
-      x1 = fe_from_bytes(u_bytes)
-      x2' = fe_one!
-      z2' = fe_zero!
-      x3' = fe_copy(x1)
-      z3' = fe_one!
+      // Reusable ladder temporaries (zero per-step heap allocations)
+      a = fe10_new!
+      aa = fe10_new!
+      b = fe10_new!
+      bb = fe10_new!
+      e = fe10_new!
+      c = fe10_new!
+      d = fe10_new!
+      da = fe10_new!
+      cb = fe10_new!
+      t0 = fe10_new!
+      t1 = fe10_new!
 
       swap' = 0
       255 @ iter =>
          t = 254 - iter
-         kt = (get_i(k, t / 8) .>. (t % 8)) .&. 1
+         byte_idx = t / 8
+         raw_b = scalar(byte_idx) .&. 0xFF
+         kb = byte_idx == 0
+            | (raw_b .&. 248)
+            | (byte_idx == 31 | ((raw_b .&. 127) .|. 64) | raw_b)
+         kt = (kb .>. (t % 8)) .&. 1
          swap' = swap' .^. kt
-         fe_cswap(x2', x3', swap')
-         fe_cswap(z2', z3', swap')
+         fe10_cswap(x2, x3, swap')
+         fe10_cswap(z2, z3, swap')
          swap' = kt
 
-         a = fe_add(x2', z2')
-         aa = fe_sq(a)
-         b = fe_sub(x2', z2')
-         bb = fe_sq(b)
-         e = fe_sub(aa, bb)
-         c = fe_add(x3', z3')
-         d = fe_sub(x3', z3')
-         da = fe_mul(d, a)
-         cb = fe_mul(c, b)
-         x3' = fe_sq(fe_add(da, cb))
-         z3' = fe_mul(x1, fe_sq(fe_sub(da, cb)))
-         x2' = fe_mul(aa, bb)
-         z2' = fe_mul(e, fe_add(aa, fe_mul_a24(e)))
+         fe10_add(a, x2, z2)
+         fe10_sq(aa, a)
+         fe10_sub(b, x2, z2)
+         fe10_sq(bb, b)
+         fe10_sub(e, aa, bb)
+         fe10_add(c, x3, z3)
+         fe10_sub(d, x3, z3)
+         fe10_mul(da, d, a)
+         fe10_mul(cb, c, b)
+         fe10_add(t0, da, cb)
+         fe10_sq(x3, t0)
+         fe10_sub(t0, da, cb)
+         fe10_sq(t1, t0)
+         fe10_mul(z3, x1, t1)
+         fe10_mul(x2, aa, bb)
+         fe10_mul_a24(t0, e)
+         fe10_add(t1, aa, t0)
+         fe10_mul(z2, e, t1)
 
-      fe_cswap(x2', x3', swap')
-      fe_cswap(z2', z3', swap')
-      out = fe_to_bytes(fe_mul(x2', fe_inv(z2')))
+      fe10_cswap(x2, x3, swap')
+      fe10_cswap(z2, z3, swap')
+      fe10_inv(t0, z2, a, aa, b, bb)
+      fe10_mul(t1, x2, t0)
+      out = fe10_to_bytes(t1)
       // Reject all-zero output (low-order point)
       all_zero' = 0
       32 @ i =>
@@ -95,6 +114,450 @@
       crypto::ct_eq(ed_encode_point(lhs), ed_encode_point(rhs))
 
 #private
+
+   // --- Fast Fixed-Width GF(2^255 - 19) (10 x 26/25-bit limbs, zero-alloc in-place ops) ---
+
+   #type Fe10 (
+      f0: Int, f1: Int, f2: Int, f3: Int, f4: Int,
+      f5: Int, f6: Int, f7: Int, f8: Int, f9: Int
+   )
+
+   M26 = 0x3FFFFFF
+   M25 = 0x1FFFFFF
+
+   // 2 * (2^255 - 19) in 10 limbs (keeps fe10_sub strictly non-negative)
+   P0_2 = 134217690 // 2 * (2^26 - 19)
+   PE_2 = 134217726 // 2 * (2^26 - 1)
+   PO_2 = 67108862  // 2 * (2^25 - 1)
+
+   fe10_new: () => Fe10
+   fe10_new = !=>
+      Fe10(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+
+   fe10_zero: () => Fe10
+   fe10_zero = !=>
+      Fe10(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+
+   fe10_one: () => Fe10
+   fe10_one = !=>
+      Fe10(1, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+
+   fe10_copy: Fe10, Fe10 => ()
+   fe10_copy = d, s =>
+      d.f0 = s.f0
+      d.f1 = s.f1
+      d.f2 = s.f2
+      d.f3 = s.f3
+      d.f4 = s.f4
+      d.f5 = s.f5
+      d.f6 = s.f6
+      d.f7 = s.f7
+      d.f8 = s.f8
+      d.f9 = s.f9
+
+   cswap_int: Int, Int, Int => (Int, Int)
+   cswap_int = a, b, mask =>
+      t = mask .&. (a .^. b)
+      (a .^. t, b .^. t)
+
+   fe10_cswap: Fe10, Fe10, Int => ()
+   fe10_cswap = p, q, b =>
+      m = 0 - b
+      (p0, q0) = cswap_int(p.f0, q.f0, m)
+      p.f0 = p0
+      q.f0 = q0
+      (p1, q1) = cswap_int(p.f1, q.f1, m)
+      p.f1 = p1
+      q.f1 = q1
+      (p2, q2) = cswap_int(p.f2, q.f2, m)
+      p.f2 = p2
+      q.f2 = q2
+      (p3, q3) = cswap_int(p.f3, q.f3, m)
+      p.f3 = p3
+      q.f3 = q3
+      (p4, q4) = cswap_int(p.f4, q.f4, m)
+      p.f4 = p4
+      q.f4 = q4
+      (p5, q5) = cswap_int(p.f5, q.f5, m)
+      p.f5 = p5
+      q.f5 = q5
+      (p6, q6) = cswap_int(p.f6, q.f6, m)
+      p.f6 = p6
+      q.f6 = q6
+      (p7, q7) = cswap_int(p.f7, q.f7, m)
+      p.f7 = p7
+      q.f7 = q7
+      (p8, q8) = cswap_int(p.f8, q.f8, m)
+      p.f8 = p8
+      q.f8 = q8
+      (p9, q9) = cswap_int(p.f9, q.f9, m)
+      p.f9 = p9
+      q.f9 = q9
+
+   fe10_add: Fe10, Fe10, Fe10 => ()
+   fe10_add = dst, a, b =>
+      dst.f0 = a.f0 + b.f0
+      dst.f1 = a.f1 + b.f1
+      dst.f2 = a.f2 + b.f2
+      dst.f3 = a.f3 + b.f3
+      dst.f4 = a.f4 + b.f4
+      dst.f5 = a.f5 + b.f5
+      dst.f6 = a.f6 + b.f6
+      dst.f7 = a.f7 + b.f7
+      dst.f8 = a.f8 + b.f8
+      dst.f9 = a.f9 + b.f9
+
+   fe10_sub: Fe10, Fe10, Fe10 => ()
+   fe10_sub = dst, a, b =>
+      dst.f0 = a.f0 - b.f0 + P0_2
+      dst.f1 = a.f1 - b.f1 + PO_2
+      dst.f2 = a.f2 - b.f2 + PE_2
+      dst.f3 = a.f3 - b.f3 + PO_2
+      dst.f4 = a.f4 - b.f4 + PE_2
+      dst.f5 = a.f5 - b.f5 + PO_2
+      dst.f6 = a.f6 - b.f6 + PE_2
+      dst.f7 = a.f7 - b.f7 + PO_2
+      dst.f8 = a.f8 - b.f8 + PE_2
+      dst.f9 = a.f9 - b.f9 + PO_2
+
+   fe10_mul: Fe10, Fe10, Fe10 => ()
+   fe10_mul = dst, f, g =>
+      f0 = f.f0
+      f1 = f.f1
+      f2 = f.f2
+      f3 = f.f3
+      f4 = f.f4
+      f5 = f.f5
+      f6 = f.f6
+      f7 = f.f7
+      f8 = f.f8
+      f9 = f.f9
+
+      g0 = g.f0
+      g1 = g.f1
+      g2 = g.f2
+      g3 = g.f3
+      g4 = g.f4
+      g5 = g.f5
+      g6 = g.f6
+      g7 = g.f7
+      g8 = g.f8
+      g9 = g.f9
+
+      f1_2 = 2 * f1
+      f3_2 = 2 * f3
+      f5_2 = 2 * f5
+      f7_2 = 2 * f7
+      f9_2 = 2 * f9
+
+      g1_19 = 19 * g1
+      g2_19 = 19 * g2
+      g3_19 = 19 * g3
+      g4_19 = 19 * g4
+      g5_19 = 19 * g5
+      g6_19 = 19 * g6
+      g7_19 = 19 * g7
+      g8_19 = 19 * g8
+      g9_19 = 19 * g9
+
+      h0 = f0 * g0 + f1_2 * g9_19 + f2 * g8_19 + f3_2 * g7_19 + f4 * g6_19 + f5_2 * g5_19 + f6 * g4_19 + f7_2 * g3_19 + f8 * g2_19 + f9_2 * g1_19
+      h1 = f0 * g1 + f1 * g0 + f2 * g9_19 + f3 * g8_19 + f4 * g7_19 + f5 * g6_19 + f6 * g5_19 + f7 * g4_19 + f8 * g3_19 + f9 * g2_19
+      h2 = f0 * g2 + f1_2 * g1 + f2 * g0 + f3_2 * g9_19 + f4 * g8_19 + f5_2 * g7_19 + f6 * g6_19 + f7_2 * g5_19 + f8 * g4_19 + f9_2 * g3_19
+      h3 = f0 * g3 + f1 * g2 + f2 * g1 + f3 * g0 + f4 * g9_19 + f5 * g8_19 + f6 * g7_19 + f7 * g6_19 + f8 * g5_19 + f9 * g4_19
+      h4 = f0 * g4 + f1_2 * g3 + f2 * g2 + f3_2 * g1 + f4 * g0 + f5_2 * g9_19 + f6 * g8_19 + f7_2 * g7_19 + f8 * g6_19 + f9_2 * g5_19
+      h5 = f0 * g5 + f1 * g4 + f2 * g3 + f3 * g2 + f4 * g1 + f5 * g0 + f6 * g9_19 + f7 * g8_19 + f8 * g7_19 + f9 * g6_19
+      h6 = f0 * g6 + f1_2 * g5 + f2 * g4 + f3_2 * g3 + f4 * g2 + f5_2 * g1 + f6 * g0 + f7_2 * g9_19 + f8 * g8_19 + f9_2 * g7_19
+      h7 = f0 * g7 + f1 * g6 + f2 * g5 + f3 * g4 + f4 * g3 + f5 * g2 + f6 * g1 + f7 * g0 + f8 * g9_19 + f9 * g8_19
+      h8 = f0 * g8 + f1_2 * g7 + f2 * g6 + f3_2 * g5 + f4 * g4 + f5_2 * g3 + f6 * g2 + f7_2 * g1 + f8 * g0 + f9_2 * g9_19
+      h9 = f0 * g9 + f1 * g8 + f2 * g7 + f3 * g6 + f4 * g5 + f5 * g4 + f6 * g3 + f7 * g2 + f8 * g1 + f9 * g0
+
+      // Carry propagation (all h_i are strictly non-negative)
+      c0 = h0 .>. 26
+      r0 = h0 .&. M26
+      h1a = h1 + c0
+      c1 = h1a .>. 25
+      r1 = h1a .&. M25
+      h2a = h2 + c1
+      c2 = h2a .>. 26
+      r2 = h2a .&. M26
+      h3a = h3 + c2
+      c3 = h3a .>. 25
+      r3 = h3a .&. M25
+      h4a = h4 + c3
+      c4 = h4a .>. 26
+      r4 = h4a .&. M26
+      h5a = h5 + c4
+      c5 = h5a .>. 25
+      r5 = h5a .&. M25
+      h6a = h6 + c5
+      c6 = h6a .>. 26
+      r6 = h6a .&. M26
+      h7a = h7 + c6
+      c7 = h7a .>. 25
+      r7 = h7a .&. M25
+      h8a = h8 + c7
+      c8 = h8a .>. 26
+      r8 = h8a .&. M26
+      h9a = h9 + c8
+      c9 = h9a .>. 25
+      r9 = h9a .&. M25
+
+      // Wrap top carry c9 * 19 into r0 -> r1 -> r2
+      r0b = r0 + c9 * 19
+      c0b = r0b .>. 26
+      f0_v = r0b .&. M26
+      dst.f0 = f0_v
+      r1b = r1 + c0b
+      c1b = r1b .>. 25
+      f1_v = r1b .&. M25
+      dst.f1 = f1_v
+      dst.f2 = r2 + c1b
+      dst.f3 = r3
+      dst.f4 = r4
+      dst.f5 = r5
+      dst.f6 = r6
+      dst.f7 = r7
+      dst.f8 = r8
+      dst.f9 = r9
+
+   fe10_sq: Fe10, Fe10 => ()
+   fe10_sq = dst, a =>
+      fe10_mul(dst, a, a)
+
+   // Multiply by a24 = 121665 (10 single-limb multiplies + carry pass)
+   fe10_mul_a24: Fe10, Fe10 => ()
+   fe10_mul_a24 = dst, a =>
+      h0 = a.f0 * 121665
+      c0 = h0 .>. 26
+      r0 = h0 .&. M26
+      h1 = a.f1 * 121665 + c0
+      c1 = h1 .>. 25
+      r1 = h1 .&. M25
+      h2 = a.f2 * 121665 + c1
+      c2 = h2 .>. 26
+      r2 = h2 .&. M26
+      h3 = a.f3 * 121665 + c2
+      c3 = h3 .>. 25
+      r3 = h3 .&. M25
+      h4 = a.f4 * 121665 + c3
+      c4 = h4 .>. 26
+      r4 = h4 .&. M26
+      h5 = a.f5 * 121665 + c4
+      c5 = h5 .>. 25
+      r5 = h5 .&. M25
+      h6 = a.f6 * 121665 + c5
+      c6 = h6 .>. 26
+      r6 = h6 .&. M26
+      h7 = a.f7 * 121665 + c6
+      c7 = h7 .>. 25
+      r7 = h7 .&. M25
+      h8 = a.f8 * 121665 + c7
+      c8 = h8 .>. 26
+      r8 = h8 .&. M26
+      h9 = a.f9 * 121665 + c8
+      c9 = h9 .>. 25
+      r9 = h9 .&. M25
+
+      r0b = r0 + c9 * 19
+      c0b = r0b .>. 26
+      f0_v = r0b .&. M26
+      dst.f0 = f0_v
+      r1b = r1 + c0b
+      c1b = r1b .>. 25
+      f1_v = r1b .&. M25
+      dst.f1 = f1_v
+      dst.f2 = r2 + c1b
+      dst.f3 = r3
+      dst.f4 = r4
+      dst.f5 = r5
+      dst.f6 = r6
+      dst.f7 = r7
+      dst.f8 = r8
+      dst.f9 = r9
+
+   fe10_sqrn: Fe10, Int => ()
+   fe10_sqrn = x, count =>
+      count @
+         fe10_mul(x, x, x)
+
+   // Curve25519 Fermat inversion z^(2^255 - 21) mod p (254 sqr + 11 mul, zero alloc).
+   fe10_inv: Fe10, Fe10, Fe10, Fe10, Fe10, Fe10 => ()
+   fe10_inv = dst, z, t0, t1, t2, t3 =>
+      // t0 = z^2
+      fe10_sq(t0, z)
+      // t1 = z^8
+      fe10_sq(t1, t0)
+      fe10_sq(t1, t1)
+      // t1 = z^9
+      fe10_mul(t1, t1, z)
+      // t0 = z^11
+      fe10_mul(t0, t1, t0)
+      // t2 = z^22 * z^9 = z^(2^5 - 1)
+      fe10_sq(t2, t0)
+      fe10_mul(t1, t2, t1)
+      // t2 = z^(2^10 - 1)
+      fe10_copy(t2, t1)
+      fe10_sqrn(t2, 5)
+      fe10_mul(t1, t2, t1)
+      // t2 = z^(2^20 - 1)
+      fe10_copy(t2, t1)
+      fe10_sqrn(t2, 10)
+      fe10_mul(t2, t2, t1)
+      // t3 = z^(2^40 - 1)
+      fe10_copy(t3, t2)
+      fe10_sqrn(t3, 20)
+      fe10_mul(t3, t3, t2)
+      // t1 = z^(2^50 - 1)
+      fe10_sqrn(t3, 10)
+      fe10_mul(t1, t3, t1)
+      // t2 = z^(2^100 - 1)
+      fe10_copy(t2, t1)
+      fe10_sqrn(t2, 50)
+      fe10_mul(t2, t2, t1)
+      // t3 = z^(2^200 - 1)
+      fe10_copy(t3, t2)
+      fe10_sqrn(t3, 100)
+      fe10_mul(t3, t3, t2)
+      // t3 = z^(2^250 - 1)
+      fe10_sqrn(t3, 50)
+      fe10_mul(t3, t3, t1)
+      // dst = z^(2^255 - 21)
+      fe10_sqrn(t3, 5)
+      fe10_mul(dst, t3, t0)
+
+   load_le32: String, Int => Int
+   load_le32 = s, o =>
+      b0 = s(o) .&. 0xFF
+      b1 = (s(o + 1) .&. 0xFF) .<. 8
+      b2 = (s(o + 2) .&. 0xFF) .<. 16
+      b3 = (s(o + 3) .&. 0xFF) .<. 24
+      b0 .|. b1 .|. b2 .|. b3
+
+   fe10_from_bytes: String => Fe10
+   fe10_from_bytes = s =>
+      f0 = load_le32(s, 0) .&. M26
+      f1 = (load_le32(s, 3) .>. 2) .&. M25
+      f2 = (load_le32(s, 6) .>. 3) .&. M26
+      f3 = (load_le32(s, 9) .>. 5) .&. M25
+      f4 = (load_le32(s, 12) .>. 6) .&. M26
+      f5 = load_le32(s, 16) .&. M25
+      f6 = (load_le32(s, 19) .>. 1) .&. M26
+      f7 = (load_le32(s, 22) .>. 3) .&. M25
+      f8 = (load_le32(s, 25) .>. 4) .&. M26
+      f9 = (load_le32(s, 28) .>. 6) .&. M25
+      Fe10(f0, f1, f2, f3, f4, f5, f6, f7, f8, f9)
+
+   // Canonicalize Fe10 mod (2^255 - 19) and encode as 32 little-endian bytes.
+   fe10_to_bytes: Fe10 => String
+   fe10_to_bytes = a =>
+      // Full carry pass first so all limbs are in canonical ranges
+      c0 = a.f0 .>. 26
+      h0' = a.f0 .&. M26
+      h1a = a.f1 + c0
+      c1 = h1a .>. 25
+      h1' = h1a .&. M25
+      h2a = a.f2 + c1
+      c2 = h2a .>. 26
+      h2' = h2a .&. M26
+      h3a = a.f3 + c2
+      c3 = h3a .>. 25
+      h3' = h3a .&. M25
+      h4a = a.f4 + c3
+      c4 = h4a .>. 26
+      h4' = h4a .&. M26
+      h5a = a.f5 + c4
+      c5 = h5a .>. 25
+      h5' = h5a .&. M25
+      h6a = a.f6 + c5
+      c6 = h6a .>. 26
+      h6' = h6a .&. M26
+      h7a = a.f7 + c6
+      c7 = h7a .>. 25
+      h7' = h7a .&. M25
+      h8a = a.f8 + c7
+      c8 = h8a .>. 26
+      h8' = h8a .&. M26
+      h9a = a.f9 + c8
+      c9 = h9a .>. 25
+      h9' = h9a .&. M25
+      h0b = h0' + c9 * 19
+      c0b = h0b .>. 26
+      h0' = h0b .&. M26
+      h1b = h1' + c0b
+      c1b = h1b .>. 25
+      h1' = h1b .&. M25
+      h2' = h2' + c1b
+
+      // Constant-time conditional subtraction of p = 2^255 - 19:
+      // q = (h + 19) >> 255 (1 if h >= p, else 0)
+      q0 = (h0' + 19) .>. 26
+      q1 = (h1' + q0) .>. 25
+      q2 = (h2' + q1) .>. 26
+      q3 = (h3' + q2) .>. 25
+      q4 = (h4' + q3) .>. 26
+      q5 = (h5' + q4) .>. 25
+      q6 = (h6' + q5) .>. 26
+      q7 = (h7' + q6) .>. 25
+      q8 = (h8' + q7) .>. 26
+      q = (h9' + q8) .>. 25
+
+      // Add q * 19 and propagate carries (top bit drops mod 2^255)
+      s0 = h0' + q * 19
+      r0 = s0 .&. M26
+      s1 = h1' + (s0 .>. 26)
+      r1 = s1 .&. M25
+      s2 = h2' + (s1 .>. 25)
+      r2 = s2 .&. M26
+      s3 = h3' + (s2 .>. 26)
+      r3 = s3 .&. M25
+      s4 = h4' + (s3 .>. 25)
+      r4 = s4 .&. M26
+      s5 = h5' + (s4 .>. 26)
+      r5 = s5 .&. M25
+      s6 = h6' + (s5 .>. 25)
+      r6 = s6 .&. M26
+      s7 = h7' + (s6 .>. 26)
+      r7 = s7 .&. M25
+      s8 = h8' + (s7 .>. 25)
+      r8 = s8 .&. M26
+      s9 = h9' + (s8 .>. 26)
+      r9 = s9 .&. M25
+
+      // Pack 10 limbs into 32 little-endian bytes
+      out = {32}
+      out += r0 .&. 0xFF
+      out += (r0 .>. 8) .&. 0xFF
+      out += (r0 .>. 16) .&. 0xFF
+      out += ((r0 .>. 24) .|. (r1 .<. 2)) .&. 0xFF
+      out += (r1 .>. 6) .&. 0xFF
+      out += (r1 .>. 14) .&. 0xFF
+      out += ((r1 .>. 22) .|. (r2 .<. 3)) .&. 0xFF
+      out += (r2 .>. 5) .&. 0xFF
+      out += (r2 .>. 13) .&. 0xFF
+      out += ((r2 .>. 21) .|. (r3 .<. 5)) .&. 0xFF
+      out += (r3 .>. 3) .&. 0xFF
+      out += (r3 .>. 11) .&. 0xFF
+      out += ((r3 .>. 19) .|. (r4 .<. 6)) .&. 0xFF
+      out += (r4 .>. 2) .&. 0xFF
+      out += (r4 .>. 10) .&. 0xFF
+      out += (r4 .>. 18) .&. 0xFF
+      out += r5 .&. 0xFF
+      out += (r5 .>. 8) .&. 0xFF
+      out += (r5 .>. 16) .&. 0xFF
+      out += ((r5 .>. 24) .|. (r6 .<. 1)) .&. 0xFF
+      out += (r6 .>. 7) .&. 0xFF
+      out += (r6 .>. 15) .&. 0xFF
+      out += ((r6 .>. 23) .|. (r7 .<. 3)) .&. 0xFF
+      out += (r7 .>. 5) .&. 0xFF
+      out += (r7 .>. 13) .&. 0xFF
+      out += ((r7 .>. 21) .|. (r8 .<. 4)) .&. 0xFF
+      out += (r8 .>. 4) .&. 0xFF
+      out += (r8 .>. 12) .&. 0xFF
+      out += ((r8 .>. 20) .|. (r9 .<. 6)) .&. 0xFF
+      out += (r9 .>. 2) .&. 0xFF
+      out += (r9 .>. 10) .&. 0xFF
+      out += (r9 .>. 18) .&. 0xFF
+      +out
 
    get_i: Int{}, Int => Int
    get_i = xs, i =>

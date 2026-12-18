@@ -1,0 +1,331 @@
+// Regression test for DVA-187: Bounded global arena growth in std/tls server
+// Covers: session churn, repeated 16 KiB echoes, interleaved clients, partial records,
+// and failed handshakes.
+#use io
+#use libc
+#use mem
+#use net
+#use os
+#use time
+#use tls
+
+ok_str: <> => String
+ok_str = f => f | "ok" | "fail"
+
+TEST_CERT = """
+   -----BEGIN CERTIFICATE-----
+   MIIBfTCCASOgAwIBAgIUKPC5jA3d08SlmgRZycm0LJF7i8MwCgYIKoZIzj0EAwIw
+   FDESMBAGA1UEAwwJbG9jYWxob3N0MB4XDTI2MTIxODE3MDUyNloXDTM2MTIxNTE3
+   MDUyNlowFDESMBAGA1UEAwwJbG9jYWxob3N0MFkwEwYHKoZIzj0CAQYIKoZIzj0D
+   AQcDQgAEVzVvrGwOSZSpcMqTJdE7oGIi8eqOmOXOlEWzRmD7zjNFk5qH3++wjlZx
+   RQZsGBcFS5ZGLqd/gYTO1Sl7+Qfpy6NTMFEwHQYDVR0OBBYEFN4CK7Xn4BqORK/d
+   8cDN3yqRS5xiMB8GA1UdIwQYMBaAFN4CK7Xn4BqORK/d8cDN3yqRS5xiMA8GA1Ud
+   EwEB/wQFMAMBAf8wCgYIKoZIzj0EAwIDSAAwRQIgPlia2NmvstZX1V7t6qGF1Uf3
+   cIHjakpMq/phX0WeYCgCIQDGpjldHcYTqW+7ZiuVmAA/LcnXeqeIvBjilFMWoJGB
+   fA==
+   -----END CERTIFICATE-----
+   """
+
+TEST_KEY = """
+   -----BEGIN PRIVATE KEY-----
+   MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgUxXotv1DjDH4cbtz
+   CHcN1SqsSAe9Yg26YF7+qPlvL7ihRANCAARXNW+sbA5JlKlwypMl0TugYiLx6o6Y
+   5c6URbNGYPvOM0WTmoff77COVnFFBmwYFwVLlkYup3+BhM7VKXv5B+nL
+   -----END PRIVATE KEY-----
+   """
+
+flush_out: Int, Builder => ()
+flush_out = fd, b =>
+   s = +b
+   ?s == 0 | --|
+   pos' = 0
+   0.. @
+      pos' !< ?s | -->
+      sent = net::send_str(fd, s(pos'..?s))
+      sent !> 0 | -->
+      pos' = pos' + sent
+
+// Feed buffer into session either all at once (step == 0) or in small partial chunks.
+feed_chunked: Addr, Builder, Int, Int, Builder, Builder => Int
+feed_chunked = sess, buf, n, step, plain_out, net_out =>
+   step !> 0 | --| tls::session_feed(sess, &buf, n, plain_out, net_out)
+   raw = buf(0..n)
+   pos' = 0
+   rc' = 0
+   0.. @
+      pos' !< n | -->
+      end = %min(n, pos' + step)
+      part = raw(pos'..end)
+      rc' = tls::session_feed(sess, &part, ?part, plain_out, net_out)
+      rc' < 0 | -->
+      pos' = end
+   rc'
+
+handle_one: Int, tls::ServerCtx, Int => <>
+handle_one = cfd, sc, chunk_step =>
+   sess = tls::server_session_new(sc) | _ | _err => --| <->
+   buf = mem::zero_buf(32768)
+   echoed' = 0
+   err' = <->
+   0.. @
+      n = Int(libc::read(cfd, &buf, 32768))
+      n !> 0 | -->
+      plain_out = {256}
+      net_out = {4096}
+      rc = feed_chunked(sess, buf, n, chunk_step, plain_out, net_out)
+      flush_out(cfd, net_out)
+      ?plain_out > 0
+         |
+            msg = +plain_out
+            enc_out = {4096}
+            erc = tls::session_encrypt(sess, &msg, ?msg, enc_out)
+            erc != 0
+               |
+                  err' = <+>
+                  -->
+            flush_out(cfd, enc_out)
+            echoed' = echoed' + 1
+      rc < 0 | -->
+   tls::session_free(sess)
+   !err' && echoed' > 0
+
+test_failed_handshakes: tls::ServerCtx => <>
+test_failed_handshakes = sc =>
+   // 1. Invalid record type (0x17 instead of 0x16)
+   s1 = tls::server_session_new(sc) | _ | _err => --| <->
+   bad1 = {10}
+   bad1 += (0x17, 0x03, 0x03, 0x00, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05)
+   p1 = {64}
+   n1 = {64}
+   rc1 = tls::session_feed(s1, &bad1, ?bad1, p1, n1)
+   tls::session_free(s1)
+   rc1 != -1 | --| <->
+
+   // 2. Corrupt ClientHello inside handshake record
+   s2 = tls::server_session_new(sc) | _ | _err => --| <->
+   bad2 = {9}
+   bad2 += (0x16, 0x03, 0x03, 0x00, 0x04, 0x01, 0x00, 0x00, 0x99)
+   p2 = {64}
+   n2 = {64}
+   rc2 = tls::session_feed(s2, &bad2, ?bad2, p2, n2)
+   tls::session_free(s2)
+   rc2 != -1 | --| <->
+
+   <+>
+
+make_payload: Int => String
+make_payload = n =>
+   b = {n}
+   n @ i =>
+      b += (0x41 + (i % 26))
+   +b
+
+run_client_echo: Int, String, Int => <>
+run_client_echo = port, payload, count =>
+   cfg = tls::default_config! $> tls::with_verify(<->) $> tls::with_alpn("http/1.1")
+   conn = tls::connect_with("127.0.0.1", port, cfg) | _ | _err => --| <->
+   ok' = <+>
+   count @
+      _wr = tls::write(conn, payload)
+      got = {?payload}
+      0.. @
+         ?got !< ?payload | -->
+         chunk = tls::read(conn, 16384) | _ | _e => ""
+         ?chunk == 0 | -->
+         got += chunk
+      +got != payload
+         |
+            ok' = <->
+            -->
+   tls::close(conn)
+   ok'
+
+run_server_proc: Int, tls::ServerCtx => ()
+run_server_proc = lfd, sc =>
+   ga = mem::global_arena!
+   scratch = mem::arena_default!
+   prev = mem::set_current(scratch.raw)
+
+   // Phase 0: failed handshakes
+   fail_ok = test_failed_handshakes(sc)
+   mem::reset(scratch)
+
+   // Phase 1: 6 sequential sessions (churn), warm up slot 0 on first 2 then measure delta
+   churn_ok' = <+>
+   g_after_warmup' = 0
+   6 @ i =>
+      cfd = net::tcp_accept(lfd) | _ | _e =>
+         churn_ok' = <->
+         -->
+      ok = handle_one(cfd, sc, 0)
+      libc::close(cfd)
+      !ok | churn_ok' = <->
+      mem::reset(scratch)
+      i == 1 | g_after_warmup' = mem::stats(ga).bytes_allocated
+   g_after_churn = mem::stats(ga).bytes_allocated
+   churn_delta = g_after_churn - g_after_warmup'
+
+   // Phase 2: partial-record delivery (7-byte chunks)
+   cfd_p = net::tcp_accept(lfd) | _ | _e =>
+      mem::set_current(prev)
+      --|
+   partial_ok = handle_one(cfd_p, sc, 7)
+   libc::close(cfd_p)
+   mem::reset(scratch)
+
+   // Phase 3: 16x 16 KiB echoes on a single established session
+   g_before_echo = mem::stats(ga).bytes_allocated
+   cfd_e = net::tcp_accept(lfd) | _ | _e =>
+      mem::set_current(prev)
+      --|
+   echo_ok = handle_one(cfd_e, sc, 0)
+   libc::close(cfd_e)
+   mem::reset(scratch)
+   g_after_echo = mem::stats(ga).bytes_allocated
+   echo_delta = g_after_echo - g_before_echo
+
+   // Phase 4: 2 interleaved sessions (handshake A, handshake B, echo A, echo B, free A, echo B again)
+   cfd_a = net::tcp_accept(lfd) | _ | _e =>
+      mem::set_current(prev)
+      --|
+   sa = tls::server_session_new(sc) | _ | _e =>
+      mem::set_current(prev)
+      --|
+   buf = mem::zero_buf(4096)
+   inter_ok' = <+>
+   // Complete handshake on A
+   0.. @
+      na = Int(libc::read(cfd_a, &buf, 4096))
+      na !> 0 | (inter_ok' = <->; -->)
+      pa = {256}
+      noa = {4096}
+      rca = tls::session_feed(sa, &buf, na, pa, noa)
+      flush_out(cfd_a, noa)
+      rca < 0 | (inter_ok' = <->; -->)
+      rca == 1 | -->
+
+   // Now accept and complete handshake on B while A is open
+   cfd_b = net::tcp_accept(lfd) | _ | _e =>
+      mem::set_current(prev)
+      --|
+   sb = tls::server_session_new(sc) | _ | _e =>
+      mem::set_current(prev)
+      --|
+   0.. @
+      nb = Int(libc::read(cfd_b, &buf, 4096))
+      nb !> 0 | (inter_ok' = <->; -->)
+      pb = {256}
+      nob = {4096}
+      rcb = tls::session_feed(sb, &buf, nb, pb, nob)
+      flush_out(cfd_b, nob)
+      rcb < 0 | (inter_ok' = <->; -->)
+      rcb == 1 | -->
+
+   // Echo 1 message on A
+   na1 = Int(libc::read(cfd_a, &buf, 4096))
+   pa1 = {256}
+   noa1 = {256}
+   rca1 = tls::session_feed(sa, &buf, na1, pa1, noa1)
+   (rca1 < 0 || ?pa1 == 0) | inter_ok' = <->
+   ma1 = +pa1
+   ea1 = {512}
+   _ea1 = tls::session_encrypt(sa, &ma1, ?ma1, ea1)
+   flush_out(cfd_a, ea1)
+
+   // Echo 1 message on B
+   nb1 = Int(libc::read(cfd_b, &buf, 4096))
+   pb1 = {256}
+   nob1 = {256}
+   rcb1 = tls::session_feed(sb, &buf, nb1, pb1, nob1)
+   (rcb1 < 0 || ?pb1 == 0) | inter_ok' = <->
+   mb1 = +pb1
+   eb1 = {512}
+   _eb1 = tls::session_encrypt(sb, &mb1, ?mb1, eb1)
+   flush_out(cfd_b, eb1)
+
+   // Free A while B stays open
+   tls::session_free(sa)
+   libc::close(cfd_a)
+
+   // Echo second message on B (must remain valid after A is freed!)
+   nb2 = Int(libc::read(cfd_b, &buf, 4096))
+   pb2 = {256}
+   nob2 = {256}
+   rcb2 = tls::session_feed(sb, &buf, nb2, pb2, nob2)
+   (rcb2 < 0 || ?pb2 == 0) | inter_ok' = <->
+   mb2 = +pb2
+   eb2 = {512}
+   _eb2 = tls::session_encrypt(sb, &mb2, ?mb2, eb2)
+   flush_out(cfd_b, eb2)
+
+   tls::session_free(sb)
+   libc::close(cfd_b)
+
+   io::out("fail_ok: ${ok_str(fail_ok)}")
+   io::out("churn_ok: ${ok_str(churn_ok')} delta=${churn_delta}")
+   io::out("partial_ok: ${ok_str(partial_ok)}")
+   io::out("echo_ok: ${ok_str(echo_ok)} delta=${echo_delta}")
+   io::out("interleaved_ok: ${ok_str(inter_ok')}")
+
+   mem::set_current(prev)
+   mem::destroy(scratch)
+   libc::close(lfd)
+
+run: () => ()
+run = !=>
+   alpns = String{}()
+   alpns += "http/1.1"
+   sc = tls::server_ctx_from_pem(TEST_CERT, TEST_KEY, alpns)
+      | _
+      | err =>
+         io::out("server_ctx failed: ${err}")
+         --|
+
+   port = 18447
+   lfd = net::tcp_listen(port, 16)
+      | _
+      | err =>
+         io::out("listen failed: ${err}")
+         --|
+
+   pid = os::fork!
+   pid == 0
+      |
+         run_server_proc(lfd, sc)
+         libc::exit(0i32)
+
+   libc::close(lfd)
+   // Phase 1: 6 sequential handshakes
+   6 @
+      _ok = run_client_echo(port, "ping", 1)
+
+   // Phase 2: partial records
+   _ok_p = run_client_echo(port, "partial-record-check", 1)
+
+   // Phase 3: 16x 16 KiB echoes on one session
+   big = make_payload(16384)
+   _ok_e = run_client_echo(port, big, 16)
+
+   // Phase 4: 2 interleaved clients (connect A, connect B, echo A, echo B, close A, echo B again)
+   cfg = tls::default_config! $> tls::with_verify(<->) $> tls::with_alpn("http/1.1")
+   ca = tls::connect_with("127.0.0.1", port, cfg) | _ | e =>
+      io::out("ca err: ${e}")
+      --|
+   cb = tls::connect_with("127.0.0.1", port, cfg) | _ | e =>
+      io::out("cb err: ${e}")
+      --|
+   _wa = tls::write(ca, "from-A")
+   ra = tls::read(ca, 64) | _ | ""
+   _wb1 = tls::write(cb, "from-B-1")
+   rb1 = tls::read(cb, 64) | _ | ""
+   tls::close(ca)
+   // Now A has been freed on the server; B must still work!
+   _wb2 = tls::write(cb, "from-B-2")
+   rb2 = tls::read(cb, 64) | _ | ""
+   tls::close(cb)
+
+   st' = 0i32
+   _wp = libc::waitpid(i32(pid), &st', 0i32)
+   io::out("client_ab: ${ra}/${rb1}/${rb2}")
+
+run!
