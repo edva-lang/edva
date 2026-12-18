@@ -93,3 +93,32 @@ All floating-point intrinsics require `Float` (`f64`), `f32`, or homogeneous SIM
 | `%memset(dst, val, n)` | `dst: Addr`, `val: Int`, `n: Int` | `Addr` (`dst`) | `@llvm.memset` | Fills `n` bytes at `dst` with `u8(val)` |
 | `%ptrmask(ptr, mask)` | `ptr: Addr`, `mask: Int` | `Addr` | `@llvm.ptrmask` | Masks pointer bits while preserving LLVM pointer provenance |
 | `%to_str(x)` | `Int`, `i8`..`u64`, `Float`, `f32`, `Rune`, `String` | `String` | Runtime arena format | Formats scalar into arena `String` (`E3105` on composites); backs `"${expr}"` |
+
+## Hardware cryptography and CPU feature detection
+
+The 128-bit hardware crypto intrinsics operate on `(u64, u64)` block tuples (two little-endian 64-bit lanes lowered to `<2 x i64>`). Any function that emits an AES-NI or PCLMULQDQ intrinsic automatically receives the corresponding LLVM `"target-features"` attribute (`+aes` / `+pclmul`), preventing LLVM from inlining hardware instructions into unguarded callers. Always guard calls with `#arch` and `%cpu_has(...)` and provide a portable software fallback.
+
+| Intrinsic | Argument Types | Return Type | LLVM Lowering | Semantics |
+|---|---|---|---|---|
+| `%cpu_has(feat)` | `String` literal (`"aes"`, `"pclmul"`, `"sse4.2"`, `"avx"`, `"avx2"`, `"sha"`, `"neon"`) | `<>` | Inline `cpuid` (x86_64) / `getauxval` (Linux aarch64) | Runtime CPU feature check (`<->` on unsupported targets or unknown features) |
+| `%aesenc(state, rkey)` | `(u64, u64)`, `(u64, u64)` | `(u64, u64)` | `@llvm.x86.aesni.aesenc` | One AES encryption round (`ShiftRows` + `SubBytes` + `MixColumns` + `AddRoundKey`) |
+| `%aesenclast(state, rkey)` | `(u64, u64)`, `(u64, u64)` | `(u64, u64)` | `@llvm.x86.aesni.aesenclast` | Final AES encryption round (no `MixColumns`) |
+| `%aesdec(state, rkey)` | `(u64, u64)`, `(u64, u64)` | `(u64, u64)` | `@llvm.x86.aesni.aesdec` | One AES decryption round (`InvShiftRows` + `InvSubBytes` + `InvMixColumns` + `AddRoundKey`) |
+| `%aesdeclast(state, rkey)` | `(u64, u64)`, `(u64, u64)` | `(u64, u64)` | `@llvm.x86.aesni.aesdeclast` | Final AES decryption round (no `InvMixColumns`) |
+| `%aesimc(rkey)` | `(u64, u64)` | `(u64, u64)` | `@llvm.x86.aesni.aesimc` | Applies `InvMixColumns` to a round key for Equivalent Inverse Cipher decryption |
+| `%aeskeygenassist(state, rcon)` | `(u64, u64)`, `Int` literal (`u8` imm) | `(u64, u64)` | `@llvm.x86.aesni.aeskeygenassist` | AES round-key expansion helper with 8-bit immediate round constant `rcon` |
+| `%pclmulqdq(a, b, imm)` | `(u64, u64)`, `(u64, u64)`, `Int` literal (`u8` imm) | `(u64, u64)` | `@llvm.x86.pclmulqdq` | Carryless 64×64→128-bit polynomial multiplication (`imm`: bit 0 selects lane of `a`, bit 4 selects lane of `b`) |
+
+```edva
+#type Block (u64, u64)
+
+encrypt_fast: Block, Block, Block => Block
+encrypt_fast = pt, k0, k1 =>
+   s = Block(pt.0 .^. k0.0, pt.1 .^. k0.1)
+   %aesenclast(s, k1)
+
+// Guard hardware kernel with runtime feature check:
+out = (#arch == "x86_64" && %cpu_has("aes"))
+   | encrypt_fast(pt, k0, k1)
+   | encrypt_software(pt, k0, k1)
+```

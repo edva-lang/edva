@@ -300,7 +300,8 @@ field_names = #param T, rec =>
   pointer `&b`, set active length `?b = n`.
 - **Intrinsics (`%`)**: `%min`, `%max`, `%clamp`, `%abs`, `%sqrt`, `%uadd_sat`, `%usub_sat`, `%sum`,
   `%prod`, `%dot`, `%popcount`, `%ctlz`, `%cttz`, `%bswap`, `%memcpy`, `%memmove`, `%memset`,
-  `%to_str`.
+  `%to_str`, `%cpu_has`, `%aesenc`, `%aesenclast`, `%aesdec`, `%aesdeclast`, `%aesimc`,
+  `%aeskeygenassist`, `%pclmulqdq`.
 - **Raw Memory & FFI**: `@[addr Type]` loads `Type` from `addr: Addr`; `@[addr] = val` stores `val`;
   `#foreign("c")` binds C ABI symbols; `#export` exposes Edva functions to C or WebAssembly hosts.
 
