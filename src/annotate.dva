@@ -5541,7 +5541,7 @@ is_known_intrinsic = ["%min", "%max", "%clamp", "%abs", "%shuffle",
   "%fmuladd", "%memcpy", "%memmove", "%memset", "%ptrmask", "%bitcast",
   "%to_str",
   "%aesenc", "%aesenclast", "%aesdec", "%aesdeclast", "%aesimc",
-  "%aeskeygenassist", "%pclmulqdq", "%cpu_has",
+  "%aeskeygenassist", "%pclmulqdq", "%cpu_has", "%target_feature",
   "%umulh", "%aesenc_into", "%aesenclast_into", "%pclmulqdq_into"]
 
 expected_intrinsic_nargs: String => Int
@@ -5549,7 +5549,7 @@ expected_intrinsic_nargs =
    ["%abs", "%all", "%any", "%sum", "%prod", "%sqrt",
      "%floor", "%ceil", "%trunc", "%round",
      "%popcount", "%clz", "%ctz", "%bswap", "%bitreverse",
-     "%sin", "%cos", "%exp2", "%log2", "%to_str", "%aesimc", "%cpu_has"] 1
+     "%sin", "%cos", "%exp2", "%log2", "%to_str", "%aesimc", "%cpu_has", "%target_feature"] 1
    ["%min", "%max", "%dot", "%copysign", "%rotl", "%rotr",
      "%pow", "%uadd_sat", "%usub_sat", "%ptrmask", "%bitcast",
      "%aesenc", "%aesenclast", "%aesdec", "%aesdeclast", "%aeskeygenassist",
@@ -5704,6 +5704,9 @@ compute_intrinsic_ret_ut = ctx, name, args, a0, a1, a2 =>
       ["%cpu_has"]
          check_intrin_arg(ctx, name, is_str_ut(ctx, a0.ut))
          unify::prim_flag!
+      ["%target_feature"]
+         check_intrin_arg(ctx, name, is_str_ut(ctx, a0.ut))
+         unify::prim_unit!
       ["%aesimc"]
          check_intrin_arg(ctx, name, is_u64x2_rec(ctx, a0.ut))
          a0.ut

@@ -2064,8 +2064,14 @@ codegen_array_vector_op = cg, op, lhs_val, lhs_arr, rhs_val, rhs_arr, meta =>
    res = codegen_array_vec_apply(cg, op, l_vec, r_vec, elem_llvm, elem_vt,
      count)
    i64t = LLVMInt64Type!
-   result_ptr = codegen_call_arena_alloc(cg,
-     LLVMConstInt(i64t, total_bytes, 0), "arr.alloc")
+   use_stack = types::g.stack_alloc_next && cg.in_fn &&
+     cg.in_restore_scope == 0
+   result_ptr = use_stack
+      |
+         types::g.stack_alloc_next = <->
+         types::hoisted_alloca(cg, vec_ty, "arr.salloc")
+      | codegen_call_arena_alloc(cg,
+          LLVMConstInt(i64t, total_bytes, 0), "arr.alloc")
    bc_res = LLVMBuildPointerCast(cg.builder, result_ptr, arr_ptr_ty,
      "arr.res.bc")
    st = LLVMBuildStore(cg.builder, res, bc_res)
@@ -6333,15 +6339,23 @@ codegen_typed_eval_bin_nonflat: types::Cg, ast::BinaryOp, tast::TypedExpr,
 codegen_typed_eval_bin_nonflat = cg, op, lhs, rhs, ut, ti =>
    want_nf_sa = types::g.stack_alloc_next
    is_str_consume_op = op [Eq, NotEq, Add]
-   l_sa = is_str_consume_op && is_temp_stack_call(cg, lhs) &&
-     types::is_str_vt(types::vt_from_ti_cg(cg, lhs.ti))
+   is_rec_consume_op = op [Add, Sub, Mul, Div, Mod, BitXor, BitAnd, BitOr,
+     Shl, Shr, Eq, NotEq, Lt, Gt, NotLt, NotGt]
+   lhs_vt_pre = types::vt_from_ti_cg(cg, lhs.ti)
+   rhs_vt_pre = types::vt_from_ti_cg(cg, rhs.ti)
+   l_rec_sa = is_rec_consume_op && types::is_record_vt(lhs_vt_pre) &&
+     !types::is_slice_vt(lhs_vt_pre) && (lhs.kind [Bin, Call, Record, Unary])
+   r_rec_sa = is_rec_consume_op && types::is_record_vt(rhs_vt_pre) &&
+     !types::is_slice_vt(rhs_vt_pre) && (rhs.kind [Bin, Call, Record, Unary])
+   l_sa = l_rec_sa || (is_str_consume_op && is_temp_stack_call(cg, lhs) &&
+     types::is_str_vt(lhs_vt_pre))
    types::g.stack_alloc_next = l_sa
    lv' = main::codegen_typed_eval(cg, lhs)
    types::g.stack_alloc_next = <->
    l_rt' = cg.last_rt
    l_fvts' = cg.last_fvts
-   r_sa = is_str_consume_op && is_temp_stack_call(cg, rhs) &&
-     types::is_str_vt(types::vt_from_ti_cg(cg, rhs.ti))
+   r_sa = r_rec_sa || (is_str_consume_op && is_temp_stack_call(cg, rhs) &&
+     types::is_str_vt(rhs_vt_pre))
    types::g.stack_alloc_next = r_sa
    rv' = main::codegen_typed_eval(cg, rhs)
    types::g.stack_alloc_next = <->
@@ -6378,9 +6392,13 @@ codegen_typed_eval_bin_nonflat = cg, op, lhs, rhs, ut, ti =>
                      is_arr_arith = (lhs_num || rhs_num) &&
                        !is_cmp_op
                      is_arr_arith
-                        | codegen_emit_array_arith(cg, op,
-                          (lv'.0, lv'.1, l_rt', l_fvts', lhs_num),
-                          (rv'.0, rv'.1, r_rt', r_fvts', rhs_num))
+                        |
+                           types::g.stack_alloc_next = want_nf_sa
+                           aa_res = codegen_emit_array_arith(cg, op,
+                             (lv'.0, lv'.1, l_rt', l_fvts', lhs_num),
+                             (rv'.0, rv'.1, r_rt', r_fvts', rhs_num))
+                           types::g.stack_alloc_next = <->
+                           aa_res
                         |
                            (op [Add]) && l_is_str |
                               (types::g.stack_alloc_next = want_nf_sa)
@@ -8303,8 +8321,12 @@ codegen_typed_eval_call = cg, fname, ftarget, args, ti =>
                      is_special
                         |
                            is_intrinsic
-                              | codegen_typed_eval_intrinsic(cg, fname,
-                                args, ti)
+                              |
+                                 types::g.stack_alloc_next = want_call_stack
+                                 ir_res = codegen_typed_eval_intrinsic(cg,
+                                   fname, args, ti)
+                                 types::g.stack_alloc_next = <->
+                                 ir_res
                               |
                                  fname == "Error"
                                     | codegen_typed_eval_error_construct(cg,
@@ -8440,8 +8462,14 @@ store_rec_vec = cg, vec_val, ret_ti, elem_llvm, elem_vt, count =>
          align = elem_byte_size(elem_vt)
          total_bytes = elem_byte_size(elem_vt) * count
          i64t = LLVMInt64Type!
-         result_ptr = codegen_call_arena_alloc(cg,
-           LLVMConstInt(i64t, total_bytes, 0), "vec.alloc")
+         use_stack = types::g.stack_alloc_next && cg.in_fn &&
+           cg.in_restore_scope == 0
+         result_ptr = use_stack
+            |
+               types::g.stack_alloc_next = <->
+               types::hoisted_alloca(cg, vec_ty, "vec.salloc")
+            | codegen_call_arena_alloc(cg,
+                LLVMConstInt(i64t, total_bytes, 0), "vec.alloc")
          bc_res = LLVMBuildPointerCast(cg.builder, result_ptr,
            arr_ptr_ty, "vec.res.bc")
          st = LLVMBuildStore(cg.builder, vec_val, bc_res)
@@ -9046,13 +9074,47 @@ codegen_eval_bitcast = cg, ev, src_ti, dst_ti =>
 codegen_typed_eval_intrinsic: types::Cg, String, tast::TypedExprs,
   ast::TypeInfo => (Addr, ast::ValueType)
 codegen_typed_eval_intrinsic = cg, fname, args, ti =>
+   want_intrin_sa = types::g.stack_alloc_next
+   types::g.stack_alloc_next = <->
    nargs = ?args
-   ev0 = nargs > 0 | main::codegen_typed_eval(cg, args(0).expect("missing args")) |
-      (LLVMConstInt(LLVMInt64Type!, 0, 0), ast::ValueType(Unknown))
-   ev1 = nargs > 1 | main::codegen_typed_eval(cg, args(1).expect("missing args")) |
-      (LLVMConstInt(LLVMInt64Type!, 0, 0), ast::ValueType(Unknown))
-   ev2 = nargs > 2 | main::codegen_typed_eval(cg, args(2).expect("missing args")) |
-      (LLVMConstInt(LLVMInt64Type!, 0, 0), ast::ValueType(Unknown))
+   is_vec_read_intrin = fname ["%rotl", "%rotr", "%shuffle", "%bitcast",
+     "%bswap", "%min", "%max", "%clamp", "%abs", "%sum", "%prod", "%dot",
+     "%all", "%any", "%aesenc", "%aesenclast", "%aesdec", "%aesdeclast",
+     "%aesimc", "%aeskeygenassist", "%pclmulqdq"]
+   ev0 = nargs > 0
+      |
+         a0 = args(0).expect("missing args")
+         a0_vt = types::vt_from_ti_cg(cg, a0.ti)
+         a0_sa = is_vec_read_intrin && types::is_record_vt(a0_vt) &&
+           !types::is_slice_vt(a0_vt) && (a0.kind [Bin, Call, Record, Unary])
+         types::g.stack_alloc_next = a0_sa
+         r0 = main::codegen_typed_eval(cg, a0)
+         types::g.stack_alloc_next = <->
+         r0
+      | (LLVMConstInt(LLVMInt64Type!, 0, 0), ast::ValueType(Unknown))
+   ev1 = nargs > 1
+      |
+         a1 = args(1).expect("missing args")
+         a1_vt = types::vt_from_ti_cg(cg, a1.ti)
+         a1_sa = is_vec_read_intrin && types::is_record_vt(a1_vt) &&
+           !types::is_slice_vt(a1_vt) && (a1.kind [Bin, Call, Record, Unary])
+         types::g.stack_alloc_next = a1_sa
+         r1 = main::codegen_typed_eval(cg, a1)
+         types::g.stack_alloc_next = <->
+         r1
+      | (LLVMConstInt(LLVMInt64Type!, 0, 0), ast::ValueType(Unknown))
+   ev2 = nargs > 2
+      |
+         a2 = args(2).expect("missing args")
+         a2_vt = types::vt_from_ti_cg(cg, a2.ti)
+         a2_sa = is_vec_read_intrin && types::is_record_vt(a2_vt) &&
+           !types::is_slice_vt(a2_vt) && (a2.kind [Bin, Call, Record, Unary])
+         types::g.stack_alloc_next = a2_sa
+         r2 = main::codegen_typed_eval(cg, a2)
+         types::g.stack_alloc_next = <->
+         r2
+      | (LLVMConstInt(LLVMInt64Type!, 0, 0), ast::ValueType(Unknown))
+   types::g.stack_alloc_next = want_intrin_sa
    ti0 = nargs > 0 | (args(0).expect("missing args")).ti |
       ast::TypeInfo(Prim, ast::ValueType(Unknown))
    ti1 = nargs > 1 | (args(1).expect("missing args")).ti |
@@ -9198,6 +9260,8 @@ codegen_typed_eval_intrinsic = cg, fname, args, ti =>
          (res, ev0.1)
       ["%cpu_has"]
          codegen_eval_cpu_has(cg, args)
+      ["%target_feature"]
+         codegen_eval_target_feature(cg, args)
       ["%umulh"]
          i64t = LLVMInt64Type!
          i128t = LLVMInt128Type!
@@ -9231,6 +9295,29 @@ add_fn_target_feature = cg, feat =>
    LLVMRemoveStringAttributeAtIndex(fn, -1, "target-features", 15)
    attr = LLVMCreateStringAttribute(LLVMGetGlobalContext!, "target-features", 15, types::g.cur_feat_str, ?types::g.cur_feat_str)
    LLVMAddAttributeAtIndex(fn, -1, attr)
+
+codegen_eval_target_feature: types::Cg, tast::TypedExprs => (Addr, ast::ValueType)
+codegen_eval_target_feature = cg, args =>
+   i64t = LLVMInt64Type!
+   feat = ?args > 0
+      |
+         a0 = args(0).expect("missing args")
+         a0.kind [LitStr s] s | ""
+      | ""
+   triple = cg.opts.target_triple
+   is_x86_64 = str::starts_with(triple, "x86_64")
+   is_x86_64
+      |
+         llvm_feat = feat
+            ["avx2"]   "+avx2"
+            ["avx"]    "+avx"
+            ["sse4.2"] "+sse4.2"
+            ["aes"]    "+aes"
+            ["pclmul"] "+pclmul"
+            ["sha"]    "+sha"
+            | ""
+         llvm_feat != "" | add_fn_target_feature(cg, llvm_feat)
+   (LLVMConstInt(i64t, 0, 0), ast::ValueType(Unit))
 
 codegen_eval_cpu_has: types::Cg, tast::TypedExprs => (Addr, ast::ValueType)
 codegen_eval_cpu_has = cg, args =>

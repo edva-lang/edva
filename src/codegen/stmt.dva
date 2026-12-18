@@ -7209,14 +7209,16 @@ callee_param_only_projects = cg, fname, param_idx =>
 
 is_known_rec_non_esc_callee: String, Int => <>
 is_known_rec_non_esc_callee = fname, param_idx =>
-   fname ["%aesenc_into", "%aesenclast_into", "%pclmulqdq_into"]
-      | param_idx [0, 1, 2]
-      | fname ["%aesenc", "%aesenclast", "%pclmulqdq", "%memcpy", "%memmove",
-         "mem::copy", "mem::move"]
-         | param_idx [0, 1]
-         | fname ["%memset", "mem::zero", "mem::set"]
-            | param_idx == 0
-            | <->
+   fname
+      ["%aesenc_into", "%aesenclast_into", "%pclmulqdq_into",
+        "%shuffle", "%clamp", "%fma", "%fmuladd"] param_idx [0, 1, 2]
+      ["%aesenc", "%aesenclast", "%aesdec", "%aesdeclast",
+        "%aeskeygenassist", "%pclmulqdq", "%memcpy", "%memmove",
+        "%rotl", "%rotr", "%bitcast", "%min", "%max", "%dot",
+        "mem::copy", "mem::move"] param_idx [0, 1]
+      ["%memset", "%aesimc", "%bswap", "%abs", "%sum", "%prod",
+        "%all", "%any", "mem::zero", "mem::set"] param_idx == 0
+      | <->
 
 callee_param_rec_non_esc: types::Cg, String, Int => <>
 callee_param_rec_non_esc = cg, fname, param_idx =>
@@ -7301,7 +7303,11 @@ rec_var_safe_expr = cg, name, te, in_mem =>
       [Var v] (v.0 == name | in_mem | <+>)
       [Unary u]
          u.0 [AddrOf] !typed_refs_name(u.1, name) | rec_var_safe_expr(cg, name, u.1, <->)
-      [Bin b] rec_var_safe_expr(cg, name, b.1, <->) && rec_var_safe_expr(cg, name, b.2, <->)
+      [Bin b]
+         bin_reads = b.0 [Add, Sub, Mul, Div, Mod, BitXor, BitAnd, BitOr,
+           Shl, Shr, Eq, NotEq, Lt, Gt, NotLt, NotGt]
+         rec_var_safe_expr(cg, name, b.1, bin_reads) &&
+           rec_var_safe_expr(cg, name, b.2, bin_reads)
       [Index ix] rec_var_safe_expr(cg, name, ix.0, <->) && rec_var_safe_expr(cg, name, ix.1, <->)
       [Call c]
          rec_ok = c.1 | r => rec_var_safe_expr(cg, name, r, <->) | <+>
@@ -7395,6 +7401,13 @@ rec_var_non_escaping = cg, name =>
       | fn_body =>
          count_var_assigns(name, fn_body) == 1 &&
            rec_var_safe_expr(cg, name, fn_body, <->)
+      | <->
+
+rec_var_mut_non_escaping: types::Cg, String => <>
+rec_var_mut_non_escaping = cg, name =>
+   types::g.current_fn_body
+      | fn_body =>
+         rec_var_safe_expr(cg, name, fn_body, <->)
       | <->
 
 call_is_arena_restore_op: types::Cg, String => <>
@@ -8902,13 +8915,18 @@ codegen_typed_eval_assign = cg, name, mut, cmp, glob, len, val, ti, new_local =>
                val_is_niche_rec = val_niche.0 && (val_niche.2 [Record]) &&
                  (val.kind [RamConstruct, Choice, Call]) &&
                  !(val.kind [Call c] types::fn_uses_c_ret_abi(cg, c.0) | <->)
-               val_is_plain_rec = (val.kind [Record, Call, Choice]) &&
+               val_is_plain_rec = (val.kind [Record, Call, Choice, Bin, Unary]) &&
                  !(val.kind [Call c] types::fn_uses_c_ret_abi(cg, c.0) | <->) &&
                  types::is_record_vt(val_vt_pre) && !types::is_slice_vt(val_vt_pre)
-               can_stack_rec = is_fresh && !mut && !is_glob && cg.in_fn &&
-                 cg.in_restore_scope == 0 &&
+               can_stack_rec_imm = is_fresh && !mut &&
                  (val_is_plain_rec || val_is_niche_rec) &&
                  rec_var_non_escaping(cg, name)
+               can_stack_rec_mut = mut && val_is_plain_rec &&
+                 (val.kind [Record, Bin, Call]) &&
+                 rec_var_mut_non_escaping(cg, name)
+               can_stack_rec = !is_glob && cg.in_fn &&
+                 cg.in_restore_scope == 0 &&
+                 (can_stack_rec_imm || can_stack_rec_mut)
                b_info = (is_fresh && !mut && !is_glob && cg.in_fn &&
                  ?cg.cycle_breaks == 0 && cg.in_restore_scope == 0 &&
                  (val.kind [BuilderNew]))

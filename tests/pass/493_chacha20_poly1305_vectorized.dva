@@ -1,0 +1,110 @@
+#use crypto
+#use hex
+#use io
+#use test
+
+payload: Int, Int => String
+payload = n, seed =>
+   b = {n}
+   n @ i => b += (i * 37 + seed) .&. 255
+   +b
+
+flip_byte: String, Int => String
+flip_byte = s, idx =>
+   b = {?s}
+   s @ c, i =>
+      b += (i == idx | (c .^. 1) .&. 255 | c .&. 255)
+   +b
+
+run: () => ()
+run = !=>
+   // 1. RFC 8439 Section 2.3.2 — ChaCha20 block function
+   k_232 = hex::decode(
+     "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f") | _ | _e => ""
+   n_232 = hex::decode("000000090000004a00000000") | _ | _e => ""
+   blk_232 = crypto::chacha20_block(k_232, 1, n_232) | _ | _e => ""
+   test::eq(hex::encode(blk_232),
+     "10f1e7e4d13b5915500fdd1fa32071c4c7d1f4c733c068030422aa9ac3d46c4ed2826446079faa0914c2d705d98b02a2b5129cd1de164eb9cbd083e8a2503c4e",
+     "RFC 8439 2.3.2 ChaCha20 block")
+
+   // 2. RFC 8439 Section 2.4.2 — ChaCha20 encryption (114 bytes, partial block)
+   n_242 = hex::decode("000000000000004a00000000") | _ | _e => ""
+   pt_242 = "Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it."
+   ct_242 = crypto::chacha20_xor(k_232, n_242, 1, pt_242) | _ | _e => ""
+   test::eq(hex::encode(ct_242),
+     "6e2e359a2568f98041ba0728dd0d6981e97e7aec1d4360c20a27afccfd9fae0bf91b65c5524733ab8f593dabcd62b3571639d624e65152ab8f530c359f0861d807ca0dbf500d6a6156a38e088a22b65e52bc514d16ccf806818ce91ab77937365af90bbf74a35be6b40b8eedf2785e42874d",
+     "RFC 8439 2.4.2 ChaCha20 xor")
+   dec_242 = crypto::chacha20_xor(k_232, n_242, 1, ct_242) | _ | _e => ""
+   test::eq(dec_242, pt_242, "RFC 8439 2.4.2 ChaCha20 roundtrip")
+
+   // 3. RFC 8439 Section 2.5.2 — Poly1305
+   k_252 = hex::decode(
+     "85d6be7857556d337f4452fe42d506a80103808afb0db2fd4abff6af4149f51b") | _ | _e => ""
+   tag_252 = crypto::poly1305_hex(k_252, "Cryptographic Forum Research Group") | _ | _e => ""
+   test::eq(tag_252, "a8061dc1305136c6c22b8baf0c0127a9", "RFC 8439 2.5.2 Poly1305")
+
+   // 4. RFC 8439 Section 2.8.2 — AEAD ChaCha20-Poly1305
+   k_282 = hex::decode(
+     "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f") | _ | _e => ""
+   n_282 = hex::decode("070000004041424344454647") | _ | _e => ""
+   aad_282 = hex::decode("50515253c0c1c2c3c4c5c6c7") | _ | _e => ""
+   sealed_282 = crypto::aead_seal(k_282, n_282, aad_282, pt_242) | _ | _e => ""
+   exp_282 = "d31a8d34648e60db7b86afbc53ef7ec2a4aded51296e08fea9e2b5a736ee62d63dbea45e8ca9671282fafb69da92728b1a71de0a9e060b2905d6a5b67ecd3b3692ddbd7f2d778b8c9803aee328091b58fab324e4fad675945585808b4831d7bc3ff4def08e4b7a9de576d26586cec64b61161ae10b594f09e26a7e902ecbd0600691"
+   test::eq(hex::encode(sealed_282), exp_282, "RFC 8439 2.8.2 AEAD seal")
+   open_282 = crypto::aead_open(k_282, n_282, aad_282, sealed_282) | _ | _e => ""
+   test::eq(open_282, pt_242, "RFC 8439 2.8.2 AEAD open")
+
+   // 5. Backend interoperability: chacha20_xor (AVX2 >= 128 B / V4 < 128 B) vs chacha20_block (V4)
+   zeros_577 = {577}
+   577 @
+      zeros_577 += 0
+   zstr = +zeros_577
+   ks_xor = crypto::chacha20_xor(k_282, n_282, 7, zstr) | _ | _e => ""
+   ks_blk_b = {640}
+   10 @ bi =>
+      b = crypto::chacha20_block(k_282, 7 + bi, n_282) | _ | _e => ""
+      ks_blk_b += b
+   ks_blk = (+ks_blk_b)(0..577)
+   test::eq(ks_xor, ks_blk, "chacha20_xor matches concatenated chacha20_block across 577 B")
+
+   // 6. Partial block & boundary sweep (0..4096 B) + varying AAD lengths
+   sizes = Int{}(0, 1, 7, 8, 15, 16, 17, 31, 32, 63, 64, 65, 127, 128, 129,
+     191, 192, 255, 256, 257, 384, 511, 512, 513, 1024, 4096)
+   aad_lens = Int{}(0, 1, 5, 15, 16, 17, 33)
+   all_ok' = <+>
+   sizes @ sz, si =>
+      pt = payload(sz, si + 3)
+      aad = payload(aad_lens(si % ?aad_lens).expect("aad_len"), si + 11)
+      s_res = crypto::aead_seal(k_282, n_282, aad, pt)
+      s_res
+         | sealed =>
+            ?sealed != sz + 16 | all_ok' = <->
+            o_res = crypto::aead_open(k_282, n_282, aad, sealed)
+            o_res
+               | opened =>
+                  opened != pt | all_ok' = <->
+               | _e => all_ok' = <->
+         | _e => all_ok' = <->
+   test::ok(all_ok', "AEAD boundary & partial-block sweep")
+
+   // 7. Invalid tags, tampered ciphertext, tampered AAD, short inputs, bad key/nonce
+   msg_300 = payload(300, 19)
+   aad_5 = payload(5, 23)
+   sealed_300 = crypto::aead_seal(k_282, n_282, aad_5, msg_300) | _ | _e => ""
+   bad_tag_first = crypto::aead_open(k_282, n_282, aad_5, flip_byte(sealed_300, 300)) | _v => <-> | _e => <+>
+   bad_tag_last = crypto::aead_open(k_282, n_282, aad_5, flip_byte(sealed_300, 315)) | _v => <-> | _e => <+>
+   bad_ct = crypto::aead_open(k_282, n_282, aad_5, flip_byte(sealed_300, 137)) | _v => <-> | _e => <+>
+   bad_aad = crypto::aead_open(k_282, n_282, flip_byte(aad_5, 2), sealed_300) | _v => <-> | _e => <+>
+   bad_key = crypto::aead_open(flip_byte(k_282, 0), n_282, aad_5, sealed_300) | _v => <-> | _e => <+>
+   bad_nonce = crypto::aead_open(k_282, flip_byte(n_282, 11), aad_5, sealed_300) | _v => <-> | _e => <+>
+   short_0 = crypto::aead_open(k_282, n_282, aad_5, "") | _v => <-> | _e => <+>
+   short_15 = crypto::aead_open(k_282, n_282, aad_5, payload(15, 1)) | _v => <-> | _e => <+>
+   bad_klen = crypto::aead_seal(payload(16, 1), n_282, aad_5, msg_300) | _v => <-> | _e => <+>
+   bad_nlen = crypto::aead_seal(k_282, payload(8, 1), aad_5, msg_300) | _v => <-> | _e => <+>
+   test::ok(bad_tag_first && bad_tag_last && bad_ct && bad_aad && bad_key && bad_nonce &&
+     short_0 && short_15 && bad_klen && bad_nlen, "AEAD error & tamper rejection")
+
+   test::summary!
+   io::out("chacha20-poly1305-vectorized-ok")
+
+run!

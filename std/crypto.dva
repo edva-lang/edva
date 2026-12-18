@@ -586,24 +586,482 @@ pbkdf2_sha256 = password, salt, iterations, dk_len =>
 
 #private
 
-chacha_qr: Int{}, Int, Int, Int, Int => ()
-chacha_qr = s, a, b, c, d =>
-   va' = s(a).expect("missing s")
-   vb' = s(b).expect("missing s")
-   vc' = s(c).expect("missing s")
-   vd' = s(d).expect("missing s")
-   va' = mask32(va' + vb')
-   vd' = rotl32(vd' .^. va', 16)
-   vc' = mask32(vc' + vd')
-   vb' = rotl32(vb' .^. vc', 12)
-   va' = mask32(va' + vb')
-   vd' = rotl32(vd' .^. va', 8)
-   vc' = mask32(vc' + vd')
-   vb' = rotl32(vb' .^. vc', 7)
-   s(a) = va' !| _
-   s(b) = vb' !| _
-   s(c) = vc' !| _
-   s(d) = vd' !| _
+#type(packed) ChaChaKey (k0: u32, k1: u32, k2: u32, k3: u32, k4: u32, k5: u32, k6: u32, k7: u32)
+#type(packed) ChaChaNonce (n0: u32, n1: u32, n2: u32)
+#type(packed) U64x2 (lo: u64, hi: u64)
+#type(packed) Block64 (a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64, a7: u64)
+#type V4 (u32, u32, u32, u32)
+#type V8 (u32, u32, u32, u32, u32, u32, u32, u32)
+#type Poly1305State (r0: u64, r1: u64, s1: u64, pad0: u64, pad1: u64, h0: u64, h1: u64, h2: u64)
+
+chacha20_block_raw: Addr, u32, Addr, Addr => ()
+chacha20_block_raw = key_p, ctr, nonce_p, out_p =>
+   k = ChaChaKey(0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32)
+   n = ChaChaNonce(0u32, 0u32, 0u32)
+   mem::copy(&k, key_p, 32)
+   mem::copy(&n, nonce_p, 12)
+   x0' = V4(0x61707865u32, 0x3320646eu32, 0x79622d32u32, 0x6b206574u32)
+   x1' = V4(k.k0, k.k1, k.k2, k.k3)
+   x2' = V4(k.k4, k.k5, k.k6, k.k7)
+   x3' = V4(ctr, n.n0, n.n1, n.n2)
+   10 @
+      x0' = x0' + x1'; x3' = %rotl(x3' .^. x0', 16u32)
+      x2' = x2' + x3'; x1' = %rotl(x1' .^. x2', 12u32)
+      x0' = x0' + x1'; x3' = %rotl(x3' .^. x0', 8u32)
+      x2' = x2' + x3'; x1' = %rotl(x1' .^. x2', 7u32)
+      x1' = %shuffle(x1', (1, 2, 3, 0))
+      x2' = %shuffle(x2', (2, 3, 0, 1))
+      x3' = %shuffle(x3', (3, 0, 1, 2))
+      x0' = x0' + x1'; x3' = %rotl(x3' .^. x0', 16u32)
+      x2' = x2' + x3'; x1' = %rotl(x1' .^. x2', 12u32)
+      x0' = x0' + x1'; x3' = %rotl(x3' .^. x0', 8u32)
+      x2' = x2' + x3'; x1' = %rotl(x1' .^. x2', 7u32)
+      x1' = %shuffle(x1', (3, 0, 1, 2))
+      x2' = %shuffle(x2', (2, 3, 0, 1))
+      x3' = %shuffle(x3', (1, 2, 3, 0))
+   o0 = x0' + V4(0x61707865u32, 0x3320646eu32, 0x79622d32u32, 0x6b206574u32)
+   o1 = x1' + V4(k.k0, k.k1, k.k2, k.k3)
+   o2 = x2' + V4(k.k4, k.k5, k.k6, k.k7)
+   o3 = x3' + V4(ctr, n.n0, n.n1, n.n2)
+   mem::copy(out_p, &o0, 16)
+   mem::copy(Addr(Int(out_p) + 16), &o1, 16)
+   mem::copy(Addr(Int(out_p) + 32), &o2, 16)
+   mem::copy(Addr(Int(out_p) + 48), &o3, 16)
+
+// Portable 128-bit SIMD ChaCha20 stream XOR (2 parallel blocks = 128 B/iter + 1-block tail).
+chacha20_xor_v4_raw: Addr, Addr, u32, Addr, Addr, Int => ()
+chacha20_xor_v4_raw = key_p, nonce_p, ctr0, src_p, dst_p, total =>
+   k = ChaChaKey(0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32)
+   n = ChaChaNonce(0u32, 0u32, 0u32)
+   mem::copy(&k, key_p, 32)
+   mem::copy(&n, nonce_p, 12)
+   off' = 0
+   ctr' = ctr0
+   0.. @
+      off' + 128 > total | -->
+      a0' = V4(0x61707865u32, 0x3320646eu32, 0x79622d32u32, 0x6b206574u32)
+      a1' = V4(k.k0, k.k1, k.k2, k.k3)
+      a2' = V4(k.k4, k.k5, k.k6, k.k7)
+      a3' = V4(ctr', n.n0, n.n1, n.n2)
+      b0' = V4(0x61707865u32, 0x3320646eu32, 0x79622d32u32, 0x6b206574u32)
+      b1' = V4(k.k0, k.k1, k.k2, k.k3)
+      b2' = V4(k.k4, k.k5, k.k6, k.k7)
+      b3' = V4(ctr' + 1u32, n.n0, n.n1, n.n2)
+      10 @
+         a0' = a0' + a1'; b0' = b0' + b1'
+         a3' = %rotl(a3' .^. a0', 16u32); b3' = %rotl(b3' .^. b0', 16u32)
+         a2' = a2' + a3'; b2' = b2' + b3'
+         a1' = %rotl(a1' .^. a2', 12u32); b1' = %rotl(b1' .^. b2', 12u32)
+         a0' = a0' + a1'; b0' = b0' + b1'
+         a3' = %rotl(a3' .^. a0', 8u32); b3' = %rotl(b3' .^. b0', 8u32)
+         a2' = a2' + a3'; b2' = b2' + b3'
+         a1' = %rotl(a1' .^. a2', 7u32); b1' = %rotl(b1' .^. b2', 7u32)
+         a1' = %shuffle(a1', (1, 2, 3, 0)); b1' = %shuffle(b1', (1, 2, 3, 0))
+         a2' = %shuffle(a2', (2, 3, 0, 1)); b2' = %shuffle(b2', (2, 3, 0, 1))
+         a3' = %shuffle(a3', (3, 0, 1, 2)); b3' = %shuffle(b3', (3, 0, 1, 2))
+         a0' = a0' + a1'; b0' = b0' + b1'
+         a3' = %rotl(a3' .^. a0', 16u32); b3' = %rotl(b3' .^. b0', 16u32)
+         a2' = a2' + a3'; b2' = b2' + b3'
+         a1' = %rotl(a1' .^. a2', 12u32); b1' = %rotl(b1' .^. b2', 12u32)
+         a0' = a0' + a1'; b0' = b0' + b1'
+         a3' = %rotl(a3' .^. a0', 8u32); b3' = %rotl(b3' .^. b0', 8u32)
+         a2' = a2' + a3'; b2' = b2' + b3'
+         a1' = %rotl(a1' .^. a2', 7u32); b1' = %rotl(b1' .^. b2', 7u32)
+         a1' = %shuffle(a1', (3, 0, 1, 2)); b1' = %shuffle(b1', (3, 0, 1, 2))
+         a2' = %shuffle(a2', (2, 3, 0, 1)); b2' = %shuffle(b2', (2, 3, 0, 1))
+         a3' = %shuffle(a3', (1, 2, 3, 0)); b3' = %shuffle(b3', (1, 2, 3, 0))
+      a0' = a0' + V4(0x61707865u32, 0x3320646eu32, 0x79622d32u32, 0x6b206574u32)
+      a1' = a1' + V4(k.k0, k.k1, k.k2, k.k3)
+      a2' = a2' + V4(k.k4, k.k5, k.k6, k.k7)
+      a3' = a3' + V4(ctr', n.n0, n.n1, n.n2)
+      b0' = b0' + V4(0x61707865u32, 0x3320646eu32, 0x79622d32u32, 0x6b206574u32)
+      b1' = b1' + V4(k.k0, k.k1, k.k2, k.k3)
+      b2' = b2' + V4(k.k4, k.k5, k.k6, k.k7)
+      b3' = b3' + V4(ctr' + 1u32, n.n0, n.n1, n.n2)
+      p0 = V4(0u32, 0u32, 0u32, 0u32); p1 = V4(0u32, 0u32, 0u32, 0u32)
+      p2 = V4(0u32, 0u32, 0u32, 0u32); p3 = V4(0u32, 0u32, 0u32, 0u32)
+      q0 = V4(0u32, 0u32, 0u32, 0u32); q1 = V4(0u32, 0u32, 0u32, 0u32)
+      q2 = V4(0u32, 0u32, 0u32, 0u32); q3 = V4(0u32, 0u32, 0u32, 0u32)
+      mem::copy(&p0, Addr(Int(src_p) + off'), 16)
+      mem::copy(&p1, Addr(Int(src_p) + off' + 16), 16)
+      mem::copy(&p2, Addr(Int(src_p) + off' + 32), 16)
+      mem::copy(&p3, Addr(Int(src_p) + off' + 48), 16)
+      mem::copy(&q0, Addr(Int(src_p) + off' + 64), 16)
+      mem::copy(&q1, Addr(Int(src_p) + off' + 80), 16)
+      mem::copy(&q2, Addr(Int(src_p) + off' + 96), 16)
+      mem::copy(&q3, Addr(Int(src_p) + off' + 112), 16)
+      o0 = p0 .^. a0'; o1 = p1 .^. a1'; o2 = p2 .^. a2'; o3 = p3 .^. a3'
+      o4 = q0 .^. b0'; o5 = q1 .^. b1'; o6 = q2 .^. b2'; o7 = q3 .^. b3'
+      mem::copy(Addr(Int(dst_p) + off'), &o0, 16)
+      mem::copy(Addr(Int(dst_p) + off' + 16), &o1, 16)
+      mem::copy(Addr(Int(dst_p) + off' + 32), &o2, 16)
+      mem::copy(Addr(Int(dst_p) + off' + 48), &o3, 16)
+      mem::copy(Addr(Int(dst_p) + off' + 64), &o4, 16)
+      mem::copy(Addr(Int(dst_p) + off' + 80), &o5, 16)
+      mem::copy(Addr(Int(dst_p) + off' + 96), &o6, 16)
+      mem::copy(Addr(Int(dst_p) + off' + 112), &o7, 16)
+      off' = off' + 128
+      ctr' = ctr' + 2u32
+   0.. @
+      off' !< total | -->
+      t0' = V4(0x61707865u32, 0x3320646eu32, 0x79622d32u32, 0x6b206574u32)
+      t1' = V4(k.k0, k.k1, k.k2, k.k3)
+      t2' = V4(k.k4, k.k5, k.k6, k.k7)
+      t3' = V4(ctr', n.n0, n.n1, n.n2)
+      10 @
+         t0' = t0' + t1'; t3' = %rotl(t3' .^. t0', 16u32)
+         t2' = t2' + t3'; t1' = %rotl(t1' .^. t2', 12u32)
+         t0' = t0' + t1'; t3' = %rotl(t3' .^. t0', 8u32)
+         t2' = t2' + t3'; t1' = %rotl(t1' .^. t2', 7u32)
+         t1' = %shuffle(t1', (1, 2, 3, 0))
+         t2' = %shuffle(t2', (2, 3, 0, 1))
+         t3' = %shuffle(t3', (3, 0, 1, 2))
+         t0' = t0' + t1'; t3' = %rotl(t3' .^. t0', 16u32)
+         t2' = t2' + t3'; t1' = %rotl(t1' .^. t2', 12u32)
+         t0' = t0' + t1'; t3' = %rotl(t3' .^. t0', 8u32)
+         t2' = t2' + t3'; t1' = %rotl(t1' .^. t2', 7u32)
+         t1' = %shuffle(t1', (3, 0, 1, 2))
+         t2' = %shuffle(t2', (2, 3, 0, 1))
+         t3' = %shuffle(t3', (1, 2, 3, 0))
+      t0' = t0' + V4(0x61707865u32, 0x3320646eu32, 0x79622d32u32, 0x6b206574u32)
+      t1' = t1' + V4(k.k0, k.k1, k.k2, k.k3)
+      t2' = t2' + V4(k.k4, k.k5, k.k6, k.k7)
+      t3' = t3' + V4(ctr', n.n0, n.n1, n.n2)
+      rem = total - off'
+      rem !< 64
+         |
+            s0 = V4(0u32, 0u32, 0u32, 0u32); s1 = V4(0u32, 0u32, 0u32, 0u32)
+            s2 = V4(0u32, 0u32, 0u32, 0u32); s3 = V4(0u32, 0u32, 0u32, 0u32)
+            mem::copy(&s0, Addr(Int(src_p) + off'), 16)
+            mem::copy(&s1, Addr(Int(src_p) + off' + 16), 16)
+            mem::copy(&s2, Addr(Int(src_p) + off' + 32), 16)
+            mem::copy(&s3, Addr(Int(src_p) + off' + 48), 16)
+            r0 = s0 .^. t0'; r1 = s1 .^. t1'; r2 = s2 .^. t2'; r3 = s3 .^. t3'
+            mem::copy(Addr(Int(dst_p) + off'), &r0, 16)
+            mem::copy(Addr(Int(dst_p) + off' + 16), &r1, 16)
+            mem::copy(Addr(Int(dst_p) + off' + 32), &r2, 16)
+            mem::copy(Addr(Int(dst_p) + off' + 48), &r3, 16)
+            off' = off' + 64
+         |
+            ksb = Block64(0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64)
+            ptb = Block64(0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64)
+            mem::copy(&ksb, &t0', 16)
+            mem::copy(Addr(Int(&ksb) + 16), &t1', 16)
+            mem::copy(Addr(Int(&ksb) + 32), &t2', 16)
+            mem::copy(Addr(Int(&ksb) + 48), &t3', 16)
+            mem::copy(&ptb, Addr(Int(src_p) + off'), rem)
+            otb = Block64(ptb.a0 .^. ksb.a0, ptb.a1 .^. ksb.a1, ptb.a2 .^. ksb.a2, ptb.a3 .^. ksb.a3,
+              ptb.a4 .^. ksb.a4, ptb.a5 .^. ksb.a5, ptb.a6 .^. ksb.a6, ptb.a7 .^. ksb.a7)
+            mem::copy(Addr(Int(dst_p) + off'), &otb, rem)
+            off' = total
+      ctr' = ctr' + 1u32
+
+// AVX2 256-bit ChaCha20 stream XOR (4 parallel blocks = 256 B/iter + 2-block tail + V4 tail).
+chacha20_xor_avx2_raw: Addr, Addr, u32, Addr, Addr, Int => ()
+chacha20_xor_avx2_raw = key_p, nonce_p, ctr0, src_p, dst_p, total =>
+   %target_feature("avx2")
+   k = ChaChaKey(0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32)
+   n = ChaChaNonce(0u32, 0u32, 0u32)
+   mem::copy(&k, key_p, 32)
+   mem::copy(&n, nonce_p, 12)
+   off' = 0
+   ctr' = ctr0
+   0.. @
+      off' + 256 > total | -->
+      a0' = V8(0x61707865u32, 0x3320646eu32, 0x79622d32u32, 0x6b206574u32,
+        0x61707865u32, 0x3320646eu32, 0x79622d32u32, 0x6b206574u32)
+      a1' = V8(k.k0, k.k1, k.k2, k.k3, k.k0, k.k1, k.k2, k.k3)
+      a2' = V8(k.k4, k.k5, k.k6, k.k7, k.k4, k.k5, k.k6, k.k7)
+      a3' = V8(ctr', n.n0, n.n1, n.n2, ctr' + 1u32, n.n0, n.n1, n.n2)
+      b0' = V8(0x61707865u32, 0x3320646eu32, 0x79622d32u32, 0x6b206574u32,
+        0x61707865u32, 0x3320646eu32, 0x79622d32u32, 0x6b206574u32)
+      b1' = V8(k.k0, k.k1, k.k2, k.k3, k.k0, k.k1, k.k2, k.k3)
+      b2' = V8(k.k4, k.k5, k.k6, k.k7, k.k4, k.k5, k.k6, k.k7)
+      b3' = V8(ctr' + 2u32, n.n0, n.n1, n.n2, ctr' + 3u32, n.n0, n.n1, n.n2)
+      10 @
+         a0' = a0' + a1'; b0' = b0' + b1'
+         a3' = %rotl(a3' .^. a0', 16u32); b3' = %rotl(b3' .^. b0', 16u32)
+         a2' = a2' + a3'; b2' = b2' + b3'
+         a1' = %rotl(a1' .^. a2', 12u32); b1' = %rotl(b1' .^. b2', 12u32)
+         a0' = a0' + a1'; b0' = b0' + b1'
+         a3' = %rotl(a3' .^. a0', 8u32); b3' = %rotl(b3' .^. b0', 8u32)
+         a2' = a2' + a3'; b2' = b2' + b3'
+         a1' = %rotl(a1' .^. a2', 7u32); b1' = %rotl(b1' .^. b2', 7u32)
+         a1' = %shuffle(a1', (1, 2, 3, 0, 5, 6, 7, 4))
+         b1' = %shuffle(b1', (1, 2, 3, 0, 5, 6, 7, 4))
+         a2' = %shuffle(a2', (2, 3, 0, 1, 6, 7, 4, 5))
+         b2' = %shuffle(b2', (2, 3, 0, 1, 6, 7, 4, 5))
+         a3' = %shuffle(a3', (3, 0, 1, 2, 7, 4, 5, 6))
+         b3' = %shuffle(b3', (3, 0, 1, 2, 7, 4, 5, 6))
+         a0' = a0' + a1'; b0' = b0' + b1'
+         a3' = %rotl(a3' .^. a0', 16u32); b3' = %rotl(b3' .^. b0', 16u32)
+         a2' = a2' + a3'; b2' = b2' + b3'
+         a1' = %rotl(a1' .^. a2', 12u32); b1' = %rotl(b1' .^. b2', 12u32)
+         a0' = a0' + a1'; b0' = b0' + b1'
+         a3' = %rotl(a3' .^. a0', 8u32); b3' = %rotl(b3' .^. b0', 8u32)
+         a2' = a2' + a3'; b2' = b2' + b3'
+         a1' = %rotl(a1' .^. a2', 7u32); b1' = %rotl(b1' .^. b2', 7u32)
+         a1' = %shuffle(a1', (3, 0, 1, 2, 7, 4, 5, 6))
+         b1' = %shuffle(b1', (3, 0, 1, 2, 7, 4, 5, 6))
+         a2' = %shuffle(a2', (2, 3, 0, 1, 6, 7, 4, 5))
+         b2' = %shuffle(b2', (2, 3, 0, 1, 6, 7, 4, 5))
+         a3' = %shuffle(a3', (1, 2, 3, 0, 5, 6, 7, 4))
+         b3' = %shuffle(b3', (1, 2, 3, 0, 5, 6, 7, 4))
+      a0' = a0' + V8(0x61707865u32, 0x3320646eu32, 0x79622d32u32, 0x6b206574u32,
+        0x61707865u32, 0x3320646eu32, 0x79622d32u32, 0x6b206574u32)
+      a1' = a1' + V8(k.k0, k.k1, k.k2, k.k3, k.k0, k.k1, k.k2, k.k3)
+      a2' = a2' + V8(k.k4, k.k5, k.k6, k.k7, k.k4, k.k5, k.k6, k.k7)
+      a3' = a3' + V8(ctr', n.n0, n.n1, n.n2, ctr' + 1u32, n.n0, n.n1, n.n2)
+      b0' = b0' + V8(0x61707865u32, 0x3320646eu32, 0x79622d32u32, 0x6b206574u32,
+        0x61707865u32, 0x3320646eu32, 0x79622d32u32, 0x6b206574u32)
+      b1' = b1' + V8(k.k0, k.k1, k.k2, k.k3, k.k0, k.k1, k.k2, k.k3)
+      b2' = b2' + V8(k.k4, k.k5, k.k6, k.k7, k.k4, k.k5, k.k6, k.k7)
+      b3' = b3' + V8(ctr' + 2u32, n.n0, n.n1, n.n2, ctr' + 3u32, n.n0, n.n1, n.n2)
+      blk0_lo = %shuffle(a0', a1', (0, 1, 2, 3, 8, 9, 10, 11))
+      blk0_hi = %shuffle(a2', a3', (0, 1, 2, 3, 8, 9, 10, 11))
+      blk1_lo = %shuffle(a0', a1', (4, 5, 6, 7, 12, 13, 14, 15))
+      blk1_hi = %shuffle(a2', a3', (4, 5, 6, 7, 12, 13, 14, 15))
+      blk2_lo = %shuffle(b0', b1', (0, 1, 2, 3, 8, 9, 10, 11))
+      blk2_hi = %shuffle(b2', b3', (0, 1, 2, 3, 8, 9, 10, 11))
+      blk3_lo = %shuffle(b0', b1', (4, 5, 6, 7, 12, 13, 14, 15))
+      blk3_hi = %shuffle(b2', b3', (4, 5, 6, 7, 12, 13, 14, 15))
+      p0 = V8(0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32)
+      p1 = V8(0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32)
+      p2 = V8(0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32)
+      p3 = V8(0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32)
+      p4 = V8(0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32)
+      p5 = V8(0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32)
+      p6 = V8(0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32)
+      p7 = V8(0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32)
+      mem::copy(&p0, Addr(Int(src_p) + off'), 32)
+      mem::copy(&p1, Addr(Int(src_p) + off' + 32), 32)
+      mem::copy(&p2, Addr(Int(src_p) + off' + 64), 32)
+      mem::copy(&p3, Addr(Int(src_p) + off' + 96), 32)
+      mem::copy(&p4, Addr(Int(src_p) + off' + 128), 32)
+      mem::copy(&p5, Addr(Int(src_p) + off' + 160), 32)
+      mem::copy(&p6, Addr(Int(src_p) + off' + 192), 32)
+      mem::copy(&p7, Addr(Int(src_p) + off' + 224), 32)
+      o0 = p0 .^. blk0_lo; o1 = p1 .^. blk0_hi
+      o2 = p2 .^. blk1_lo; o3 = p3 .^. blk1_hi
+      o4 = p4 .^. blk2_lo; o5 = p5 .^. blk2_hi
+      o6 = p6 .^. blk3_lo; o7 = p7 .^. blk3_hi
+      mem::copy(Addr(Int(dst_p) + off'), &o0, 32)
+      mem::copy(Addr(Int(dst_p) + off' + 32), &o1, 32)
+      mem::copy(Addr(Int(dst_p) + off' + 64), &o2, 32)
+      mem::copy(Addr(Int(dst_p) + off' + 96), &o3, 32)
+      mem::copy(Addr(Int(dst_p) + off' + 128), &o4, 32)
+      mem::copy(Addr(Int(dst_p) + off' + 160), &o5, 32)
+      mem::copy(Addr(Int(dst_p) + off' + 192), &o6, 32)
+      mem::copy(Addr(Int(dst_p) + off' + 224), &o7, 32)
+      off' = off' + 256
+      ctr' = ctr' + 4u32
+   off' + 128 !> total
+      |
+         ta0' = V8(0x61707865u32, 0x3320646eu32, 0x79622d32u32, 0x6b206574u32,
+           0x61707865u32, 0x3320646eu32, 0x79622d32u32, 0x6b206574u32)
+         ta1' = V8(k.k0, k.k1, k.k2, k.k3, k.k0, k.k1, k.k2, k.k3)
+         ta2' = V8(k.k4, k.k5, k.k6, k.k7, k.k4, k.k5, k.k6, k.k7)
+         ta3' = V8(ctr', n.n0, n.n1, n.n2, ctr' + 1u32, n.n0, n.n1, n.n2)
+         10 @
+            ta0' = ta0' + ta1'; ta3' = %rotl(ta3' .^. ta0', 16u32)
+            ta2' = ta2' + ta3'; ta1' = %rotl(ta1' .^. ta2', 12u32)
+            ta0' = ta0' + ta1'; ta3' = %rotl(ta3' .^. ta0', 8u32)
+            ta2' = ta2' + ta3'; ta1' = %rotl(ta1' .^. ta2', 7u32)
+            ta1' = %shuffle(ta1', (1, 2, 3, 0, 5, 6, 7, 4))
+            ta2' = %shuffle(ta2', (2, 3, 0, 1, 6, 7, 4, 5))
+            ta3' = %shuffle(ta3', (3, 0, 1, 2, 7, 4, 5, 6))
+            ta0' = ta0' + ta1'; ta3' = %rotl(ta3' .^. ta0', 16u32)
+            ta2' = ta2' + ta3'; ta1' = %rotl(ta1' .^. ta2', 12u32)
+            ta0' = ta0' + ta1'; ta3' = %rotl(ta3' .^. ta0', 8u32)
+            ta2' = ta2' + ta3'; ta1' = %rotl(ta1' .^. ta2', 7u32)
+            ta1' = %shuffle(ta1', (3, 0, 1, 2, 7, 4, 5, 6))
+            ta2' = %shuffle(ta2', (2, 3, 0, 1, 6, 7, 4, 5))
+            ta3' = %shuffle(ta3', (1, 2, 3, 0, 5, 6, 7, 4))
+         ta0' = ta0' + V8(0x61707865u32, 0x3320646eu32, 0x79622d32u32, 0x6b206574u32,
+           0x61707865u32, 0x3320646eu32, 0x79622d32u32, 0x6b206574u32)
+         ta1' = ta1' + V8(k.k0, k.k1, k.k2, k.k3, k.k0, k.k1, k.k2, k.k3)
+         ta2' = ta2' + V8(k.k4, k.k5, k.k6, k.k7, k.k4, k.k5, k.k6, k.k7)
+         ta3' = ta3' + V8(ctr', n.n0, n.n1, n.n2, ctr' + 1u32, n.n0, n.n1, n.n2)
+         tblk0_lo = %shuffle(ta0', ta1', (0, 1, 2, 3, 8, 9, 10, 11))
+         tblk0_hi = %shuffle(ta2', ta3', (0, 1, 2, 3, 8, 9, 10, 11))
+         tblk1_lo = %shuffle(ta0', ta1', (4, 5, 6, 7, 12, 13, 14, 15))
+         tblk1_hi = %shuffle(ta2', ta3', (4, 5, 6, 7, 12, 13, 14, 15))
+         tp0 = V8(0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32)
+         tp1 = V8(0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32)
+         tp2 = V8(0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32)
+         tp3 = V8(0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32)
+         mem::copy(&tp0, Addr(Int(src_p) + off'), 32)
+         mem::copy(&tp1, Addr(Int(src_p) + off' + 32), 32)
+         mem::copy(&tp2, Addr(Int(src_p) + off' + 64), 32)
+         mem::copy(&tp3, Addr(Int(src_p) + off' + 96), 32)
+         to0 = tp0 .^. tblk0_lo; to1 = tp1 .^. tblk0_hi
+         to2 = tp2 .^. tblk1_lo; to3 = tp3 .^. tblk1_hi
+         mem::copy(Addr(Int(dst_p) + off'), &to0, 32)
+         mem::copy(Addr(Int(dst_p) + off' + 32), &to1, 32)
+         mem::copy(Addr(Int(dst_p) + off' + 64), &to2, 32)
+         mem::copy(Addr(Int(dst_p) + off' + 96), &to3, 32)
+         off' = off' + 128
+         ctr' = ctr' + 2u32
+   off' < total
+      | chacha20_xor_v4_raw(key_p, nonce_p, ctr',
+          Addr(Int(src_p) + off'), Addr(Int(dst_p) + off'), total - off')
+
+chacha20_xor_raw: Addr, Addr, u32, Addr, Addr, Int => ()
+chacha20_xor_raw = key_p, nonce_p, ctr0, src_p, dst_p, total =>
+   (#arch == "x86_64" && %cpu_has("avx2") && total !< 128)
+      | chacha20_xor_avx2_raw(key_p, nonce_p, ctr0, src_p, dst_p, total)
+      | chacha20_xor_v4_raw(key_p, nonce_p, ctr0, src_p, dst_p, total)
+
+// Constant-time radix-2^64 Poly1305 state initialization from 32-byte key at `key_p`.
+poly1305_init: Addr, Poly1305State => ()
+poly1305_init = key_p, st =>
+   rk = U64x2(0u64, 0u64)
+   pk = U64x2(0u64, 0u64)
+   mem::copy(&rk, key_p, 16)
+   mem::copy(&pk, Addr(Int(key_p) + 16), 16)
+   r0 = rk.lo .&. 0x0ffffffc0fffffffu64
+   r1 = rk.hi .&. 0x0ffffffc0ffffffcu64
+   st.r0 = r0
+   st.r1 = r1
+   st.s1 = r1 + (r1 .>. 2u64)
+   st.pad0 = pk.lo
+   st.pad1 = pk.hi
+   st.h0 = 0u64
+   st.h1 = 0u64
+   st.h2 = 0u64
+
+// Processes a single 16-byte Poly1305 block `(m0, m1)` with high bit `hib` (1u64 or 0u64).
+poly1305_block: Poly1305State, u64, u64, u64 => ()
+poly1305_block = st, m0, m1, hib =>
+   r0 = st.r0; r1 = st.r1; s1 = st.s1
+   h0 = st.h0 + m0
+   c0 = h0 < m0 | 1u64 | 0u64
+   h1a = st.h1 + m1
+   c1a = h1a < m1 | 1u64 | 0u64
+   h1 = h1a + c0
+   c1b = h1 < c0 | 1u64 | 0u64
+   h2 = st.h2 + hib + c1a + c1b
+   p0_lo = h0 * r0; p0_hi = %umulh(h0, r0)
+   p1_lo = h1 * s1; p1_hi = %umulh(h1, s1)
+   t0_lo = p0_lo + p1_lo
+   t0_c = t0_lo < p0_lo | 1u64 | 0u64
+   t0_hi = p0_hi + p1_hi + t0_c
+   q0_lo = h0 * r1; q0_hi = %umulh(h0, r1)
+   q1_lo = h1 * r0; q1_hi = %umulh(h1, r0)
+   q2_lo = h2 * s1
+   s1a = q0_lo + q1_lo; sc1 = s1a < q0_lo | 1u64 | 0u64
+   s1b = s1a + q2_lo;   sc2 = s1b < q2_lo | 1u64 | 0u64
+   t1_lo = s1b + t0_hi; sc3 = t1_lo < t0_hi | 1u64 | 0u64
+   t1_hi = q0_hi + q1_hi + sc1 + sc2 + sc3
+   d2 = h2 * r0 + t1_hi
+   c = (d2 .>. 2u64) + (d2 .&. 0xFFFFFFFFFFFFFFFCu64)
+   nh0 = t0_lo + c
+   cc0 = nh0 < c | 1u64 | 0u64
+   nh1 = t1_lo + cc0
+   cc1 = nh1 < cc0 | 1u64 | 0u64
+   st.h0 = nh0
+   st.h1 = nh1
+   st.h2 = (d2 .&. 3u64) + cc1
+
+// Streams full 16-byte blocks from `src_p[0..nbytes]` into `st` in a tight register loop.
+poly1305_update_full: Poly1305State, Addr, Int => Int
+poly1305_update_full = st, src_p, total =>
+   r0 = st.r0; r1 = st.r1; s1 = st.s1
+   h0' = st.h0; h1' = st.h1; h2' = st.h2
+   off' = 0
+   blk = U64x2(0u64, 0u64)
+   0.. @
+      off' + 16 > total | -->
+      mem::copy(&blk, Addr(Int(src_p) + off'), 16)
+      m0 = blk.lo
+      m1 = blk.hi
+      h0' = h0' + m0
+      c0 = h0' < m0 | 1u64 | 0u64
+      h1a = h1' + m1
+      c1a = h1a < m1 | 1u64 | 0u64
+      h1' = h1a + c0
+      c1b = h1' < c0 | 1u64 | 0u64
+      h2' = h2' + 1u64 + c1a + c1b
+      p0_lo = h0' * r0; p0_hi = %umulh(h0', r0)
+      p1_lo = h1' * s1; p1_hi = %umulh(h1', s1)
+      t0_lo = p0_lo + p1_lo
+      t0_c = t0_lo < p0_lo | 1u64 | 0u64
+      t0_hi = p0_hi + p1_hi + t0_c
+      q0_lo = h0' * r1; q0_hi = %umulh(h0', r1)
+      q1_lo = h1' * r0; q1_hi = %umulh(h1', r0)
+      q2_lo = h2' * s1
+      s1a = q0_lo + q1_lo; sc1 = s1a < q0_lo | 1u64 | 0u64
+      s1b = s1a + q2_lo;   sc2 = s1b < q2_lo | 1u64 | 0u64
+      t1_lo = s1b + t0_hi; sc3 = t1_lo < t0_hi | 1u64 | 0u64
+      t1_hi = q0_hi + q1_hi + sc1 + sc2 + sc3
+      d2 = h2' * r0 + t1_hi
+      c = (d2 .>. 2u64) + (d2 .&. 0xFFFFFFFFFFFFFFFCu64)
+      h0' = t0_lo + c
+      cc0 = h0' < c | 1u64 | 0u64
+      h1' = t1_lo + cc0
+      cc1 = h1' < cc0 | 1u64 | 0u64
+      h2' = (d2 .&. 3u64) + cc1
+      off' = off' + 16
+   st.h0 = h0'
+   st.h1 = h1'
+   st.h2 = h2'
+   off'
+
+// Streams `src_p[0..total]` zero-padded to a 16-byte boundary (RFC 8439 AEAD section).
+poly1305_update_padded16: Poly1305State, Addr, Int => ()
+poly1305_update_padded16 = st, src_p, total =>
+   off = poly1305_update_full(st, src_p, total)
+   rem = total - off
+   rem > 0
+      |
+         pad = U64x2(0u64, 0u64)
+         mem::copy(&pad, Addr(Int(src_p) + off), rem)
+         poly1305_block(st, pad.lo, pad.hi, 1u64)
+
+// Constant-time Poly1305 finalization writing the 16-byte tag to `out_p`.
+poly1305_finish: Poly1305State, Addr => ()
+poly1305_finish = st, out_p =>
+   h0 = st.h0; h1 = st.h1; h2 = st.h2
+   g0 = h0 + 5u64
+   gc0 = g0 < 5u64 | 1u64 | 0u64
+   g1 = h1 + gc0
+   gc1 = g1 < gc0 | 1u64 | 0u64
+   g2 = h2 + gc1 - 4u64
+   mask_h = 0u64 - (g2 .>. 63u64)
+   mask_g = .!. mask_h
+   f0 = (h0 .&. mask_h) .|. (g0 .&. mask_g)
+   f1 = (h1 .&. mask_h) .|. (g1 .&. mask_g)
+   t0 = f0 + st.pad0
+   tc = t0 < st.pad0 | 1u64 | 0u64
+   t1 = f1 + st.pad1 + tc
+   out = U64x2(t0, t1)
+   mem::copy(out_p, &out, 16)
+
+poly1305_mac_raw: Addr, Addr, Int, Addr => ()
+poly1305_mac_raw = key_p, msg_p, total, out_p =>
+   st = Poly1305State(0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64)
+   poly1305_init(key_p, st)
+   off = poly1305_update_full(st, msg_p, total)
+   rem = total - off
+   rem > 0
+      |
+         pad = U64x2(0u64, 0u64)
+         mem::copy(&pad, Addr(Int(msg_p) + off), rem)
+         m0 = rem < 8 | pad.lo .|. (1u64 .<. u64(rem * 8)) | pad.lo
+         m1 = rem < 8 | pad.hi | pad.hi .|. (1u64 .<. u64((rem - 8) * 8))
+         poly1305_block(st, m0, m1, 0u64)
+   poly1305_finish(st, out_p)
+
+aead_poly1305_tag_raw: Addr, Addr, Addr, Int, Addr, Int, Addr => ()
+aead_poly1305_tag_raw = key_p, nonce_p, aad_p, alen, ct_p, clen, tag_p =>
+   blk0 = Block64(0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64)
+   chacha20_block_raw(key_p, 0u32, nonce_p, &blk0)
+   st = Poly1305State(0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64)
+   poly1305_init(&blk0, st)
+   alen > 0 | poly1305_update_padded16(st, aad_p, alen)
+   clen > 0 | poly1305_update_padded16(st, ct_p, clen)
+   poly1305_block(st, u64(alen), u64(clen), 1u64)
+   poly1305_finish(st, tag_p)
 
 #public
 
@@ -613,31 +1071,11 @@ chacha20_block: String, Int, String => < String | Error >
 chacha20_block = key, counter, nonce =>
    ?key != 32 | --| <- crypto_err("ChaCha20 key must be 32 bytes") +>
    ?nonce != 12 | --| <- crypto_err("ChaCha20 nonce must be 12 bytes") +>
-   init = Int{}
-   init += 0x61707865
-   init += 0x3320646e
-   init += 0x79622d32
-   init += 0x6b206574
-   8 @ i =>
-      init += read_u32_le_raw(key, i * 4)
-   init += counter .&. 0xFFFFFFFF
-   3 @ i =>
-      init += read_u32_le_raw(nonce, i * 4)
-   work = Int{}
-   16 @ i =>
-      work += init(i).expect("missing init")
-   10 @
-      chacha_qr(work, 0, 4,  8, 12)
-      chacha_qr(work, 1, 5,  9, 13)
-      chacha_qr(work, 2, 6, 10, 14)
-      chacha_qr(work, 3, 7, 11, 15)
-      chacha_qr(work, 0, 5, 10, 15)
-      chacha_qr(work, 1, 6, 11, 12)
-      chacha_qr(work, 2, 7,  8, 13)
-      chacha_qr(work, 3, 4,  9, 14)
    out = {64}
-   16 @ i =>
-      binary::write_u32_le(out, mask32(work(i).expect("missing work") + init(i).expect("missing init")))
+   fill = dst, avail =>
+      chacha20_block_raw(&key, u32(counter), &nonce, dst)
+      avail
+   nw = mem::write_tail(out, 64, fill)
    <+ +out ->
 
 // Encrypts or decrypts `data` using the RFC 8439 ChaCha20 stream cipher
@@ -647,16 +1085,12 @@ chacha20_xor = key, nonce, counter, data =>
    ?key != 32 | --| <- crypto_err("ChaCha20 key must be 32 bytes") +>
    ?nonce != 12 | --| <- crypto_err("ChaCha20 nonce must be 12 bytes") +>
    total = ?data
+   total == 0 | --| <+ "" ->
    out = {total}
-   nblocks = (total + 63) / 64
-   nblocks @ b =>
-      ks_res = chacha20_block(key, mask32(counter + b), nonce)
-      ks = ks_res | k => k | ""
-      base = b * 64
-      rem = total - base
-      chunk = rem < 64 | rem | 64
-      chunk @ i =>
-         out += (data(base + i) .^. ks(i)) .&. 0xFF
+   fill = dst, avail =>
+      chacha20_xor_raw(&key, &nonce, u32(counter), &data, dst, avail)
+      avail
+   nw = mem::write_tail(out, total, fill)
    <+ +out ->
 
 // Computes the 16-byte Poly1305 one-time authenticator tag (RFC 8439 Section 2.5)
@@ -664,120 +1098,11 @@ chacha20_xor = key, nonce, counter, data =>
 poly1305_mac: String, String => < String | Error >
 poly1305_mac = key, msg =>
    ?key != 32 | --| <- crypto_err("Poly1305 key must be 32 bytes") +>
-   r0 = read_u32_le_raw(key, 0) .&. 0x3FFFFFF
-   r1 = (read_u32_le_raw(key, 3) .>. 2) .&. 0x3FFFF03
-   r2 = (read_u32_le_raw(key, 6) .>. 4) .&. 0x3FFC0FF
-   r3 = (read_u32_le_raw(key, 9) .>. 6) .&. 0x3F03FFF
-   r4 = (read_u32_le_raw(key, 12) .>. 8) .&. 0x00FFFFF
-   s1 = r1 * 5
-   s2 = r2 * 5
-   s3 = r3 * 5
-   s4 = r4 * 5
-   h0' = 0
-   h1' = 0
-   h2' = 0
-   h3' = 0
-   h4' = 0
-   total = ?msg
-   off' = 0
-   0.. @
-      off' !< total | -->
-      rem = total - off'
-      clen = rem < 16 | rem | 16
-      blk = {17}
-      clen @ i =>
-         blk += msg(off' + i) .&. 0xFF
-      blk += 1
-      (16 - clen) @
-         blk += 0
-      bstr = +blk
-      off' = off' + clen
-      t0 = read_u32_le_raw(bstr, 0)
-      t1 = read_u32_le_raw(bstr, 3) .>. 2
-      t2 = read_u32_le_raw(bstr, 6) .>. 4
-      t3 = read_u32_le_raw(bstr, 9) .>. 6
-      t4 = (read_u32_le_raw(bstr, 12) .>. 8) .|. ((bstr(16) .&. 0xFF) .<. 24)
-      h0' = h0' + (t0 .&. 0x3FFFFFF)
-      h1' = h1' + (t1 .&. 0x3FFFFFF)
-      h2' = h2' + (t2 .&. 0x3FFFFFF)
-      h3' = h3' + (t3 .&. 0x3FFFFFF)
-      h4' = h4' + t4
-      d0 = h0' * r0 + h1' * s4 + h2' * s3 + h3' * s2 + h4' * s1
-      d1 = h0' * r1 + h1' * r0 + h2' * s4 + h3' * s3 + h4' * s2
-      d2 = h0' * r2 + h1' * r1 + h2' * r0 + h3' * s4 + h4' * s3
-      d3 = h0' * r3 + h1' * r2 + h2' * r1 + h3' * r0 + h4' * s4
-      d4 = h0' * r4 + h1' * r3 + h2' * r2 + h3' * r1 + h4' * r0
-      c0 = d0 .>. 26
-      h0' = d0 .&. 0x3FFFFFF
-      d1c = d1 + c0
-      c1 = d1c .>. 26
-      h1' = d1c .&. 0x3FFFFFF
-      d2c = d2 + c1
-      c2 = d2c .>. 26
-      h2' = d2c .&. 0x3FFFFFF
-      d3c = d3 + c2
-      c3 = d3c .>. 26
-      h3' = d3c .&. 0x3FFFFFF
-      d4c = d4 + c3
-      c4 = d4c .>. 26
-      h4' = d4c .&. 0x3FFFFFF
-      h0' = h0' + c4 * 5
-      c5 = h0' .>. 26
-      h0' = h0' .&. 0x3FFFFFF
-      h1' = h1' + c5
-   // Final modular reduction mod 2^130 - 5
-   fc1 = h1' .>. 26
-   h1' = h1' .&. 0x3FFFFFF
-   h2' = h2' + fc1
-   fc2 = h2' .>. 26
-   h2' = h2' .&. 0x3FFFFFF
-   h3' = h3' + fc2
-   fc3 = h3' .>. 26
-   h3' = h3' .&. 0x3FFFFFF
-   h4' = h4' + fc3
-   fc4 = h4' .>. 26
-   h4' = h4' .&. 0x3FFFFFF
-   h0' = h0' + fc4 * 5
-   fc0 = h0' .>. 26
-   h0' = h0' .&. 0x3FFFFFF
-   h1' = h1' + fc0
-   g0 = h0' + 5
-   gc0 = g0 .>. 26
-   g0m = g0 .&. 0x3FFFFFF
-   g1 = h1' + gc0
-   gc1 = g1 .>. 26
-   g1m = g1 .&. 0x3FFFFFF
-   g2 = h2' + gc1
-   gc2 = g2 .>. 26
-   g2m = g2 .&. 0x3FFFFFF
-   g3 = h3' + gc2
-   gc3 = g3 .>. 26
-   g3m = g3 .&. 0x3FFFFFF
-   g4 = h4' + gc3 - 0x4000000
-   g4 !< 0
-      |
-         h0' = g0m
-         h1' = g1m
-         h2' = g2m
-         h3' = g3m
-         h4' = g4
-   w0 = (h0' .|. (h1' .<. 26)) .&. 0xFFFFFFFF
-   w1 = ((h1' .>. 6) .|. (h2' .<. 20)) .&. 0xFFFFFFFF
-   w2 = ((h2' .>. 12) .|. (h3' .<. 14)) .&. 0xFFFFFFFF
-   w3 = ((h3' .>. 18) .|. (h4' .<. 8)) .&. 0xFFFFFFFF
-   acc0 = w0 + read_u32_le_raw(key, 16)
-   tw0 = acc0 .&. 0xFFFFFFFF
-   acc1 = (acc0 .>. 32) + w1 + read_u32_le_raw(key, 20)
-   tw1 = acc1 .&. 0xFFFFFFFF
-   acc2 = (acc1 .>. 32) + w2 + read_u32_le_raw(key, 24)
-   tw2 = acc2 .&. 0xFFFFFFFF
-   acc3 = (acc2 .>. 32) + w3 + read_u32_le_raw(key, 28)
-   tw3 = acc3 .&. 0xFFFFFFFF
    out = {16}
-   binary::write_u32_le(out, tw0)
-   binary::write_u32_le(out, tw1)
-   binary::write_u32_le(out, tw2)
-   binary::write_u32_le(out, tw3)
+   fill = dst, avail =>
+      poly1305_mac_raw(&key, &msg, ?msg, dst)
+      avail
+   nw = mem::write_tail(out, 16, fill)
    <+ +out ->
 
 // Computes the 32-character lowercase hex Poly1305 tag over `msg` using a 32-byte `key`.
@@ -785,55 +1110,45 @@ poly1305_hex: String, String => < String | Error >
 poly1305_hex = key, msg =>
    poly1305_mac(key, msg) $+> hex::encode
 
-#private
-
-aead_poly1305_tag: String, String, String, String => < String | Error >
-aead_poly1305_tag = key, nonce, aad, ciphertext =>
-   chacha20_block(key, 0, nonce)
-      | blk0 =>
-         otk = blk0(0..32)
-         alen = ?aad
-         clen = ?ciphertext
-         apad = (16 - (alen % 16)) % 16
-         cpad = (16 - (clen % 16)) % 16
-         mac_in = {alen + apad + clen + cpad + 16}
-         mac_in += aad
-         apad @
-            mac_in += 0
-         mac_in += ciphertext
-         cpad @
-            mac_in += 0
-         binary::write_u64_le(mac_in, alen)
-         binary::write_u64_le(mac_in, clen)
-         poly1305_mac(otk, +mac_in)
-      | err => <- err +>
-
-#public
-
 // Encrypts and authenticates `plaintext` with associated data `aad` using RFC 8439
 // ChaCha20-Poly1305 AEAD (`key` = 32 bytes, `nonce` = 12 bytes).
 // Returns `ciphertext || 16-byte tag` (`?plaintext + 16` bytes).
 aead_seal: String, String, String, String => < String | Error >
 aead_seal = key, nonce, aad, plaintext =>
-   chacha20_xor(key, nonce, 1, plaintext)
-      | ct => aead_poly1305_tag(key, nonce, aad, ct) $+> tag => ct + tag
-      | err => <- err +>
+   ?key != 32 | --| <- crypto_err("ChaCha20 key must be 32 bytes") +>
+   ?nonce != 12 | --| <- crypto_err("ChaCha20 nonce must be 12 bytes") +>
+   pt_len = ?plaintext
+   out = {pt_len + 16}
+   fill = dst, avail =>
+      pt_len > 0 | chacha20_xor_raw(&key, &nonce, 1u32, &plaintext, dst, pt_len)
+      aead_poly1305_tag_raw(&key, &nonce, &aad, ?aad, dst, pt_len, Addr(Int(dst) + pt_len))
+      avail
+   nw = mem::write_tail(out, pt_len + 16, fill)
+   <+ +out ->
 
 // Verifies and decrypts `sealed` (`ciphertext || 16-byte tag`) with associated data `aad`
 // using RFC 8439 ChaCha20-Poly1305 AEAD (`key` = 32 bytes, `nonce` = 12 bytes).
-// Verifies the 16-byte tag in constant time (`ct_eq`) before decrypting.
+// Verifies the 16-byte tag in constant time before decrypting.
 aead_open: String, String, String, String => < String | Error >
 aead_open = key, nonce, aad, sealed =>
+   ?key != 32 | --| <- crypto_err("ChaCha20 key must be 32 bytes") +>
+   ?nonce != 12 | --| <- crypto_err("ChaCha20 nonce must be 12 bytes") +>
    slen = ?sealed
    slen < 16 | --| <- crypto_err("ChaCha20-Poly1305 ciphertext shorter than 16-byte tag") +>
-   ct = sealed(0..slen - 16)
-   got_tag = sealed(slen - 16..slen)
-   aead_poly1305_tag(key, nonce, aad, ct)
-      | exp_tag =>
-         !ct_eq(got_tag, exp_tag)
-            | <- crypto_err("ChaCha20-Poly1305 authentication tag mismatch") +>
-            | chacha20_xor(key, nonce, 1, ct)
-      | err => <- err +>
+   ct_len = slen - 16
+   exp_tag = U64x2(0u64, 0u64)
+   got_tag = U64x2(0u64, 0u64)
+   aead_poly1305_tag_raw(&key, &nonce, &aad, ?aad, &sealed, ct_len, &exp_tag)
+   mem::copy(&got_tag, Addr(Int(&sealed) + ct_len), 16)
+   ((got_tag.lo .^. exp_tag.lo) .|. (got_tag.hi .^. exp_tag.hi)) != 0u64
+      | --| <- crypto_err("ChaCha20-Poly1305 authentication tag mismatch") +>
+   ct_len == 0 | --| <+ "" ->
+   out = {ct_len}
+   fill = dst, avail =>
+      chacha20_xor_raw(&key, &nonce, 1u32, &sealed, dst, ct_len)
+      avail
+   nw = mem::write_tail(out, ct_len, fill)
+   <+ +out ->
 
 // Reads `n` cryptographically secure random bytes from the OS CSPRNG:
 // - macOS / Apple Silicon / BSD (`darwin`, `*bsd`): `arc4random_buf` (FD-free, sandbox-safe)
