@@ -1,0 +1,7 @@
+disjoint: 13 40 27 54 alloc=0
+shared: 5 50
+callback: 12 36
+escaped: 42 99
+aes128-nist: ok
+aes256-nist: ok
+aes-4x-rt: ok

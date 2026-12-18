@@ -465,6 +465,16 @@ mark_return_noalias = cg, fn =>
          attr = LLVMCreateEnumAttribute(ctx, kind, 0)
          LLVMAddAttributeAtIndex(fn, 0, attr)
 
+// The "noalias" parameter attribute (index 1..N = 1-based parameter index in LLVM C API).
+mark_param_noalias: types::Cg, Addr, Int => ()
+mark_param_noalias = cg, fn, param_idx =>
+   ctx = LLVMGetGlobalContext!
+   kind = LLVMGetEnumAttributeKindForName("noalias", 7)
+   kind != 0
+      |
+         attr = LLVMCreateEnumAttribute(ctx, kind, 0)
+         LLVMAddAttributeAtIndex(fn, param_idx + 1, attr)
+
 emit_sync_active_gen_tls: types::Cg, Addr, Addr, Addr => ()
 emit_sync_active_gen_tls = cg, cur_t, cur_fn, gen_tls =>
    cur_ar = types::call0(cg, cur_t, cur_fn, "sync.cur.ar")

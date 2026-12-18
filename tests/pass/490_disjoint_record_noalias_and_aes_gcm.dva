@@ -1,0 +1,127 @@
+// Regression test for DVA-201:
+// 1. Disjoint plain-data record argument noalias proof (positive case).
+// 2. Shared/aliased arguments preserve in-place semantics (negative aliasing case).
+// 3. Address-taken callback callees preserve unknown-caller aliasing (negative case).
+// 4. Escaping local records remain heap/arena-allocated (negative promotion case).
+// 5. AES-128-GCM and AES-256-GCM NIST SP 800-38D vectors + multi-quad 4x round-trip.
+#use io
+#use mem
+#use tls/aes_gcm
+
+#type Pair (u64, u64)
+
+hex_nibble: Int => Int
+hex_nibble = c =>
+   c ['0...'9] (c - '0)
+      ['a...'f] (c - 'a + 10)
+      ['A...'F] (c - 'A + 10)
+      | 0
+
+from_hex: String => String
+from_hex = h =>
+   n = ?h / 2
+   b = {n}
+   n @ i =>
+      hi = hex_nibble(h(i * 2))
+      lo = hex_nibble(h(i * 2 + 1))
+      b += (hi .<. 4) .|. lo
+   +b
+
+to_hex: String => String
+to_hex = s =>
+   digits = "0123456789abcdef"
+   b = {?s * 2}
+   s @ c =>
+      v = c .&. 0xFF
+      b += digits(v .>. 4)
+      b += digits(v .&. 0xF)
+   +b
+
+// Positive disjoint case: only called with distinct non-escaping local Pairs.
+mix_disjoint: Pair, Pair => ()
+mix_disjoint = a, b =>
+   a.0 = a.0 + 3u64
+   b.0 = b.0 + 7u64
+   a.1 = a.0 + b.0
+   b.1 = b.0 * 2u64
+
+// Negative aliasing case: called with alias_ip(x, x); must NOT be marked noalias.
+alias_ip: Pair, Pair => ()
+alias_ip = dst, src =>
+   dst.0 = dst.0 + 1u64
+   dst.1 = src.0 * 10u64
+
+// Negative unknown-caller case: address-taken callback invoked with aliased args.
+cb_ip: Pair, Pair => ()
+cb_ip = dst, src =>
+   dst.0 = dst.0 + 5u64
+   dst.1 = src.0 * 3u64
+
+apply2: (Pair, Pair => ()), Pair, Pair => ()
+apply2 = f, u, v =>
+   f(u, v)
+
+// Negative stack-promotion case: returned local record escapes and must stay heap-allocated.
+make_escaped: u64, u64 => Pair
+make_escaped = a, b =>
+   p = Pair(a, b)
+   p.0 = p.0 + 1u64
+   p
+
+run: () => ()
+run = !=>
+   // 1. Positive disjoint + zero arena allocation for non-escaping local Pairs.
+   ar = mem::arena_default!
+   prev = mem::set_current(ar.raw)
+   b0 = mem::stats(ar).bytes_allocated
+   p0 = Pair(10u64, 0u64)
+   p1 = Pair(20u64, 0u64)
+   mix_disjoint(p0, p1)
+   b1 = mem::stats(ar).bytes_allocated
+   mem::set_current(prev)
+   io::out("disjoint: ${p0.0} ${p0.1} ${p1.0} ${p1.1} alloc=${b1 - b0}")
+
+   // 2. Negative shared-argument aliasing.
+   x = Pair(4u64, 0u64)
+   alias_ip(x, x)
+   io::out("shared: ${x.0} ${x.1}")
+
+   // 3. Negative address-taken callback aliasing.
+   y = Pair(7u64, 0u64)
+   apply2(cb_ip, y, y)
+   io::out("callback: ${y.0} ${y.1}")
+
+   // 4. Negative escaping temporary.
+   esc = make_escaped(41u64, 99u64)
+   io::out("escaped: ${esc.0} ${esc.1}")
+
+   // 5. NIST SP 800-38D Test Case 4 (AES-128-GCM) & Test Case 16 (AES-256-GCM).
+   k128 = from_hex("feffe9928665731c6d6a8f9467308308")
+   k256 = from_hex("feffe9928665731c6d6a8f9467308308feffe9928665731c6d6a8f9467308308")
+   iv = from_hex("cafebabefacedbaddecaf888")
+   pt = from_hex("d9313225f88406e5a55909c5aff5269a86a7a9531534f7da2e4c303d8a318a721c3c0c95956809532fcf0e2449a6b525b16aedf5aa0de657ba637b39")
+   aad = from_hex("feedfacedeadbeeffeedfacedeadbeefabaddad2")
+
+   exp128 = "42831ec2217774244b7221b784d0d49ce3aa212f2c02a4e035c17e2329aca12e21d514b25466931c7d8f6a5aac84aa051ba30b396a0aac973d58e0915bc94fbc3221a5db94fae95ae7121a47"
+   exp256 = "522dc1f099567d07f47f37a32a84427d643a8cdcbfe5c0c97598a2bd2555d1aa8cb08e48590dbb3da7b08b1056828838c5f61e6393ba7a0abcc9f66276fc6ece0f4e1768cddf8853bb2d551b"
+
+   s128 = aes_gcm::seal(k128, iv, aad, pt) | _ | ""
+   o128 = aes_gcm::open(k128, iv, aad, s128) | _ | ""
+   io::out("aes128-nist: ${to_hex(s128) == exp128 && o128 == pt | "ok" | "fail"}")
+
+   s256 = aes_gcm::seal(k256, iv, aad, pt) | _ | ""
+   o256 = aes_gcm::open(k256, iv, aad, s256) | _ | ""
+   io::out("aes256-nist: ${to_hex(s256) == exp256 && o256 == pt | "ok" | "fail"}")
+
+   // 6. Multi-quad (>64B) round-trip exercising 4x AES-NI + 4x PCLMUL GHASH for both key sizes.
+   big_b = {300}
+   300 @ i =>
+      big_b += (i * 37 + 13) .&. 0xFF
+   big = +big_b
+   sb128 = aes_gcm::seal(k128, iv, aad, big) | _ | ""
+   ob128 = aes_gcm::open(k128, iv, aad, sb128) | _ | ""
+   sb256 = aes_gcm::seal(k256, iv, aad, big) | _ | ""
+   ob256 = aes_gcm::open(k256, iv, aad, sb256) | _ | ""
+   io::out("aes-4x-rt: ${ob128 == big && ob256 == big | "ok" | "fail"}")
+
+run!

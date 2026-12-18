@@ -364,7 +364,11 @@ param_clo_tys: Addrs,
    param_ret_alias_mask: Int = 0,
    param_retained_mask: Int = 0,
    // Byte-address uses can still leave the separate String descriptor local.
-   param_str_header_mask: Int = 0
+   param_str_header_mask: Int = 0,
+   // Record/Addr params that never escape, retain, or alias return (may mutate in place).
+   param_rec_non_esc_mask: Int = 0,
+   // Closed-world plain-data record params proven pairwise disjoint at every call site.
+   param_noalias_mask: Int = 0
 )
 #type FnEffectSummaries FnEffectSummary{}
 #type FnBodyEntry (
