@@ -65,6 +65,10 @@
    session_alpn = handle =>
       server::session_alpn(handle)
 
+   session_arena_bytes: Addr => Int
+   session_arena_bytes = handle =>
+      server::session_arena_bytes(handle)
+
    session_shutdown: Addr, Builder => ()
    session_shutdown = handle, net_out =>
       server::session_shutdown(handle, net_out)

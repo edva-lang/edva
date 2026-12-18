@@ -1,0 +1,302 @@
+// Regression test for DVA-202: session_feed must not retain bytes per read in the TLS session
+// arena. Measures retained session arena bytes after warmup across:
+// 1. Many 16 KiB reads/echoes on a single established session
+// 2. Fragmented records delivered in small partial chunks (preserving pending fragments)
+// 3. Interleaved concurrent clients (2 simultaneous sessions A and B)
+#use io
+#use libc
+#use mem
+#use net
+#use os
+#use tls
+
+ok_str: <> => String
+ok_str = f => f | "ok" | "fail"
+
+TEST_CERT = """
+   -----BEGIN CERTIFICATE-----
+   MIIBfTCCASOgAwIBAgIUKPC5jA3d08SlmgRZycm0LJF7i8MwCgYIKoZIzj0EAwIw
+   FDESMBAGA1UEAwwJbG9jYWxob3N0MB4XDTI2MTIxODE3MDUyNloXDTM2MTIxNTE3
+   MDUyNlowFDESMBAGA1UEAwwJbG9jYWxob3N0MFkwEwYHKoZIzj0CAQYIKoZIzj0D
+   AQcDQgAEVzVvrGwOSZSpcMqTJdE7oGIi8eqOmOXOlEWzRmD7zjNFk5qH3++wjlZx
+   RQZsGBcFS5ZGLqd/gYTO1Sl7+Qfpy6NTMFEwHQYDVR0OBBYEFN4CK7Xn4BqORK/d
+   8cDN3yqRS5xiMB8GA1UdIwQYMBaAFN4CK7Xn4BqORK/d8cDN3yqRS5xiMA8GA1Ud
+   EwEB/wQFMAMBAf8wCgYIKoZIzj0EAwIDSAAwRQIgPlia2NmvstZX1V7t6qGF1Uf3
+   cIHjakpMq/phX0WeYCgCIQDGpjldHcYTqW+7ZiuVmAA/LcnXeqeIvBjilFMWoJGB
+   fA==
+   -----END CERTIFICATE-----
+   """
+
+TEST_KEY = """
+   -----BEGIN PRIVATE KEY-----
+   MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgUxXotv1DjDH4cbtz
+   CHcN1SqsSAe9Yg26YF7+qPlvL7ihRANCAARXNW+sbA5JlKlwypMl0TugYiLx6o6Y
+   5c6URbNGYPvOM0WTmoff77COVnFFBmwYFwVLlkYup3+BhM7VKXv5B+nL
+   -----END PRIVATE KEY-----
+   """
+
+flush_out: Int, Builder => ()
+flush_out = fd, b =>
+   s = +b
+   ?s == 0 | --|
+   pos' = 0
+   0.. @
+      pos' !< ?s | -->
+      sent = net::send_str(fd, s(pos'..?s))
+      sent !> 0 | -->
+      pos' = pos' + sent
+
+// Feed buffer into session either all at once (step == 0) or in small partial chunks.
+feed_chunked: Addr, Builder, Int, Int, Builder, Builder => Int
+feed_chunked = sess, buf, n, step, plain_out, net_out =>
+   step !> 0 | --| tls::session_feed(sess, &buf, n, plain_out, net_out)
+   raw = buf(0..n)
+   pos' = 0
+   rc' = 0
+   0.. @
+      pos' !< n | -->
+      end = %min(n, pos' + step)
+      part = raw(pos'..end)
+      rc' = tls::session_feed(sess, &part, ?part, plain_out, net_out)
+      rc' < 0 | -->
+      pos' = end
+   rc'
+
+// Drives one echo session with caller-arena mark/restore per read and measures session arena
+// growth after `warmup_echoes` completed echoes.
+run_echo_session: Int, tls::ServerCtx, mem::Arena, Int, Int, Int => (<>, Int, Int)
+run_echo_session = cfd, sc, caller_a, chunk_step, warmup_echoes, expected_echoes =>
+   sess = tls::server_session_new(sc) | _ | _err => --| (<->, -1, 0)
+   buf = mem::zero_buf(32768)
+   mark = mem::save(caller_a)
+   echoed' = 0
+   warm_bytes' = -1
+   err' = <->
+   0.. @
+      n = Int(libc::read(cfd, &buf, 32768))
+      n !> 0 | -->
+      plain_out = {256}
+      net_out = {4096}
+      rc = feed_chunked(sess, buf, n, chunk_step, plain_out, net_out)
+      flush_out(cfd, net_out)
+      ?plain_out > 0
+         |
+            msg = +plain_out
+            enc_out = {4096}
+            erc = tls::session_encrypt(sess, &msg, ?msg, enc_out)
+            erc != 0
+               |
+                  err' = <+>
+                  mem::restore_to(caller_a, mark)
+                  -->
+            flush_out(cfd, enc_out)
+            echoed' = echoed' + 1
+            echoed' == warmup_echoes | warm_bytes' = tls::session_arena_bytes(sess)
+      mem::restore_to(caller_a, mark)
+      rc < 0 | -->
+   after_bytes = tls::session_arena_bytes(sess)
+   tls::session_free(sess)
+   delta = warm_bytes' !< 0 | after_bytes - warm_bytes' | -1
+   (!err' && echoed' !< expected_echoes, delta, echoed')
+
+// Drives handshake until STATE_OPEN on a single session.
+complete_handshake: Int, Addr, Builder, mem::Arena, Int => <>
+complete_handshake = cfd, sess, buf, caller_a, mark =>
+   0.. @
+      n = Int(libc::read(cfd, &buf, 32768))
+      n !> 0 | --| <->
+      p = {256}
+      no = {4096}
+      rc = tls::session_feed(sess, &buf, n, p, no)
+      flush_out(cfd, no)
+      mem::restore_to(caller_a, mark)
+      rc < 0 | --| <->
+      rc == 1 | --| <+>
+   <->
+
+// Reads until at least `target_bytes` of decrypted plaintext are echoed back on `sess`.
+echo_one_message: Int, Addr, Builder, mem::Arena, Int, Int, Int => <>
+echo_one_message = cfd, sess, buf, caller_a, mark, target_bytes, chunk_step =>
+   got' = 0
+   0.. @
+      got' !< target_bytes | --| <+>
+      n = Int(libc::read(cfd, &buf, 32768))
+      n !> 0 | --| <->
+      p = {256}
+      no = {4096}
+      rc = feed_chunked(sess, buf, n, chunk_step, p, no)
+      flush_out(cfd, no)
+      ?p > 0
+         |
+            msg = +p
+            got' = got' + ?msg
+            enc = {4096}
+            erc = tls::session_encrypt(sess, &msg, ?msg, enc)
+            erc != 0
+               |
+                  mem::restore_to(caller_a, mark)
+                  --| <->
+            flush_out(cfd, enc)
+      mem::restore_to(caller_a, mark)
+      rc < 0 | --| <->
+   <+>
+
+make_payload: Int => String
+make_payload = n =>
+   b = {n}
+   n @ i =>
+      b += 0x41 + (i % 26)
+   +b
+
+run_client_echo: Int, String, Int => <>
+run_client_echo = port, payload, count =>
+   cfg = tls::default_config! $> tls::with_verify(<->) $> tls::with_alpn("http/1.1")
+   conn = tls::connect_with("127.0.0.1", port, cfg) | _ | _err => --| <->
+   ok' = <+>
+   count @
+      _wr = tls::write(conn, payload)
+      got = {?payload}
+      0.. @
+         ?got !< ?payload | -->
+         chunk = tls::read(conn, 16384) | _ | _e => ""
+         ?chunk == 0 | -->
+         got += chunk
+      +got != payload
+         |
+            ok' = <->
+            -->
+   tls::close(conn)
+   ok'
+
+client_echo_once: tls::ClientConn, String => <>
+client_echo_once = conn, payload =>
+   _wr = tls::write(conn, payload)
+   got = {?payload}
+   0.. @
+      ?got !< ?payload | -->
+      chunk = tls::read(conn, 16384) | _ | _e => ""
+      ?chunk == 0 | -->
+      got += chunk
+   +got == payload
+
+run_server_proc: Int, tls::ServerCtx => ()
+run_server_proc = lfd, sc =>
+   caller_a = mem::arena_default!
+   prev = mem::set_current(caller_a.raw)
+
+   // Phase 1: 68x 16 KiB echoes on a single session (4 warmup + 64 measured)
+   cfd1 = net::tcp_accept(lfd) | _ | _e =>
+      mem::set_current(prev)
+      --|
+   (many_ok, many_delta, _c1) = run_echo_session(cfd1, sc, caller_a, 0, 4, 68)
+   libc::close(cfd1)
+   mem::reset(caller_a)
+
+   // Phase 2: 10x 1024-byte echoes fed in 13-byte fragments (2 warmup + 8 measured, ~640 feeds)
+   cfd2 = net::tcp_accept(lfd) | _ | _e =>
+      mem::set_current(prev)
+      --|
+   (frag_ok, frag_delta, _c2) = run_echo_session(cfd2, sc, caller_a, 13, 2, 10)
+   libc::close(cfd2)
+   mem::reset(caller_a)
+
+   // Phase 3: 2 interleaved sessions at fixed concurrency (A whole chunks, B 17-byte fragments)
+   cfd_a = net::tcp_accept(lfd) | _ | _e =>
+      mem::set_current(prev)
+      --|
+   sa = tls::server_session_new(sc) | _ | _e =>
+      mem::set_current(prev)
+      --|
+   buf = mem::zero_buf(32768)
+   mark = mem::save(caller_a)
+   inter_ok' = complete_handshake(cfd_a, sa, buf, caller_a, mark)
+
+   cfd_b = net::tcp_accept(lfd) | _ | _e =>
+      mem::set_current(prev)
+      --|
+   sb = tls::server_session_new(sc) | _ | _e =>
+      mem::set_current(prev)
+      --|
+   !complete_handshake(cfd_b, sb, buf, caller_a, mark) | inter_ok' = <->
+
+   // Warmup 2 interleaved echoes on each session
+   2 @
+      !echo_one_message(cfd_a, sa, buf, caller_a, mark, 4096, 0) | inter_ok' = <->
+      !echo_one_message(cfd_b, sb, buf, caller_a, mark, 1024, 17) | inter_ok' = <->
+   a_warm = tls::session_arena_bytes(sa)
+   b_warm = tls::session_arena_bytes(sb)
+
+   // 16 more interleaved echoes on each session
+   16 @
+      !echo_one_message(cfd_a, sa, buf, caller_a, mark, 4096, 0) | inter_ok' = <->
+      !echo_one_message(cfd_b, sb, buf, caller_a, mark, 1024, 17) | inter_ok' = <->
+   a_delta = tls::session_arena_bytes(sa) - a_warm
+   b_delta = tls::session_arena_bytes(sb) - b_warm
+
+   tls::session_free(sa)
+   libc::close(cfd_a)
+   tls::session_free(sb)
+   libc::close(cfd_b)
+
+   io::out("many_reads: ${ok_str(many_ok)} delta=${many_delta}")
+   io::out("fragmented: ${ok_str(frag_ok)} delta=${frag_delta}")
+   io::out("interleaved: ${ok_str(inter_ok')} delta_a=${a_delta} delta_b=${b_delta}")
+
+   mem::set_current(prev)
+   mem::destroy(caller_a)
+   libc::close(lfd)
+
+run: () => ()
+run = !=>
+   alpns = String{}()
+   alpns += "http/1.1"
+   sc = tls::server_ctx_from_pem(TEST_CERT, TEST_KEY, alpns)
+      | _
+      | err =>
+         io::out("server_ctx failed: ${err}")
+         --|
+
+   port = 18449
+   lfd = net::tcp_listen(port, 16)
+      | _
+      | err =>
+         io::out("listen failed: ${err}")
+         --|
+
+   pid = os::fork!
+   pid == 0
+      |
+         run_server_proc(lfd, sc)
+         libc::exit(0i32)
+
+   libc::close(lfd)
+
+   // Phase 1: 68x 16 KiB echoes
+   big16 = make_payload(16384)
+   c1_ok = run_client_echo(port, big16, 68)
+
+   // Phase 2: 10x 1024-byte echoes (server feeds in 13-byte fragments)
+   p1k = make_payload(1024)
+   c2_ok = run_client_echo(port, p1k, 10)
+
+   // Phase 3: 2 interleaved clients (A = 4 KiB, B = 1 KiB)
+   cfg = tls::default_config! $> tls::with_verify(<->) $> tls::with_alpn("http/1.1")
+   ca = tls::connect_with("127.0.0.1", port, cfg) | _ | e =>
+      io::out("ca err: ${e}")
+      --|
+   cb = tls::connect_with("127.0.0.1", port, cfg) | _ | e =>
+      io::out("cb err: ${e}")
+      --|
+   p4k = make_payload(4096)
+   c3_ok' = <+>
+   18 @
+      !client_echo_once(ca, p4k) | c3_ok' = <->
+      !client_echo_once(cb, p1k) | c3_ok' = <->
+   tls::close(ca)
+   tls::close(cb)
+
+   st' = 0i32
+   _wp = libc::waitpid(i32(pid), &st', 0i32)
+   io::out("clients: ${ok_str(c1_ok)}/${ok_str(c2_ok)}/${ok_str(c3_ok')}")
+
+run!

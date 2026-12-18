@@ -68,12 +68,13 @@
       n = ?src_b
       n !> 0 | --|
       src_ptr = &src_b
-      prev = mem::set_current(dst_arena_raw)
-      _w = mem::write_tail(dst_b, n, (dst, avail =>
+      fill: Addr, Int => Int
+      fill = dst, avail =>
          m = %min(n, avail)
          mem::copy(dst, src_ptr, m)
          m
-      ))
+      prev = mem::set_current(dst_arena_raw)
+      _w = mem::write_tail(dst_b, n, fill)
       mem::set_current(prev)
 
    append_str_to_builder: Addr, Builder, String => ()
@@ -81,12 +82,13 @@
       n = ?src_s
       n !> 0 | --|
       src_ptr = &src_s
-      prev = mem::set_current(dst_arena_raw)
-      _w = mem::write_tail(dst_b, n, (dst, avail =>
+      fill: Addr, Int => Int
+      fill = dst, avail =>
          m = %min(n, avail)
          mem::copy(dst, src_ptr, m)
          m
-      ))
+      prev = mem::set_current(dst_arena_raw)
+      _w = mem::write_tail(dst_b, n, fill)
       mem::set_current(prev)
 
 #public
@@ -240,6 +242,15 @@
                   s.active | ++s.negotiated_alpn | ""
                | ""
 
+   session_arena_bytes: Addr => Int
+   session_arena_bytes = handle =>
+      slot = Int(handle) - 1
+      (slot < 0 || slot !< ?g_sessions) | --| 0
+      g_sessions(slot)
+         | s =>
+            s.active | mem::stats(s.arena).bytes_allocated | 0
+         | 0
+
    session_shutdown: Addr, Builder => ()
    session_shutdown = handle, net_out =>
       caller_a = mem::current!
@@ -258,16 +269,17 @@
       !s.active | --| -1
       s.state == STATE_CLOSED | --| -1
 
+      mem::set_current(scratch.raw)
       raw_len > 0
          |
-            mem::set_current(s.arena.raw)
-            _w = mem::write_tail(s.in_buf, raw_len, (dst, avail =>
+            fill: Addr, Int => Int
+            fill = dst, avail =>
                n = %min(raw_len, avail)
                mem::copy(dst, raw_in, n)
                n
-            ))
-
-      mem::set_current(scratch.raw)
+            mem::set_current(s.arena.raw)
+            _w = mem::write_tail(s.in_buf, raw_len, fill)
+            mem::set_current(scratch.raw)
       plain_tmp = {0}
       net_tmp = {0}
       pos' = 0
