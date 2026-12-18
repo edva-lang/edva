@@ -6,6 +6,265 @@
 #use mem
 
 #public
+   #type AesBlock (u64, u64)
+
+   #type AesNiKeys (
+      nr: Int,
+      k0: AesBlock, k1: AesBlock, k2: AesBlock, k3: AesBlock, k4: AesBlock,
+      k5: AesBlock, k6: AesBlock, k7: AesBlock, k8: AesBlock, k9: AesBlock,
+      k10: AesBlock, k11: AesBlock, k12: AesBlock, k13: AesBlock, k14: AesBlock
+   )
+
+   #type GhashKeys (
+      h1: AesBlock, h2: AesBlock, h3: AesBlock, h4: AesBlock,
+      h1x: AesBlock, h2x: AesBlock, h3x: AesBlock, h4x: AesBlock
+   )
+
+   #type Key (
+      nr: Int,
+      use_ni: <>,
+      use_pclmul: <>,
+      rk: Int{},
+      ks: AesNiKeys,
+      h_hi: u64,
+      h_lo: u64,
+      gh: GhashKeys
+   )
+
+   // Pre-expands AES round keys and GHASH powers (H^1..H^4) once per traffic key.
+   prepare_key: String => < Key | String >
+   prepare_key = key =>
+      (?key != 16 && ?key != 32) | --| <- "aes_gcm: key must be 16 or 32 bytes" +>
+      nr = ?key == 16 | 10 | 14
+      rk = expand_key(key)
+      use_ni = #arch == "x86_64" && %cpu_has("aes")
+      use_pclmul = #arch == "x86_64" && %cpu_has("pclmul")
+      z = AesBlock(0u64, 0u64)
+      (ks, h_hi, h_lo) = use_ni
+         |
+            kni = build_ni_keys(rk, nr)
+            h_blk = AesBlock(0u64, 0u64)
+            aes_enc_ni_ip(kni, h_blk)
+            (kni, %bswap(h_blk.0), %bswap(h_blk.1))
+         |
+            h = aes_encrypt_block_sw(rk, nr, zeros_16!)
+            (AesNiKeys(nr, z, z, z, z, z, z, z, z, z, z, z, z, z, z, z), read_u64_be(h, 0), read_u64_be(h, 8))
+      gh = use_pclmul
+         | build_ghash_keys(h_hi, h_lo, <+>)
+         | GhashKeys(z, z, z, z, z, z, z, z)
+      <+ Key(nr, use_ni, use_pclmul, rk, ks, h_hi, h_lo, gh) ->
+
+   // Encrypts and authenticates `plaintext` with `aad` using a prepared `Key`.
+   seal_prepared: Key, String, String, String => < String | String >
+   seal_prepared = pk, nonce, aad, plaintext =>
+      ?nonce != 12 | --| <- "aes_gcm: nonce must be 12 bytes" +>
+      pk.use_ni | --| seal_ni_prepared(pk, nonce, aad, plaintext)
+      j0 = make_ctr_block(nonce, 1)
+      ct = aes_ctr_xor_sw(pk.rk, pk.nr, nonce, 2, plaintext, ?plaintext)
+      (s_hi, s_lo) = ghash_calc_raw(pk.h_hi, pk.h_lo, aad, &ct, ?ct)
+      enc_j0 = aes_encrypt_block_sw(pk.rk, pk.nr, j0)
+      t_hi = s_hi .^. read_u64_be(enc_j0, 0)
+      t_lo = s_lo .^. read_u64_be(enc_j0, 8)
+      out = {?ct + 16}
+      out += ct
+      write_u64_be(out, t_hi)
+      write_u64_be(out, t_lo)
+      <+ +out ->
+
+   // Verifies and decrypts `sealed` (`ciphertext || 16-byte tag`) using a prepared `Key`.
+   open_prepared: Key, String, String, String => < String | String >
+   open_prepared = pk, nonce, aad, sealed =>
+      ?nonce != 12 | --| <- "aes_gcm: nonce must be 12 bytes" +>
+      slen = ?sealed
+      slen < 16 | --| <- "aes_gcm: ciphertext shorter than 16-byte tag" +>
+      ct_len = slen - 16
+      pk.use_ni | --| open_ni_prepared(pk, nonce, aad, sealed, ct_len)
+      j0 = make_ctr_block(nonce, 1)
+      (s_hi, s_lo) = ghash_calc_raw(pk.h_hi, pk.h_lo, aad, &sealed, ct_len)
+      enc_j0 = aes_encrypt_block_sw(pk.rk, pk.nr, j0)
+      exp_hi = s_hi .^. read_u64_be(enc_j0, 0)
+      exp_lo = s_lo .^. read_u64_be(enc_j0, 8)
+      got_hi = read_u64_be(sealed, ct_len)
+      got_lo = read_u64_be(sealed, ct_len + 8)
+      ((got_hi .^. exp_hi) .|. (got_lo .^. exp_lo)) != 0u64
+         | --| <- "aes_gcm: authentication tag mismatch" +>
+      <+ aes_ctr_xor_sw(pk.rk, pk.nr, nonce, 2, sealed, ct_len) ->
+
+   // Encrypts `pt_ptr[0..pt_len] || inner_type` with AAD `aad_ptr[0..aad_len]` directly
+   // into `dst_ptr[0..pt_len + 17]` (`ciphertext || 16-byte tag`), with zero intermediate copies.
+   seal_prepared_record_raw: Key, String, Addr, Int, Addr, Int, Int, Addr => < | String >
+   seal_prepared_record_raw = pk, nonce, aad_ptr, aad_len, pt_ptr, pt_len, inner_type, dst_ptr =>
+      ?nonce != 12 | --| <- "aes_gcm: nonce must be 12 bytes" ->
+      (pt_len < 0 || aad_len < 0) | --| <- "aes_gcm: negative length" ->
+      total_pt = pt_len + 1
+      pk.use_ni
+         |
+            (n_lo, n_hi_base) = nonce_to_le(nonce)
+            j0_blk = AesBlock(n_lo, n_hi_base .|. bswap32_hi(1))
+            aes_enc_ni_ip(pk.ks, j0_blk)
+            j0_hi = %bswap(j0_blk.0)
+            j0_lo = %bswap(j0_blk.1)
+            pk.use_pclmul
+               |
+                  st = GhashState(0u64, 0u64)
+                  aad_len > 0 | ghash_update_pclmul_raw(st, pk.gh.h1, pk.gh.h2, pk.gh.h3, pk.gh.h4, aad_ptr, aad_len)
+                  full_blocks = pt_len / 16
+                  full_bytes = full_blocks * 16
+                  full_bytes > 0
+                     | aes_gcm_seal_stitched_raw(pk.ks, pk.gh, st, n_lo, n_hi_base, 2, pt_ptr, dst_ptr, full_bytes)
+                  rem = pt_len - full_bytes
+                  tail_len = rem + 1
+                  s0 = AesBlock(n_lo, n_hi_base .|. bswap32_hi(2 + full_blocks))
+                  aes_enc_ni_ip(pk.ks, s0)
+                  pt0 = AesBlock(0u64, 0u64)
+                  rem > 0 | mem::copy(&pt0, Addr(Int(pt_ptr) + full_bytes), rem)
+                  tb = u64(inner_type .&. 0xFF)
+                  rem < 8
+                     |
+                        p0 = pt0.0 .|. (tb .<. u64(rem * 8))
+                        pt0.0 = p0
+                     |
+                        p1 = pt0.1 .|. (tb .<. u64((rem - 8) * 8))
+                        pt0.1 = p1
+                  xr0 = pt0.0 .^. s0.0
+                  xr1 = pt0.1 .^. s0.1
+                  pt0.0 = xr0
+                  pt0.1 = xr1
+                  mem::copy(Addr(Int(dst_ptr) + full_bytes), &pt0, tail_len)
+                  g0 = AesBlock(0u64, 0u64)
+                  mem::copy(&g0, &pt0, tail_len)
+                  nh = st.hi .^. %bswap(g0.0)
+                  nl = st.lo .^. %bswap(g0.1)
+                  st.hi = nh
+                  st.lo = nl
+                  a_tmp = AesBlock(0u64, 0u64)
+                  t0 = AesBlock(0u64, 0u64)
+                  t1 = AesBlock(0u64, 0u64)
+                  t2 = AesBlock(0u64, 0u64)
+                  t3 = AesBlock(0u64, 0u64)
+                  gf128_mul_pclmul_ip(st, a_tmp, pk.gh.h1, t0, t1, t2, t3)
+                  nh2 = st.hi .^. (u64(aad_len) * 8u64)
+                  nl2 = st.lo .^. (u64(total_pt) * 8u64)
+                  st.hi = nh2
+                  st.lo = nl2
+                  gf128_mul_pclmul_ip(st, a_tmp, pk.gh.h1, t0, t1, t2, t3)
+                  tag_blk = AesBlock(%bswap(st.hi .^. j0_hi), %bswap(st.lo .^. j0_lo))
+                  mem::copy(Addr(Int(dst_ptr) + total_pt), &tag_blk, 16)
+                  --| <++>
+            // AES-NI without PCLMULQDQ fallback
+            full_blocks = pt_len / 16
+            full_bytes = full_blocks * 16
+            full_bytes > 0 | aes_ctr_xor_ni_raw(pk.ks, n_lo, n_hi_base, 2, pt_ptr, dst_ptr, full_bytes)
+            rem = pt_len - full_bytes
+            tail_len = rem + 1
+            s0 = AesBlock(n_lo, n_hi_base .|. bswap32_hi(2 + full_blocks))
+            aes_enc_ni_ip(pk.ks, s0)
+            pt0 = AesBlock(0u64, 0u64)
+            rem > 0 | mem::copy(&pt0, Addr(Int(pt_ptr) + full_bytes), rem)
+            tb = u64(inner_type .&. 0xFF)
+            rem < 8
+               |
+                  p0 = pt0.0 .|. (tb .<. u64(rem * 8))
+                  pt0.0 = p0
+               |
+                  p1 = pt0.1 .|. (tb .<. u64((rem - 8) * 8))
+                  pt0.1 = p1
+            xr0 = pt0.0 .^. s0.0
+            xr1 = pt0.1 .^. s0.1
+            pt0.0 = xr0
+            pt0.1 = xr1
+            mem::copy(Addr(Int(dst_ptr) + full_bytes), &pt0, tail_len)
+            st = GhashState(0u64, 0u64)
+            aad_len > 0 | ghash_update_sw_raw(st, pk.h_hi, pk.h_lo, aad_ptr, aad_len)
+            ghash_update_sw_raw(st, pk.h_hi, pk.h_lo, dst_ptr, total_pt)
+            nh2 = st.hi .^. (u64(aad_len) * 8u64)
+            nl2 = st.lo .^. (u64(total_pt) * 8u64)
+            st.hi = nh2
+            st.lo = nl2
+            gf128_mul_sw_ip(st, pk.h_hi, pk.h_lo)
+            tag_blk = AesBlock(%bswap(st.hi .^. j0_hi), %bswap(st.lo .^. j0_lo))
+            mem::copy(Addr(Int(dst_ptr) + total_pt), &tag_blk, 16)
+            --| <++>
+
+      // Portable software fallback
+      aad_b = mem::zero_buf(aad_len)
+      aad_len > 0 | mem::copy(&aad_b, aad_ptr, aad_len)
+      in_b = mem::zero_buf(total_pt)
+      pt_len > 0 | mem::copy(&in_b, pt_ptr, pt_len)
+      tb_b = AesBlock(u64(inner_type .&. 0xFF), 0u64)
+      mem::copy(Addr(Int(&in_b) + pt_len), &tb_b, 1)
+      sealed = seal_prepared(pk, nonce, +aad_b, +in_b)--!
+      mem::copy(dst_ptr, &sealed, total_pt + 16)
+      <++>
+
+   // Verifies and decrypts `sealed_ptr[0..ct_len + 16]` with AAD `aad_ptr[0..aad_len]`
+   // directly into `dst_ptr[0..ct_len]`. Zeroes `dst_ptr[0..ct_len]` on tag mismatch.
+   open_prepared_raw: Key, String, Addr, Int, Addr, Int, Addr => < | String >
+   open_prepared_raw = pk, nonce, aad_ptr, aad_len, sealed_ptr, ct_len, dst_ptr =>
+      ?nonce != 12 | --| <- "aes_gcm: nonce must be 12 bytes" ->
+      (ct_len < 0 || aad_len < 0) | --| <- "aes_gcm: negative length" ->
+      pk.use_ni
+         |
+            (n_lo, n_hi_base) = nonce_to_le(nonce)
+            j0_blk = AesBlock(n_lo, n_hi_base .|. bswap32_hi(1))
+            aes_enc_ni_ip(pk.ks, j0_blk)
+            j0_hi = %bswap(j0_blk.0)
+            j0_lo = %bswap(j0_blk.1)
+            pk.use_pclmul
+               |
+                  st = GhashState(0u64, 0u64)
+                  aad_len > 0 | ghash_update_pclmul_raw(st, pk.gh.h1, pk.gh.h2, pk.gh.h3, pk.gh.h4, aad_ptr, aad_len)
+                  ct_len > 0 | aes_gcm_open_stitched_raw(pk.ks, pk.gh, st, n_lo, n_hi_base, 2, sealed_ptr, dst_ptr, ct_len)
+                  nh = st.hi .^. (u64(aad_len) * 8u64)
+                  nl = st.lo .^. (u64(ct_len) * 8u64)
+                  st.hi = nh
+                  st.lo = nl
+                  a_tmp = AesBlock(0u64, 0u64)
+                  t0 = AesBlock(0u64, 0u64)
+                  t1 = AesBlock(0u64, 0u64)
+                  t2 = AesBlock(0u64, 0u64)
+                  t3 = AesBlock(0u64, 0u64)
+                  gf128_mul_pclmul_ip(st, a_tmp, pk.gh.h1, t0, t1, t2, t3)
+                  exp_hi = st.hi .^. j0_hi
+                  exp_lo = st.lo .^. j0_lo
+                  got_blk = AesBlock(0u64, 0u64)
+                  mem::copy(&got_blk, Addr(Int(sealed_ptr) + ct_len), 16)
+                  got_hi = %bswap(got_blk.0)
+                  got_lo = %bswap(got_blk.1)
+                  ((got_hi .^. exp_hi) .|. (got_lo .^. exp_lo)) != 0u64
+                     |
+                        ct_len > 0 | mem::zero(dst_ptr, ct_len)
+                        --| <- "aes_gcm: authentication tag mismatch" ->
+                  --| <++>
+            // AES-NI without PCLMULQDQ fallback
+            st = GhashState(0u64, 0u64)
+            aad_len > 0 | ghash_update_sw_raw(st, pk.h_hi, pk.h_lo, aad_ptr, aad_len)
+            ct_len > 0 | ghash_update_sw_raw(st, pk.h_hi, pk.h_lo, sealed_ptr, ct_len)
+            nh = st.hi .^. (u64(aad_len) * 8u64)
+            nl = st.lo .^. (u64(ct_len) * 8u64)
+            st.hi = nh
+            st.lo = nl
+            gf128_mul_sw_ip(st, pk.h_hi, pk.h_lo)
+            exp_hi = st.hi .^. j0_hi
+            exp_lo = st.lo .^. j0_lo
+            got_blk = AesBlock(0u64, 0u64)
+            mem::copy(&got_blk, Addr(Int(sealed_ptr) + ct_len), 16)
+            got_hi = %bswap(got_blk.0)
+            got_lo = %bswap(got_blk.1)
+            ((got_hi .^. exp_hi) .|. (got_lo .^. exp_lo)) != 0u64
+               | --| <- "aes_gcm: authentication tag mismatch" ->
+            ct_len > 0 | aes_ctr_xor_ni_raw(pk.ks, n_lo, n_hi_base, 2, sealed_ptr, dst_ptr, ct_len)
+            --| <++>
+
+      // Portable software fallback
+      aad_b = mem::zero_buf(aad_len)
+      aad_len > 0 | mem::copy(&aad_b, aad_ptr, aad_len)
+      in_b = mem::zero_buf(ct_len + 16)
+      mem::copy(&in_b, sealed_ptr, ct_len + 16)
+      plain = open_prepared(pk, nonce, +aad_b, +in_b)--!
+      ct_len > 0 | mem::copy(dst_ptr, &plain, ct_len)
+      <++>
+
    // Encrypts and authenticates `plaintext` with `aad` using AES-128-GCM (16-byte key)
    // or AES-256-GCM (32-byte key) and a 12-byte `nonce`. Returns `ciphertext || 16-byte tag`.
    seal: String, String, String, String => < String | String >
@@ -56,15 +315,6 @@
       <+ aes_ctr_xor_sw(rk, nr, nonce, 2, sealed, ct_len) ->
 
 #private
-
-   #type AesBlock (u64, u64)
-
-   #type AesNiKeys (
-      nr: Int,
-      k0: AesBlock, k1: AesBlock, k2: AesBlock, k3: AesBlock, k4: AesBlock,
-      k5: AesBlock, k6: AesBlock, k7: AesBlock, k8: AesBlock, k9: AesBlock,
-      k10: AesBlock, k11: AesBlock, k12: AesBlock, k13: AesBlock, k14: AesBlock
-   )
 
    #type GhashState (hi: u64, lo: u64)
 
@@ -434,6 +684,644 @@
             pt0.1 = xr1
             mem::copy(Addr(dst_i + off), &pt0, rem)
 
+   // Single-pass combined AES-CTR encrypt + Karatsuba GHASH over `src_base[0..n]` -> `dst_base[0..n]`.
+   // Keeps all AES/GHASH states in non-escaping local allocas without loop-carried memory spills,
+   // allowing the CPU out-of-order engine to overlap quad q's GHASH with quad q+1's AES-NI.
+   aes_gcm_seal_stitched_raw: AesNiKeys, GhashKeys, GhashState, u64, u64, Int, Addr, Addr, Int => ()
+   aes_gcm_seal_stitched_raw = ks, gh, st, n_lo, n_hi_base, start_ctr, src_base, dst_base, n =>
+      s0 = AesBlock(0u64, 0u64)
+      s1 = AesBlock(0u64, 0u64)
+      s2 = AesBlock(0u64, 0u64)
+      s3 = AesBlock(0u64, 0u64)
+      pt0 = AesBlock(0u64, 0u64)
+      pt1 = AesBlock(0u64, 0u64)
+      pt2 = AesBlock(0u64, 0u64)
+      pt3 = AesBlock(0u64, 0u64)
+      g0 = AesBlock(0u64, 0u64)
+      g1 = AesBlock(0u64, 0u64)
+      g2 = AesBlock(0u64, 0u64)
+      g3 = AesBlock(0u64, 0u64)
+      t0 = AesBlock(0u64, 0u64)
+      t1 = AesBlock(0u64, 0u64)
+      t2 = AesBlock(0u64, 0u64)
+      t3 = AesBlock(0u64, 0u64)
+      ax = AesBlock(0u64, 0u64)
+
+      k0_0 = ks.k0.0
+      k0_1 = ks.k0.1
+      is_128 = ks.nr == 10
+      src_i = Int(src_base)
+      dst_i = Int(dst_base)
+      quads = n / 64
+      quads @ q =>
+         ctr = start_ctr + q * 4
+         a0 = n_lo .^. k0_0
+         s0.0 = a0
+         a1 = (n_hi_base .|. bswap32_hi(ctr)) .^. k0_1
+         s0.1 = a1
+         s1.0 = a0
+         b1 = (n_hi_base .|. bswap32_hi(ctr + 1)) .^. k0_1
+         s1.1 = b1
+         s2.0 = a0
+         c1_h = (n_hi_base .|. bswap32_hi(ctr + 2)) .^. k0_1
+         s2.1 = c1_h
+         s3.0 = a0
+         d1 = (n_hi_base .|. bswap32_hi(ctr + 3)) .^. k0_1
+         s3.1 = d1
+
+         %aesenc_into(s0, s0, ks.k1)
+         %aesenc_into(s1, s1, ks.k1)
+         %aesenc_into(s2, s2, ks.k1)
+         %aesenc_into(s3, s3, ks.k1)
+         %aesenc_into(s0, s0, ks.k2)
+         %aesenc_into(s1, s1, ks.k2)
+         %aesenc_into(s2, s2, ks.k2)
+         %aesenc_into(s3, s3, ks.k2)
+         %aesenc_into(s0, s0, ks.k3)
+         %aesenc_into(s1, s1, ks.k3)
+         %aesenc_into(s2, s2, ks.k3)
+         %aesenc_into(s3, s3, ks.k3)
+         %aesenc_into(s0, s0, ks.k4)
+         %aesenc_into(s1, s1, ks.k4)
+         %aesenc_into(s2, s2, ks.k4)
+         %aesenc_into(s3, s3, ks.k4)
+         %aesenc_into(s0, s0, ks.k5)
+         %aesenc_into(s1, s1, ks.k5)
+         %aesenc_into(s2, s2, ks.k5)
+         %aesenc_into(s3, s3, ks.k5)
+         %aesenc_into(s0, s0, ks.k6)
+         %aesenc_into(s1, s1, ks.k6)
+         %aesenc_into(s2, s2, ks.k6)
+         %aesenc_into(s3, s3, ks.k6)
+         %aesenc_into(s0, s0, ks.k7)
+         %aesenc_into(s1, s1, ks.k7)
+         %aesenc_into(s2, s2, ks.k7)
+         %aesenc_into(s3, s3, ks.k7)
+         %aesenc_into(s0, s0, ks.k8)
+         %aesenc_into(s1, s1, ks.k8)
+         %aesenc_into(s2, s2, ks.k8)
+         %aesenc_into(s3, s3, ks.k8)
+         %aesenc_into(s0, s0, ks.k9)
+         %aesenc_into(s1, s1, ks.k9)
+         %aesenc_into(s2, s2, ks.k9)
+         %aesenc_into(s3, s3, ks.k9)
+
+         is_128
+            |
+               %aesenclast_into(s0, s0, ks.k10)
+               %aesenclast_into(s1, s1, ks.k10)
+               %aesenclast_into(s2, s2, ks.k10)
+               %aesenclast_into(s3, s3, ks.k10)
+            |
+               %aesenc_into(s0, s0, ks.k10)
+               %aesenc_into(s1, s1, ks.k10)
+               %aesenc_into(s2, s2, ks.k10)
+               %aesenc_into(s3, s3, ks.k10)
+               %aesenc_into(s0, s0, ks.k11)
+               %aesenc_into(s1, s1, ks.k11)
+               %aesenc_into(s2, s2, ks.k11)
+               %aesenc_into(s3, s3, ks.k11)
+               %aesenc_into(s0, s0, ks.k12)
+               %aesenc_into(s1, s1, ks.k12)
+               %aesenc_into(s2, s2, ks.k12)
+               %aesenc_into(s3, s3, ks.k12)
+               %aesenc_into(s0, s0, ks.k13)
+               %aesenc_into(s1, s1, ks.k13)
+               %aesenc_into(s2, s2, ks.k13)
+               %aesenc_into(s3, s3, ks.k13)
+               %aesenclast_into(s0, s0, ks.k14)
+               %aesenclast_into(s1, s1, ks.k14)
+               %aesenclast_into(s2, s2, ks.k14)
+               %aesenclast_into(s3, s3, ks.k14)
+
+         off = q * 64
+         mem::copy(&pt0, Addr(src_i + off), 16)
+         mem::copy(&pt1, Addr(src_i + off + 16), 16)
+         mem::copy(&pt2, Addr(src_i + off + 32), 16)
+         mem::copy(&pt3, Addr(src_i + off + 48), 16)
+
+         x00 = pt0.0 .^. s0.0
+         x01 = pt0.1 .^. s0.1
+         pt0.0 = x00
+         pt0.1 = x01
+         x10 = pt1.0 .^. s1.0
+         x11 = pt1.1 .^. s1.1
+         pt1.0 = x10
+         pt1.1 = x11
+         x20 = pt2.0 .^. s2.0
+         x21 = pt2.1 .^. s2.1
+         pt2.0 = x20
+         pt2.1 = x21
+         x30 = pt3.0 .^. s3.0
+         x31 = pt3.1 .^. s3.1
+         pt3.0 = x30
+         pt3.1 = x31
+
+         mem::copy(Addr(dst_i + off), &pt0, 16)
+         mem::copy(Addr(dst_i + off + 16), &pt1, 16)
+         mem::copy(Addr(dst_i + off + 32), &pt2, 16)
+         mem::copy(Addr(dst_i + off + 48), &pt3, 16)
+
+         // 4-way aggregated Karatsuba GHASH directly from x00..x31 (zero memory re-read)
+         g0_hi = %bswap(x00) .^. st.hi
+         g0_lo = %bswap(x01) .^. st.lo
+         g0.0 = g0_lo
+         g0.1 = g0_hi
+         ax0 = g0_lo .^. g0_hi
+         ax.0 = ax0
+         %pclmulqdq_into(t0, g0, gh.h4, 0x00)
+         %pclmulqdq_into(t1, g0, gh.h4, 0x11)
+         %pclmulqdq_into(t2, ax, gh.h4x, 0x00)
+         lo0' = t0.0
+         lo1' = t0.1
+         hi0' = t1.0
+         hi1' = t1.1
+         mid0' = t2.0
+         mid1' = t2.1
+
+         g1_hi = %bswap(x10)
+         g1_lo = %bswap(x11)
+         g1.0 = g1_lo
+         g1.1 = g1_hi
+         ax1 = g1_lo .^. g1_hi
+         ax.0 = ax1
+         %pclmulqdq_into(t0, g1, gh.h3, 0x00)
+         %pclmulqdq_into(t1, g1, gh.h3, 0x11)
+         %pclmulqdq_into(t2, ax, gh.h3x, 0x00)
+         lo0' = lo0' .^. t0.0
+         lo1' = lo1' .^. t0.1
+         hi0' = hi0' .^. t1.0
+         hi1' = hi1' .^. t1.1
+         mid0' = mid0' .^. t2.0
+         mid1' = mid1' .^. t2.1
+
+         g2_hi = %bswap(x20)
+         g2_lo = %bswap(x21)
+         g2.0 = g2_lo
+         g2.1 = g2_hi
+         ax2 = g2_lo .^. g2_hi
+         ax.0 = ax2
+         %pclmulqdq_into(t0, g2, gh.h2, 0x00)
+         %pclmulqdq_into(t1, g2, gh.h2, 0x11)
+         %pclmulqdq_into(t2, ax, gh.h2x, 0x00)
+         lo0' = lo0' .^. t0.0
+         lo1' = lo1' .^. t0.1
+         hi0' = hi0' .^. t1.0
+         hi1' = hi1' .^. t1.1
+         mid0' = mid0' .^. t2.0
+         mid1' = mid1' .^. t2.1
+
+         g3_hi = %bswap(x30)
+         g3_lo = %bswap(x31)
+         g3.0 = g3_lo
+         g3.1 = g3_hi
+         ax3 = g3_lo .^. g3_hi
+         ax.0 = ax3
+         %pclmulqdq_into(t0, g3, gh.h1, 0x00)
+         %pclmulqdq_into(t1, g3, gh.h1, 0x11)
+         %pclmulqdq_into(t2, ax, gh.h1x, 0x00)
+         lo0' = lo0' .^. t0.0
+         lo1' = lo1' .^. t0.1
+         hi0' = hi0' .^. t1.0
+         hi1' = hi1' .^. t1.1
+         mid0' = mid0' .^. t2.0
+         mid1' = mid1' .^. t2.1
+
+         cross0 = mid0' .^. lo0' .^. hi0'
+         cross1 = mid1' .^. lo1' .^. hi1'
+         ghash_reduce_into(st, lo0', lo1' .^. cross0, hi0' .^. cross1, hi1')
+
+      done_blocks = quads * 4
+      full_blocks = n / 16
+      done_blocks..full_blocks @ b =>
+         s0.0 = n_lo
+         hb = n_hi_base .|. bswap32_hi(start_ctr + b)
+         s0.1 = hb
+         aes_enc_ni_ip(ks, s0)
+         off = b * 16
+         mem::copy(&pt0, Addr(src_i + off), 16)
+         c0 = pt0.0 .^. s0.0
+         c1 = pt0.1 .^. s0.1
+         pt0.0 = c0
+         pt0.1 = c1
+         mem::copy(Addr(dst_i + off), &pt0, 16)
+         nh = st.hi .^. %bswap(c0)
+         nl = st.lo .^. %bswap(c1)
+         st.hi = nh
+         st.lo = nl
+         gf128_mul_pclmul_ip(st, pt0, gh.h1, t0, t1, t2, t3)
+
+      rem = n - full_blocks * 16
+      rem > 0
+         |
+            s0.0 = n_lo
+            hr = n_hi_base .|. bswap32_hi(start_ctr + full_blocks)
+            s0.1 = hr
+            aes_enc_ni_ip(ks, s0)
+            off = full_blocks * 16
+            pt0.0 = 0u64
+            pt0.1 = 0u64
+            mem::copy(&pt0, Addr(src_i + off), rem)
+            xr0 = pt0.0 .^. s0.0
+            xr1 = pt0.1 .^. s0.1
+            pt0.0 = xr0
+            pt0.1 = xr1
+            mem::copy(Addr(dst_i + off), &pt0, rem)
+            // Zero-pad tail beyond `rem` bytes before feeding GHASH
+            g0.0 = 0u64
+            g0.1 = 0u64
+            mem::copy(&g0, &pt0, rem)
+            nh = st.hi .^. %bswap(g0.0)
+            nl = st.lo .^. %bswap(g0.1)
+            st.hi = nh
+            st.lo = nl
+            gf128_mul_pclmul_ip(st, g0, gh.h1, t0, t1, t2, t3)
+
+   // Single-pass stitched AES-CTR decrypt + GHASH over `src_base[0..n]` -> `dst_base[0..n]`.
+   // Caller MUST verify the GHASH tag before releasing `dst_base` (and zero `dst_base` on mismatch).
+   aes_gcm_open_stitched_raw: AesNiKeys, GhashKeys, GhashState, u64, u64, Int, Addr, Addr, Int => ()
+   aes_gcm_open_stitched_raw = ks, gh, st, n_lo, n_hi_base, start_ctr, src_base, dst_base, n =>
+      s0 = AesBlock(0u64, 0u64)
+      s1 = AesBlock(0u64, 0u64)
+      s2 = AesBlock(0u64, 0u64)
+      s3 = AesBlock(0u64, 0u64)
+      c0 = AesBlock(0u64, 0u64)
+      c1 = AesBlock(0u64, 0u64)
+      c2 = AesBlock(0u64, 0u64)
+      c3 = AesBlock(0u64, 0u64)
+      g0 = AesBlock(0u64, 0u64)
+      g1 = AesBlock(0u64, 0u64)
+      g2 = AesBlock(0u64, 0u64)
+      g3 = AesBlock(0u64, 0u64)
+      t0 = AesBlock(0u64, 0u64)
+      t1 = AesBlock(0u64, 0u64)
+      t2 = AesBlock(0u64, 0u64)
+      t3 = AesBlock(0u64, 0u64)
+      ax = AesBlock(0u64, 0u64)
+
+      k0_0 = ks.k0.0
+      k0_1 = ks.k0.1
+      is_128 = ks.nr == 10
+      src_i = Int(src_base)
+      dst_i = Int(dst_base)
+      quads = n / 64
+      quads @ q =>
+         off = q * 64
+         mem::copy(&c0, Addr(src_i + off), 16)
+         mem::copy(&c1, Addr(src_i + off + 16), 16)
+         mem::copy(&c2, Addr(src_i + off + 32), 16)
+         mem::copy(&c3, Addr(src_i + off + 48), 16)
+
+         ctr = start_ctr + q * 4
+         a0 = n_lo .^. k0_0
+         s0.0 = a0
+         a1 = (n_hi_base .|. bswap32_hi(ctr)) .^. k0_1
+         s0.1 = a1
+         s1.0 = a0
+         b1 = (n_hi_base .|. bswap32_hi(ctr + 1)) .^. k0_1
+         s1.1 = b1
+         s2.0 = a0
+         c1_h = (n_hi_base .|. bswap32_hi(ctr + 2)) .^. k0_1
+         s2.1 = c1_h
+         s3.0 = a0
+         d1 = (n_hi_base .|. bswap32_hi(ctr + 3)) .^. k0_1
+         s3.1 = d1
+
+         // Round 1 + prepare g0 from c0
+         %aesenc_into(s0, s0, ks.k1)
+         %aesenc_into(s1, s1, ks.k1)
+         g0_hi = %bswap(c0.0) .^. st.hi
+         g0_lo = %bswap(c0.1) .^. st.lo
+         g0.0 = g0_lo
+         g0.1 = g0_hi
+         ax0 = g0_lo .^. g0_hi
+         ax.0 = ax0
+         %aesenc_into(s2, s2, ks.k1)
+         %aesenc_into(s3, s3, ks.k1)
+
+         // Round 2 + g0 * h4
+         %aesenc_into(s0, s0, ks.k2)
+         %pclmulqdq_into(t0, g0, gh.h4, 0x00)
+         %aesenc_into(s1, s1, ks.k2)
+         %pclmulqdq_into(t1, g0, gh.h4, 0x11)
+         %aesenc_into(s2, s2, ks.k2)
+         %pclmulqdq_into(t2, ax, gh.h4x, 0x00)
+         %aesenc_into(s3, s3, ks.k2)
+         lo0' = t0.0
+         lo1' = t0.1
+         hi0' = t1.0
+         hi1' = t1.1
+         mid0' = t2.0
+         mid1' = t2.1
+
+         // Round 3 + prepare g1 from c1 + g1 * h3
+         %aesenc_into(s0, s0, ks.k3)
+         g1_hi = %bswap(c1.0)
+         g1_lo = %bswap(c1.1)
+         g1.0 = g1_lo
+         g1.1 = g1_hi
+         ax1 = g1_lo .^. g1_hi
+         ax.0 = ax1
+         %aesenc_into(s1, s1, ks.k3)
+         %pclmulqdq_into(t0, g1, gh.h3, 0x00)
+         %aesenc_into(s2, s2, ks.k3)
+         %pclmulqdq_into(t1, g1, gh.h3, 0x11)
+         %aesenc_into(s3, s3, ks.k3)
+         %pclmulqdq_into(t2, ax, gh.h3x, 0x00)
+
+         // Round 4 + accum g1 + prepare g2 from c2
+         %aesenc_into(s0, s0, ks.k4)
+         lo0' = lo0' .^. t0.0
+         lo1' = lo1' .^. t0.1
+         hi0' = hi0' .^. t1.0
+         hi1' = hi1' .^. t1.1
+         mid0' = mid0' .^. t2.0
+         mid1' = mid1' .^. t2.1
+         %aesenc_into(s1, s1, ks.k4)
+         g2_hi = %bswap(c2.0)
+         g2_lo = %bswap(c2.1)
+         g2.0 = g2_lo
+         g2.1 = g2_hi
+         ax2 = g2_lo .^. g2_hi
+         ax.0 = ax2
+         %aesenc_into(s2, s2, ks.k4)
+         %aesenc_into(s3, s3, ks.k4)
+
+         // Round 5 + g2 * h2
+         %aesenc_into(s0, s0, ks.k5)
+         %pclmulqdq_into(t0, g2, gh.h2, 0x00)
+         %aesenc_into(s1, s1, ks.k5)
+         %pclmulqdq_into(t1, g2, gh.h2, 0x11)
+         %aesenc_into(s2, s2, ks.k5)
+         %pclmulqdq_into(t2, ax, gh.h2x, 0x00)
+         %aesenc_into(s3, s3, ks.k5)
+
+         // Round 6 + accum g2 + prepare g3 from c3
+         %aesenc_into(s0, s0, ks.k6)
+         lo0' = lo0' .^. t0.0
+         lo1' = lo1' .^. t0.1
+         hi0' = hi0' .^. t1.0
+         hi1' = hi1' .^. t1.1
+         mid0' = mid0' .^. t2.0
+         mid1' = mid1' .^. t2.1
+         %aesenc_into(s1, s1, ks.k6)
+         g3_hi = %bswap(c3.0)
+         g3_lo = %bswap(c3.1)
+         g3.0 = g3_lo
+         g3.1 = g3_hi
+         ax3 = g3_lo .^. g3_hi
+         ax.0 = ax3
+         %aesenc_into(s2, s2, ks.k6)
+         %aesenc_into(s3, s3, ks.k6)
+
+         // Round 7 + g3 * h1
+         %aesenc_into(s0, s0, ks.k7)
+         %pclmulqdq_into(t0, g3, gh.h1, 0x00)
+         %aesenc_into(s1, s1, ks.k7)
+         %pclmulqdq_into(t1, g3, gh.h1, 0x11)
+         %aesenc_into(s2, s2, ks.k7)
+         %pclmulqdq_into(t2, ax, gh.h1x, 0x00)
+         %aesenc_into(s3, s3, ks.k7)
+
+         // Round 8 + accum g3 + Karatsuba recombine
+         %aesenc_into(s0, s0, ks.k8)
+         lo0' = lo0' .^. t0.0
+         lo1' = lo1' .^. t0.1
+         hi0' = hi0' .^. t1.0
+         hi1' = hi1' .^. t1.1
+         mid0' = mid0' .^. t2.0
+         mid1' = mid1' .^. t2.1
+         cross0 = mid0' .^. lo0' .^. hi0'
+         cross1 = mid1' .^. lo1' .^. hi1'
+         %aesenc_into(s1, s1, ks.k8)
+         %aesenc_into(s2, s2, ks.k8)
+         %aesenc_into(s3, s3, ks.k8)
+
+         // Round 9 + GHASH reduction
+         %aesenc_into(s0, s0, ks.k9)
+         %aesenc_into(s1, s1, ks.k9)
+         ghash_reduce_into(st, lo0', lo1' .^. cross0, hi0' .^. cross1, hi1')
+         %aesenc_into(s2, s2, ks.k9)
+         %aesenc_into(s3, s3, ks.k9)
+
+         is_128
+            |
+               %aesenclast_into(s0, s0, ks.k10)
+               %aesenclast_into(s1, s1, ks.k10)
+               %aesenclast_into(s2, s2, ks.k10)
+               %aesenclast_into(s3, s3, ks.k10)
+            |
+               %aesenc_into(s0, s0, ks.k10)
+               %aesenc_into(s1, s1, ks.k10)
+               %aesenc_into(s2, s2, ks.k10)
+               %aesenc_into(s3, s3, ks.k10)
+               %aesenc_into(s0, s0, ks.k11)
+               %aesenc_into(s1, s1, ks.k11)
+               %aesenc_into(s2, s2, ks.k11)
+               %aesenc_into(s3, s3, ks.k11)
+               %aesenc_into(s0, s0, ks.k12)
+               %aesenc_into(s1, s1, ks.k12)
+               %aesenc_into(s2, s2, ks.k12)
+               %aesenc_into(s3, s3, ks.k12)
+               %aesenc_into(s0, s0, ks.k13)
+               %aesenc_into(s1, s1, ks.k13)
+               %aesenc_into(s2, s2, ks.k13)
+               %aesenc_into(s3, s3, ks.k13)
+               %aesenclast_into(s0, s0, ks.k14)
+               %aesenclast_into(s1, s1, ks.k14)
+               %aesenclast_into(s2, s2, ks.k14)
+               %aesenclast_into(s3, s3, ks.k14)
+
+         x00 = c0.0 .^. s0.0
+         x01 = c0.1 .^. s0.1
+         c0.0 = x00
+         c0.1 = x01
+         x10 = c1.0 .^. s1.0
+         x11 = c1.1 .^. s1.1
+         c1.0 = x10
+         c1.1 = x11
+         x20 = c2.0 .^. s2.0
+         x21 = c2.1 .^. s2.1
+         c2.0 = x20
+         c2.1 = x21
+         x30 = c3.0 .^. s3.0
+         x31 = c3.1 .^. s3.1
+         c3.0 = x30
+         c3.1 = x31
+
+         mem::copy(Addr(dst_i + off), &c0, 16)
+         mem::copy(Addr(dst_i + off + 16), &c1, 16)
+         mem::copy(Addr(dst_i + off + 32), &c2, 16)
+         mem::copy(Addr(dst_i + off + 48), &c3, 16)
+
+      done_blocks = quads * 4
+      full_blocks = n / 16
+      done_blocks..full_blocks @ b =>
+         s0.0 = n_lo
+         hb = n_hi_base .|. bswap32_hi(start_ctr + b)
+         s0.1 = hb
+         aes_enc_ni_ip(ks, s0)
+         off = b * 16
+         mem::copy(&c0, Addr(src_i + off), 16)
+         nh = st.hi .^. %bswap(c0.0)
+         nl = st.lo .^. %bswap(c0.1)
+         st.hi = nh
+         st.lo = nl
+         gf128_mul_pclmul_ip(st, g0, gh.h1, t0, t1, t2, t3)
+         xb0 = c0.0 .^. s0.0
+         xb1 = c0.1 .^. s0.1
+         c0.0 = xb0
+         c0.1 = xb1
+         mem::copy(Addr(dst_i + off), &c0, 16)
+
+      rem = n - full_blocks * 16
+      rem > 0
+         |
+            s0.0 = n_lo
+            hr = n_hi_base .|. bswap32_hi(start_ctr + full_blocks)
+            s0.1 = hr
+            aes_enc_ni_ip(ks, s0)
+            off = full_blocks * 16
+            c0.0 = 0u64
+            c0.1 = 0u64
+            mem::copy(&c0, Addr(src_i + off), rem)
+            nh = st.hi .^. %bswap(c0.0)
+            nl = st.lo .^. %bswap(c0.1)
+            st.hi = nh
+            st.lo = nl
+            gf128_mul_pclmul_ip(st, g0, gh.h1, t0, t1, t2, t3)
+            xr0 = c0.0 .^. s0.0
+            xr1 = c0.1 .^. s0.1
+            c0.0 = xr0
+            c0.1 = xr1
+            mem::copy(Addr(dst_i + off), &c0, rem)
+
+   build_ghash_keys: u64, u64, <> => GhashKeys
+   build_ghash_keys = h_hi, h_lo, need_quads =>
+      h1 = ghash_prepare_h(h_hi, h_lo)
+      h1x = AesBlock(h1.0 .^. h1.1, 0u64)
+      !need_quads | --| GhashKeys(h1, h1, h1, h1, h1x, h1x, h1x, h1x)
+      a_tmp = AesBlock(0u64, 0u64)
+      t0 = AesBlock(0u64, 0u64)
+      t1 = AesBlock(0u64, 0u64)
+      t2 = AesBlock(0u64, 0u64)
+      t3 = AesBlock(0u64, 0u64)
+      pw = GhashState(h_hi, h_lo)
+      gf128_mul_pclmul_ip(pw, a_tmp, h1, t0, t1, t2, t3)
+      h2 = ghash_prepare_h(pw.hi, pw.lo)
+      h2x = AesBlock(h2.0 .^. h2.1, 0u64)
+      gf128_mul_pclmul_ip(pw, a_tmp, h1, t0, t1, t2, t3)
+      h3 = ghash_prepare_h(pw.hi, pw.lo)
+      h3x = AesBlock(h3.0 .^. h3.1, 0u64)
+      gf128_mul_pclmul_ip(pw, a_tmp, h1, t0, t1, t2, t3)
+      h4 = ghash_prepare_h(pw.hi, pw.lo)
+      h4x = AesBlock(h4.0 .^. h4.1, 0u64)
+      GhashKeys(h1, h2, h3, h4, h1x, h2x, h3x, h4x)
+
+   seal_ni_prepared: Key, String, String, String => < String | String >
+   seal_ni_prepared = pk, nonce, aad, plaintext =>
+      (n_lo, n_hi_base) = nonce_to_le(nonce)
+      j0_blk = AesBlock(n_lo, n_hi_base .|. bswap32_hi(1))
+      aes_enc_ni_ip(pk.ks, j0_blk)
+      j0_hi = %bswap(j0_blk.0)
+      j0_lo = %bswap(j0_blk.1)
+
+      n = ?plaintext
+      out = {n + 16}
+      pk.use_pclmul
+         |
+            st = GhashState(0u64, 0u64)
+            ?aad > 0 | ghash_update_pclmul_raw(st, pk.gh.h1, pk.gh.h2, pk.gh.h3, pk.gh.h4, &aad, ?aad)
+            fill_seal: Addr, Int => Int
+            fill_seal = dst, _avail =>
+               n > 0 | aes_gcm_seal_stitched_raw(pk.ks, pk.gh, st, n_lo, n_hi_base, 2, &plaintext, dst, n)
+               nh = st.hi .^. (u64(?aad) * 8u64)
+               nl = st.lo .^. (u64(n) * 8u64)
+               st.hi = nh
+               st.lo = nl
+               a_tmp = AesBlock(0u64, 0u64)
+               t0 = AesBlock(0u64, 0u64)
+               t1 = AesBlock(0u64, 0u64)
+               t2 = AesBlock(0u64, 0u64)
+               t3 = AesBlock(0u64, 0u64)
+               gf128_mul_pclmul_ip(st, a_tmp, pk.gh.h1, t0, t1, t2, t3)
+               tag_blk = AesBlock(%bswap(st.hi .^. j0_hi), %bswap(st.lo .^. j0_lo))
+               mem::copy(Addr(Int(dst) + n), &tag_blk, 16)
+               n + 16
+            _w = mem::write_tail(out, n + 16, fill_seal)
+            --| <+ +out ->
+
+      fill_sw: Addr, Int => Int
+      fill_sw = dst, _avail =>
+         n > 0 | aes_ctr_xor_ni_raw(pk.ks, n_lo, n_hi_base, 2, &plaintext, dst, n)
+         (s_hi, s_lo) = ghash_calc_raw(pk.h_hi, pk.h_lo, aad, dst, n)
+         tag_blk = AesBlock(%bswap(s_hi .^. j0_hi), %bswap(s_lo .^. j0_lo))
+         mem::copy(Addr(Int(dst) + n), &tag_blk, 16)
+         n + 16
+      _w2 = mem::write_tail(out, n + 16, fill_sw)
+      <+ +out ->
+
+   open_ni_prepared: Key, String, String, String, Int => < String | String >
+   open_ni_prepared = pk, nonce, aad, sealed, ct_len =>
+      (n_lo, n_hi_base) = nonce_to_le(nonce)
+      j0_blk = AesBlock(n_lo, n_hi_base .|. bswap32_hi(1))
+      aes_enc_ni_ip(pk.ks, j0_blk)
+      j0_hi = %bswap(j0_blk.0)
+      j0_lo = %bswap(j0_blk.1)
+
+      pk.use_pclmul
+         |
+            st = GhashState(0u64, 0u64)
+            ?aad > 0 | ghash_update_pclmul_raw(st, pk.gh.h1, pk.gh.h2, pk.gh.h3, pk.gh.h4, &aad, ?aad)
+            out = {ct_len}
+            ct_len > 0
+               |
+                  fill_open: Addr, Int => Int
+                  fill_open = dst, _avail =>
+                     aes_gcm_open_stitched_raw(pk.ks, pk.gh, st, n_lo, n_hi_base, 2, &sealed, dst, ct_len)
+                     ct_len
+                  _wo = mem::write_tail(out, ct_len, fill_open)
+            nh = st.hi .^. (u64(?aad) * 8u64)
+            nl = st.lo .^. (u64(ct_len) * 8u64)
+            st.hi = nh
+            st.lo = nl
+            a_tmp = AesBlock(0u64, 0u64)
+            t0 = AesBlock(0u64, 0u64)
+            t1 = AesBlock(0u64, 0u64)
+            t2 = AesBlock(0u64, 0u64)
+            t3 = AesBlock(0u64, 0u64)
+            gf128_mul_pclmul_ip(st, a_tmp, pk.gh.h1, t0, t1, t2, t3)
+            exp_hi = st.hi .^. j0_hi
+            exp_lo = st.lo .^. j0_lo
+            got_blk = AesBlock(0u64, 0u64)
+            mem::copy(&got_blk, Addr(Int(&sealed) + ct_len), 16)
+            got_hi = %bswap(got_blk.0)
+            got_lo = %bswap(got_blk.1)
+            ((got_hi .^. exp_hi) .|. (got_lo .^. exp_lo)) != 0u64
+               |
+                  ct_len > 0 | mem::zero(&out, ct_len)
+                  --| <- "aes_gcm: authentication tag mismatch" +>
+            ct_len == 0 | --| <+ "" ->
+            --| <+ +out ->
+
+      (s_hi, s_lo) = ghash_calc_raw(pk.h_hi, pk.h_lo, aad, &sealed, ct_len)
+      exp_hi = s_hi .^. j0_hi
+      exp_lo = s_lo .^. j0_lo
+      got_blk = AesBlock(0u64, 0u64)
+      mem::copy(&got_blk, Addr(Int(&sealed) + ct_len), 16)
+      got_hi = %bswap(got_blk.0)
+      got_lo = %bswap(got_blk.1)
+      ((got_hi .^. exp_hi) .|. (got_lo .^. exp_lo)) != 0u64
+         | --| <- "aes_gcm: authentication tag mismatch" +>
+      ct_len == 0 | --| <+ "" ->
+      out = {ct_len}
+      fill_open_sw: Addr, Int => Int
+      fill_open_sw = dst, _avail =>
+         aes_ctr_xor_ni_raw(pk.ks, n_lo, n_hi_base, 2, &sealed, dst, ct_len)
+         ct_len
+      _wo2 = mem::write_tail(out, ct_len, fill_open_sw)
+      <+ +out ->
+
    seal_ni: Int{}, Int, String, String, String => < String | String >
    seal_ni = rk, nr, nonce, aad, plaintext =>
       ks = build_ni_keys(rk, nr)
@@ -448,11 +1336,40 @@
       j0_lo = %bswap(j0_blk.1)
 
       n = ?plaintext
-      out = mem::zero_buf(n + 16)
-      n > 0 | aes_ctr_xor_ni_raw(ks, n_lo, n_hi_base, 2, &plaintext, &out, n)
-      (s_hi, s_lo) = ghash_calc_raw(h_hi, h_lo, aad, &out, n)
-      tag_blk = AesBlock(%bswap(s_hi .^. j0_hi), %bswap(s_lo .^. j0_lo))
-      mem::copy(Addr(Int(&out) + n), &tag_blk, 16)
+      out = {n + 16}
+      use_pclmul = #arch == "x86_64" && %cpu_has("pclmul")
+      use_pclmul
+         |
+            gh = build_ghash_keys(h_hi, h_lo, n !< 64 || ?aad !< 64)
+            st = GhashState(0u64, 0u64)
+            ?aad > 0 | ghash_update_pclmul_raw(st, gh.h1, gh.h2, gh.h3, gh.h4, &aad, ?aad)
+            fill_seal: Addr, Int => Int
+            fill_seal = dst, _avail =>
+               n > 0 | aes_gcm_seal_stitched_raw(ks, gh, st, n_lo, n_hi_base, 2, &plaintext, dst, n)
+               nh = st.hi .^. (u64(?aad) * 8u64)
+               nl = st.lo .^. (u64(n) * 8u64)
+               st.hi = nh
+               st.lo = nl
+               a_tmp = AesBlock(0u64, 0u64)
+               t0 = AesBlock(0u64, 0u64)
+               t1 = AesBlock(0u64, 0u64)
+               t2 = AesBlock(0u64, 0u64)
+               t3 = AesBlock(0u64, 0u64)
+               gf128_mul_pclmul_ip(st, a_tmp, gh.h1, t0, t1, t2, t3)
+               tag_blk = AesBlock(%bswap(st.hi .^. j0_hi), %bswap(st.lo .^. j0_lo))
+               mem::copy(Addr(Int(dst) + n), &tag_blk, 16)
+               n + 16
+            _w = mem::write_tail(out, n + 16, fill_seal)
+            --| <+ +out ->
+
+      fill_sw: Addr, Int => Int
+      fill_sw = dst, _avail =>
+         n > 0 | aes_ctr_xor_ni_raw(ks, n_lo, n_hi_base, 2, &plaintext, dst, n)
+         (s_hi, s_lo) = ghash_calc_raw(h_hi, h_lo, aad, dst, n)
+         tag_blk = AesBlock(%bswap(s_hi .^. j0_hi), %bswap(s_lo .^. j0_lo))
+         mem::copy(Addr(Int(dst) + n), &tag_blk, 16)
+         n + 16
+      _w2 = mem::write_tail(out, n + 16, fill_sw)
       <+ +out ->
 
    open_ni: Int{}, Int, String, String, String, Int => < String | String >
@@ -468,6 +1385,43 @@
       j0_hi = %bswap(j0_blk.0)
       j0_lo = %bswap(j0_blk.1)
 
+      use_pclmul = #arch == "x86_64" && %cpu_has("pclmul")
+      use_pclmul
+         |
+            gh = build_ghash_keys(h_hi, h_lo, ct_len !< 64 || ?aad !< 64)
+            st = GhashState(0u64, 0u64)
+            ?aad > 0 | ghash_update_pclmul_raw(st, gh.h1, gh.h2, gh.h3, gh.h4, &aad, ?aad)
+            out = {ct_len}
+            ct_len > 0
+               |
+                  fill_open: Addr, Int => Int
+                  fill_open = dst, _avail =>
+                     aes_gcm_open_stitched_raw(ks, gh, st, n_lo, n_hi_base, 2, &sealed, dst, ct_len)
+                     ct_len
+                  _wo = mem::write_tail(out, ct_len, fill_open)
+            nh = st.hi .^. (u64(?aad) * 8u64)
+            nl = st.lo .^. (u64(ct_len) * 8u64)
+            st.hi = nh
+            st.lo = nl
+            a_tmp = AesBlock(0u64, 0u64)
+            t0 = AesBlock(0u64, 0u64)
+            t1 = AesBlock(0u64, 0u64)
+            t2 = AesBlock(0u64, 0u64)
+            t3 = AesBlock(0u64, 0u64)
+            gf128_mul_pclmul_ip(st, a_tmp, gh.h1, t0, t1, t2, t3)
+            exp_hi = st.hi .^. j0_hi
+            exp_lo = st.lo .^. j0_lo
+            got_blk = AesBlock(0u64, 0u64)
+            mem::copy(&got_blk, Addr(Int(&sealed) + ct_len), 16)
+            got_hi = %bswap(got_blk.0)
+            got_lo = %bswap(got_blk.1)
+            ((got_hi .^. exp_hi) .|. (got_lo .^. exp_lo)) != 0u64
+               |
+                  ct_len > 0 | mem::zero(&out, ct_len)
+                  --| <- "aes_gcm: authentication tag mismatch" +>
+            ct_len == 0 | --| <+ "" ->
+            --| <+ +out ->
+
       (s_hi, s_lo) = ghash_calc_raw(h_hi, h_lo, aad, &sealed, ct_len)
       exp_hi = s_hi .^. j0_hi
       exp_lo = s_lo .^. j0_lo
@@ -478,8 +1432,12 @@
       ((got_hi .^. exp_hi) .|. (got_lo .^. exp_lo)) != 0u64
          | --| <- "aes_gcm: authentication tag mismatch" +>
       ct_len == 0 | --| <+ "" ->
-      out = mem::zero_buf(ct_len)
-      aes_ctr_xor_ni_raw(ks, n_lo, n_hi_base, 2, &sealed, &out, ct_len)
+      out = {ct_len}
+      fill_open_sw: Addr, Int => Int
+      fill_open_sw = dst, _avail =>
+         aes_ctr_xor_ni_raw(ks, n_lo, n_hi_base, 2, &sealed, dst, ct_len)
+         ct_len
+      _wo2 = mem::write_tail(out, ct_len, fill_open_sw)
       <+ +out ->
 
    // --- Portable Software AES Fallback ---

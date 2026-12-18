@@ -1,0 +1,135 @@
+// Regression test for DVA-203:
+// - Combined AES-CTR/GHASH processing (AES-128 & AES-256)
+// - Prepared round keys & GHASH powers (prepare_key / seal_prepared / open_prepared)
+// - Zero-copy raw TLS record APIs (seal_prepared_record_raw / open_prepared_record_raw)
+// - Partial blocks, invalid tags (authenticated release + dst scrub), and key changes
+
+#use io
+#use mem
+#use tls/aes_gcm
+
+make_bytes: Int, Int => String
+make_bytes = n, seed =>
+   b = {n}
+   n @ i =>
+      b += (i * 37 + seed) .&. 0xFF
+   +b
+
+flip_byte: String, Int => String
+flip_byte = s, idx =>
+   b = {?s}
+   s @ c, i =>
+      b += (i == idx | (c .^. 0x01) | c) .&. 0xFF
+   +b
+
+check_all_zero: Addr, Int => <>
+check_all_zero = ptr, n =>
+   n @ i =>
+      Int(@[Addr(Int(ptr) + i) u8]) != 0 | --| <->
+   <+>
+
+verify_key_size: String, String, String => <>
+verify_key_size = key, nonce, aad =>
+   pk = aes_gcm::prepare_key(key) | _ | _e => --| <->
+   lengths = Int{}(0, 1, 7, 8, 15, 16, 17, 31, 47, 63, 64, 65, 79, 80, 127, 128, 129, 255, 1000)
+   lengths @ n =>
+      pt = make_bytes(n, n + ?key)
+      // 1. One-shot vs prepared must match byte-for-byte
+      s1 = aes_gcm::seal(key, nonce, aad, pt) | _ | _e => --| <->
+      s2 = aes_gcm::seal_prepared(pk, nonce, aad, pt) | _ | _e => --| <->
+      s1 != s2 | --| <->
+      o1 = aes_gcm::open(key, nonce, aad, s1) | _ | _e => --| <->
+      o2 = aes_gcm::open_prepared(pk, nonce, aad, s2) | _ | _e => --| <->
+      (o1 != pt || o2 != pt) | --| <->
+
+      // 2. Raw record seal/open must match one-shot seal(pt || 0x17) byte-for-byte
+      inner_b = {n + 1}
+      inner_b += pt
+      inner_b += 0x17
+      inner_s = +inner_b
+      exp_rec = aes_gcm::seal(key, nonce, aad, inner_s) | _ | _e => --| <->
+
+      rec_buf = mem::zero_buf(n + 17)
+      sr = aes_gcm::seal_prepared_record_raw(pk, nonce, &aad, ?aad, &pt, n, 0x17, &rec_buf)
+      sr_ok = sr | <+> | _e => <->
+      !sr_ok | --| <->
+      got_rec = +rec_buf
+      got_rec != exp_rec | --| <->
+
+      dec_buf = mem::zero_buf(n + 1)
+      dr = aes_gcm::open_prepared_raw(pk, nonce, &aad, ?aad, &got_rec, n + 1, &dec_buf)
+      dr_ok = dr | <+> | _e => <->
+      !dr_ok | --| <->
+      got_inner = +dec_buf
+      got_inner != inner_s | --| <->
+   <+>
+
+verify_invalid_tags: String, String, String => <>
+verify_invalid_tags = key, nonce, aad =>
+   pk = aes_gcm::prepare_key(key) | _ | _e => --| <->
+   pt = make_bytes(197, 11)
+   sealed = aes_gcm::seal_prepared(pk, nonce, aad, pt) | _ | _e => --| <->
+
+   // Flip tag bit, ciphertext bit, and AAD bit
+   bad_tag = flip_byte(sealed, ?sealed - 1)
+   bad_ct = flip_byte(sealed, 37)
+   bad_aad = flip_byte(aad, 0)
+
+   t1 = aes_gcm::open(key, nonce, aad, bad_tag) | <-> | _e => <+>
+   t2 = aes_gcm::open_prepared(pk, nonce, aad, bad_tag) | <-> | _e => <+>
+   t3 = aes_gcm::open_prepared(pk, nonce, aad, bad_ct) | <-> | _e => <+>
+   t4 = aes_gcm::open_prepared(pk, nonce, bad_aad, sealed) | <-> | _e => <+>
+   (!t1 || !t2 || !t3 || !t4) | --| <->
+
+   // Raw open must reject AND zero destination buffer (no unauthenticated plaintext release)
+   dst = mem::zero_buf(?pt)
+   mem::set(&dst, 0xAA, ?pt)
+   r_bad = aes_gcm::open_prepared_raw(pk, nonce, &aad, ?aad, &bad_tag, ?pt, &dst)
+   r_rej = r_bad | <-> | _e => <+>
+   !r_rej | --| <->
+   !check_all_zero(&dst, ?pt) | --| <->
+   <+>
+
+verify_key_changes: String, String => <>
+verify_key_changes = nonce, aad =>
+   k1 = make_bytes(16, 1)
+   k2 = make_bytes(32, 2)
+   k3 = make_bytes(16, 3)
+   pt = make_bytes(145, 7)
+
+   pk1 = aes_gcm::prepare_key(k1) | _ | _e => --| <->
+   c1 = aes_gcm::seal_prepared(pk1, nonce, aad, pt) | _ | _e => --| <->
+   o1 = aes_gcm::open_prepared(pk1, nonce, aad, c1) | _ | _e => --| <->
+   o1 != pt | --| <->
+
+   // Refresh prepared key to 256-bit k2: old c1 must fail, new c2 must succeed
+   pk2 = aes_gcm::prepare_key(k2) | _ | _e => --| <->
+   rej12 = aes_gcm::open_prepared(pk2, nonce, aad, c1) | <-> | _e => <+>
+   !rej12 | --| <->
+   c2 = aes_gcm::seal_prepared(pk2, nonce, aad, pt) | _ | _e => --| <->
+   o2 = aes_gcm::open_prepared(pk2, nonce, aad, c2) | _ | _e => --| <->
+   o2 != pt | --| <->
+
+   // Refresh prepared key back to 128-bit k3: old c2 must fail, new c3 must succeed
+   pk3 = aes_gcm::prepare_key(k3) | _ | _e => --| <->
+   rej23 = aes_gcm::open_prepared(pk3, nonce, aad, c2) | <-> | _e => <+>
+   !rej23 | --| <->
+   c3 = aes_gcm::seal_prepared(pk3, nonce, aad, pt) | _ | _e => --| <->
+   o3 = aes_gcm::open_prepared(pk3, nonce, aad, c3) | _ | _e => --| <->
+   o3 != pt | --| <->
+   <+>
+
+run: () => ()
+run = !=>
+   k128 = make_bytes(16, 0x10)
+   k256 = make_bytes(32, 0x20)
+   nonce = make_bytes(12, 0x30)
+   aad = make_bytes(5, 0x40)
+
+   io::out("aes128-partial: ${verify_key_size(k128, nonce, aad) | "ok" | "FAIL"}")
+   io::out("aes256-partial: ${verify_key_size(k256, nonce, aad) | "ok" | "FAIL"}")
+   io::out("aes128-badtag: ${verify_invalid_tags(k128, nonce, aad) | "ok" | "FAIL"}")
+   io::out("aes256-badtag: ${verify_invalid_tags(k256, nonce, aad) | "ok" | "FAIL"}")
+   io::out("key-changes: ${verify_key_changes(nonce, aad) | "ok" | "FAIL"}")
+
+run!

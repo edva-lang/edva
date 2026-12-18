@@ -1,0 +1,5 @@
+aes128-partial: ok
+aes256-partial: ok
+aes128-badtag: ok
+aes256-badtag: ok
+key-changes: ok

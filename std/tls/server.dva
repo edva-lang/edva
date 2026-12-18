@@ -36,13 +36,17 @@
       c_key: String,
       c_iv: String,
       c_seq: Int,
+      c_gcm: < aes_gcm::Key | >,
       s_key: String,
       s_iv: String,
       s_seq: Int,
+      s_gcm: < aes_gcm::Key | >,
       c_ap_key: String,
       c_ap_iv: String,
+      c_ap_gcm: < aes_gcm::Key | >,
       s_ap_key: String,
       s_ap_iv: String,
+      s_ap_gcm: < aes_gcm::Key | >,
       c_fin_key: String,
       server_fin_hash: String,
       active: <>
@@ -143,13 +147,17 @@
                s.c_key = ""
                s.c_iv = ""
                s.c_seq = 0
+               s.c_gcm = <-->
                s.s_key = ""
                s.s_iv = ""
                s.s_seq = 0
+               s.s_gcm = <-->
                s.c_ap_key = ""
                s.c_ap_iv = ""
+               s.c_ap_gcm = <-->
                s.s_ap_key = ""
                s.s_ap_iv = ""
+               s.s_ap_gcm = <-->
                s.c_fin_key = ""
                s.server_fin_hash = ""
                s.active = <+>
@@ -170,13 +178,17 @@
          "",
          "",
          0,
+         <-->,
          "",
          "",
          0,
+         <-->,
          "",
          "",
+         <-->,
          "",
          "",
+         <-->,
          "",
          "",
          <+>
@@ -197,12 +209,16 @@
                s.negotiated_alpn = ""
                s.c_key = ""
                s.c_iv = ""
+               s.c_gcm = <-->
                s.s_key = ""
                s.s_iv = ""
+               s.s_gcm = <-->
                s.c_ap_key = ""
                s.c_ap_iv = ""
+               s.c_ap_gcm = <-->
                s.s_ap_key = ""
                s.s_ap_iv = ""
+               s.s_ap_gcm = <-->
                s.c_fin_key = ""
                s.server_fin_hash = ""
                mem::reset(s.arena)
@@ -261,6 +277,54 @@
       mem::set_current(caller_a)
 
 #private
+   decrypt_app_record_into: ServerSession, aes_gcm::Key, Addr, Int, Builder, Addr, mem::Arena => Int
+   decrypt_app_record_into = s, pk, rec_ptr, rec_len, plain_out, caller_a, scratch =>
+      rec_len < 17 | --| -1
+      ct_len = rec_len - 16
+      nonce = make_nonce(s.c_iv, s.c_seq)
+      aad_ptr = rec_ptr
+      sealed_ptr = Addr(Int(rec_ptr) + 5)
+      status' = 1
+      fill: Addr, Int => Int
+      fill = dst, avail =>
+         avail < ct_len
+            |
+               status' = -1
+               --| 0
+         mem::set_current(scratch.raw)
+         res = aes_gcm::open_prepared_raw(pk, nonce, aad_ptr, 5, sealed_ptr, ct_len, dst)
+         mem::set_current(caller_a)
+         ok = res | <+> | _err => <->
+         !ok
+            |
+               status' = -1
+               --| 0
+         end' = ct_len - 1
+         itype' = 0
+         0.. @
+            end' < 0 | -->
+            b = Int(@[dst + end' u8])
+            b != 0
+               |
+                  itype' = b
+                  -->
+            end' = end' - 1
+         end' < 0
+            |
+               mem::zero(dst, ct_len)
+               status' = -1
+               --| 0
+         itype' == 0x17 | --| end'
+         mem::zero(dst, ct_len)
+         itype' == 0x15 | status' = -1
+         0
+      mem::set_current(caller_a)
+      _w = mem::write_tail(plain_out, ct_len, fill)
+      mem::set_current(scratch.raw)
+      status' < 0 | --| -1
+      s.c_seq = s.c_seq + 1
+      1
+
    session_feed_inner: Addr, Addr, Int, Builder, Builder, Addr, mem::Arena => Int
    session_feed_inner = handle, raw_in, raw_len, plain_out, net_out, caller_a, scratch =>
       slot = Int(handle) - 1
@@ -270,6 +334,55 @@
       s.state == STATE_CLOSED | --| -1
 
       mem::set_current(scratch.raw)
+      // Fast zero-copy path for established AES-GCM sessions when s.in_buf is empty
+      (s.state == STATE_OPEN && ?s.in_buf == 0 && raw_len > 0)
+         |
+            s.c_gcm
+               | pk =>
+                  pos' = 0
+                  rc' = 0
+                  base_i = Int(raw_in)
+                  0.. @
+                     avail = raw_len - pos'
+                     avail < 5 | -->
+                     rec_type = Int(@[Addr(base_i + pos') u8])
+                     rec_len = (Int(@[Addr(base_i + pos' + 3) u8]) .<. 8) .|. Int(@[Addr(base_i + pos' + 4) u8])
+                     rec_len > 16640
+                        |
+                           s.state = STATE_CLOSED
+                           rc' = -1
+                           -->
+                     avail < 5 + rec_len | -->
+                     rec_ptr = Addr(base_i + pos')
+                     pos' = pos' + 5 + rec_len
+                     rec_type == 0x14 | --^
+                     rec_type != 0x17
+                        |
+                           s.state = STATE_CLOSED
+                           rc' = -1
+                           -->
+                     drc = decrypt_app_record_into(s, pk, rec_ptr, rec_len, plain_out, caller_a, scratch)
+                     drc < 0
+                        |
+                           s.state = STATE_CLOSED
+                           rc' = -1
+                           -->
+                     rc' = 1
+                  (rc' !< 0 && pos' < raw_len)
+                     |
+                        rem_len = raw_len - pos'
+                        rem_ptr = Addr(base_i + pos')
+                        fill_rem: Addr, Int => Int
+                        fill_rem = dst, avail =>
+                           n = %min(rem_len, avail)
+                           mem::copy(dst, rem_ptr, n)
+                           n
+                        mem::set_current(s.arena.raw)
+                        _wr = mem::write_tail(s.in_buf, rem_len, fill_rem)
+                        mem::set_current(scratch.raw)
+                  rc' < 0 | --| -1
+                  --| 1
+
       raw_len > 0
          |
             fill: Addr, Int => Int
@@ -295,11 +408,34 @@
                rc' = -1
                -->
          avail < 5 + rec_len | -->
-         payload = s.in_buf(pos' + 5..pos' + 5 + rec_len)
+         rec_start = pos'
          pos' = pos' + 5 + rec_len
 
          // Ignore ChangeCipherSpec records (RFC 8446 §5 middlebox compat)
          rec_type == 0x14 | --^
+
+         s.state == STATE_OPEN
+            |
+               rec_type != 0x17
+                  |
+                     s.state = STATE_CLOSED
+                     rc' = -1
+                     -->
+               handled' = <->
+               s.c_gcm
+                  | pk =>
+                     handled' = <+>
+                     rec_ptr = Addr(Int(&s.in_buf) + rec_start)
+                     drc = decrypt_app_record_into(s, pk, rec_ptr, rec_len, plain_out, caller_a, scratch)
+                     drc < 0
+                        |
+                           s.state = STATE_CLOSED
+                           rc' = -1
+                           -->
+                     rc' = 1
+               handled' | --^
+
+         payload = s.in_buf(rec_start + 5..rec_start + 5 + rec_len)
 
          s.state == STATE_WAIT_CH
             |
@@ -324,7 +460,7 @@
                      s.state = STATE_CLOSED
                      rc' = -1
                      -->
-               decrypt_record(s.suite, s.c_key, s.c_iv, s.c_seq, rec_len, payload)
+               decrypt_record(s.suite, s.c_key, s.c_gcm, s.c_iv, s.c_seq, rec_len, payload)
                   | dec =>
                      s.c_seq = s.c_seq + 1
                      dec.inner_type == 0x15
@@ -350,13 +486,13 @@
                      -->
                --^
 
-         // STATE_OPEN: application data
+         // STATE_OPEN: ChaCha20-Poly1305 fallback
          rec_type != 0x17
             |
                s.state = STATE_CLOSED
                rc' = -1
                -->
-         decrypt_record(s.suite, s.c_key, s.c_iv, s.c_seq, rec_len, payload)
+         decrypt_record(s.suite, s.c_key, s.c_gcm, s.c_iv, s.c_seq, rec_len, payload)
             | dec =>
                s.c_seq = s.c_seq + 1
                dec.inner_type == 0x17
@@ -394,6 +530,44 @@
       s = g_sessions(slot) | _ | --| -1
       (!s.active || s.state != STATE_OPEN) | --| -1
       mem::set_current(scratch.raw)
+      s.s_gcm
+         | pk =>
+            pos' = 0
+            0.. @
+               pos' !< plain_len | -->
+               chunk_len = %min(16384, plain_len - pos')
+               ct_len = chunk_len + 17
+               rec_total = 5 + ct_len
+               hdr = {5}
+               hdr += (0x17, 0x03, 0x03)
+               put_u16(hdr, ct_len)
+               hdr_s = +hdr
+               nonce = make_nonce(s.s_iv, s.s_seq)
+               chunk_ptr = Addr(Int(plain_in) + pos')
+               ok' = <+>
+               fill: Addr, Int => Int
+               fill = dst, avail =>
+                  avail < rec_total
+                     |
+                        ok' = <->
+                        --| 0
+                  mem::set_current(scratch.raw)
+                  mem::copy(dst, &hdr_s, 5)
+                  res = aes_gcm::seal_prepared_record_raw(pk, nonce, dst, 5, chunk_ptr, chunk_len, 0x17, Addr(Int(dst) + 5))
+                  mem::set_current(caller_a)
+                  res
+                     | rec_total
+                     | _err =>
+                        ok' = <->
+                        0
+               mem::set_current(caller_a)
+               _w = mem::write_tail(net_out, rec_total, fill)
+               mem::set_current(scratch.raw)
+               !ok' | --| -1
+               s.s_seq = s.s_seq + 1
+               pos' = pos' + chunk_len
+            --| 0
+
       data = copy_raw_bytes(plain_in, plain_len)
       net_tmp = {plain_len + 64}
       pos' = 0
@@ -401,7 +575,7 @@
          pos' !< ?data | -->
          end = %min(?data, pos' + 16384)
          chunk = data(pos'..end)
-         rec = encrypt_record(s.suite, s.s_key, s.s_iv, s.s_seq, 0x17, chunk)
+         rec = encrypt_record(s.suite, s.s_key, s.s_gcm, s.s_iv, s.s_seq, 0x17, chunk)
             | _
             | _err => --| -1
          net_tmp += rec
@@ -419,7 +593,7 @@
       mem::set_current(scratch.raw)
       alert = {2}
       alert += (0x01, 0x00)
-      encrypt_record(s.suite, s.s_key, s.s_iv, s.s_seq, 0x15, +alert)
+      encrypt_record(s.suite, s.s_key, s.s_gcm, s.s_iv, s.s_seq, 0x15, +alert)
          | rec =>
             append_str_to_builder(caller_a, net_out, rec)
             s.s_seq = s.s_seq + 1
@@ -552,8 +726,14 @@
       b += payload
       +b
 
-   encrypt_record: Int, String, String, Int, Int, String => < String | String >
-   encrypt_record = suite, key, iv, seq, inner_type, plaintext =>
+   prepare_suite_gcm: Int, String => < < aes_gcm::Key | > | String >
+   prepare_suite_gcm = suite, key =>
+      suite == SUITE_CHACHA20_POLY1305_SHA256 | --| <+ <--> ->
+      pk = aes_gcm::prepare_key(key)--!
+      <+ <+ pk +> ->
+
+   encrypt_record: Int, String, < aes_gcm::Key | >, String, Int, Int, String => < String | String >
+   encrypt_record = suite, key, gcm_opt, iv, seq, inner_type, plaintext =>
       inner = {?plaintext + 1}
       inner += plaintext
       inner += inner_type
@@ -569,15 +749,18 @@
             crypto::aead_seal(key, nonce, hdr_s, inner_s)
                | c => <+ c ->
                | err => <- "tls: aead_seal failed: ${err.msg}" +>
-         | aes_gcm::seal(key, nonce, hdr_s, inner_s)
+         |
+            gcm_opt
+               | pk => aes_gcm::seal_prepared(pk, nonce, hdr_s, inner_s)
+               | aes_gcm::seal(key, nonce, hdr_s, inner_s)
       ct = sealed--!
       out = {5 + ?ct}
       out += hdr_s
       out += ct
       <+ +out ->
 
-   decrypt_record: Int, String, String, Int, Int, String => < DecRecord | String >
-   decrypt_record = suite, key, iv, seq, rec_len, payload =>
+   decrypt_record: Int, String, < aes_gcm::Key | >, String, Int, Int, String => < DecRecord | String >
+   decrypt_record = suite, key, gcm_opt, iv, seq, rec_len, payload =>
       rec_len < 17 | --| <- "tls: encrypted record too short" +>
       hdr = {5}
       hdr += (0x17, 0x03, 0x03)
@@ -588,7 +771,10 @@
             crypto::aead_open(key, nonce, +hdr, payload)
                | p => <+ p ->
                | err => <- "tls: aead_open failed: ${err.msg}" +>
-         | aes_gcm::open(key, nonce, +hdr, payload)
+         |
+            gcm_opt
+               | pk => aes_gcm::open_prepared(pk, nonce, +hdr, payload)
+               | aes_gcm::open(key, nonce, +hdr, payload)
       plain = opened--!
       // Strip trailing zero padding to locate inner content type
       end' = ?plain - 1
@@ -842,13 +1028,14 @@
       fin_msg = wrap_hs(0x14, s_verify)
 
       // Encrypt server handshake flight as one record (or chunked <= 16384)
+      s_hs_gcm = prepare_suite_gcm(suite, s_hs_key)--!
       flight = "${ee_msg}${cert_msg}${cv_msg}${fin_msg}"
       s_seq' = 0
       fpos' = 0
       0.. @
          fpos' !< ?flight | -->
          fend = %min(?flight, fpos' + 16384)
-         rec = encrypt_record(suite, s_hs_key, s_hs_iv, s_seq', 0x16, flight(fpos'..fend))--!
+         rec = encrypt_record(suite, s_hs_key, s_hs_gcm, s_hs_iv, s_seq', 0x16, flight(fpos'..fend))--!
          net_out += rec
          s_seq' = s_seq' + 1
          fpos' = fend
@@ -873,13 +1060,29 @@
       s0.c_key = ++c_hs_key
       s0.c_iv = ++c_hs_iv
       s0.c_seq = 0
+      c_gcm_res = prepare_suite_gcm(suite, s0.c_key)
+      c_gcm = c_gcm_res | _ | err =>
+         mem::set_current(scratch.raw)
+         --| <- err ->
+      s0.c_gcm = c_gcm
       s0.s_key = ++s_ap_key
       s0.s_iv = ++s_ap_iv
       s0.s_seq = 0
+      s_gcm_res = prepare_suite_gcm(suite, s0.s_key)
+      s_gcm = s_gcm_res | _ | err =>
+         mem::set_current(scratch.raw)
+         --| <- err ->
+      s0.s_gcm = s_gcm
       s0.c_ap_key = ++c_ap_key
       s0.c_ap_iv = ++c_ap_iv
+      c_ap_gcm_res = prepare_suite_gcm(suite, s0.c_ap_key)
+      c_ap_gcm = c_ap_gcm_res | _ | err =>
+         mem::set_current(scratch.raw)
+         --| <- err ->
+      s0.c_ap_gcm = c_ap_gcm
       s0.s_ap_key = s0.s_key
       s0.s_ap_iv = s0.s_iv
+      s0.s_ap_gcm = s0.s_gcm
       s0.c_fin_key = ++c_fin_key
       s0.server_fin_hash = ++srv_fin_hash
       mem::set_current(scratch.raw)
@@ -897,6 +1100,7 @@
       s0.state = STATE_OPEN
       s0.c_key = s0.c_ap_key
       s0.c_iv = s0.c_ap_iv
+      s0.c_gcm = s0.c_ap_gcm
       s0.c_seq = 0
       s0.c_fin_key = ""
       s0.server_fin_hash = ""
