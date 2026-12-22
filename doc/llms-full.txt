@@ -49,7 +49,7 @@
   `Builder`, `Addr`, `Error`, `Type`), `#type` declarations, and enum variant labels.
 - **Exact underscore (`_`)**: Implicit 1-argument lambda parameter `(_ * 2)`, operator section
   parameter `(* 2)`, partial-application slot `f(_, 5)` / `x $> f(a, _)`, implicit cycle item,
-  bare ram/variant payload extractor (`x | _ | fallback`),
+  bare polar/variant payload extractor (`x | _ | fallback`),
   or pattern wildcard `(a, _)`. Explicit `_ =>` in parameter lists (`E2040`) and `_ = expr`
   (`E2044`) are forbidden.
 - **Cycle index (`_i`)**: Implicit `0`-based index in count/range/string/array cycles, or key in
@@ -57,7 +57,7 @@
 - **Directives**:
   - `#use`: imports a module (`#use str`, `#use ./local_mod`, `#use(import) @edvin`, `#use ./app(ui, index)`).
   - `#param`: declares a module parameter in a functor module (`#param App: Module`).
-  - `#type`: declares a nominal record, bitfield, ram, or enum type, or a transparent alias
+  - `#type`: declares a nominal record, bitfield, polar, or enum type, or a transparent alias
     (`#type Coord Point`). Multiline `(...)` and `< ... >` blocks allow aligned newline-separated
     entries; multiple entries on the same line require commas (`E2015`).
   - `#foreign`: declares foreign ABI functions (`#foreign("c")`).
@@ -120,24 +120,24 @@ The operator precedence hierarchy is organized into binding tiers (from loosest 
 <!-- END operators.yaml -->
 
 Notable operator and precedence facts:
-- **Infix apply (`$`), feed (`$>`), composition (`.>`), and ram maps (`$>>`, `$+>`, `$->`)**:
+- **Infix apply (`$`), feed (`$>`), composition (`.>`), and polar maps (`$>>`, `$+>`, `$->`)**:
   - `f(a) $ b` == `f(a, b)` (append, right-assoc); `x $> f(a)` == `f(x, a)` (prepend, left-assoc;
     evaluates `x` once into a temporary when RHS references `_` or uses `_(field = val, ...)`).
     A `_` argument slot receives `x` instead: `s $> str::split(_, ",")` == `str::split(s, ",")`,
-    `x $> Node(deps = d, ..._)`; `r $>> sub_opt(_, 3)` fills the slot of a ram-returning call with the positive payload.
+    `x $> Node(deps = d, ..._)`; `r $>> sub_opt(_, 3)` fills the slot of a polar-returning call with the positive payload.
   - Placeholder partial application: a call with `_` as a direct (positional or `name = _`)
     argument, used as a call argument or `[predicate]` guard where `_` is not bound by a payload
     branch, cycle body, or implicit lambda, is the closure `_ => f(..., _, ...)`:
     `apply(sub(_, 5), 20)`, `k [gt(_, 5)] "big" | "small"`. A bound `_` keeps its meaning.
   - `f .> g` composes functions left-to-right (`(f .> g)(x)` == `g(f(x))`), usable in pipelines or
     as a first-class closure value.
-  - `r $>> cont` monadically binds positive ram payloads; `r $+> f` maps `f` over the positive slot
+  - `r $>> cont` monadically binds positive polar payloads; `r $+> f` maps `f` over the positive slot
     of `< T | E >` / `< T | >`, and `r $-> g` maps `g` over the negative slot of `< T | E >` /
     `< | E >`.
   - Indented lines starting with `$>`, `$>>`, `$+>`, `$->`, or `.>` continue the preceding
     expression as a multiline pipeline.
-- **Unwrap-or-default (`|_|`)**: `opt_or_res |_| fallback` unwraps the positive payload of `RamPN`
-  or `RamPP`, or evaluates `fallback` when negative.
+- **Unwrap-or-default (`|_|`)**: `opt_or_res |_| fallback` unwraps the positive payload of `PolarPN`
+  or `PolarPP`, or evaluates `fallback` when negative.
 - **Nullary call (`f!`)**: Postfix `!` invokes a 0-argument function defined with `!=>` (`f()` is
   forbidden on function calls, `E2086`).
 - **Non-associative shifts (`.<.`, `.>.`)**: Bit shifts are `non_assoc` (`E2025` if chained without
@@ -175,7 +175,7 @@ negated boolean tests `s ![guard]`, and headless choice functions):
 - **Record / Tuple Patterns**: `[(1, 2)]`, `[(1, b)]`, `[(x = 1, y = v)]`, and comma-separated
   multi-record OR-lists `[(1, 2), (3, 4)]` or `[(0, v), (v, 0)]` (all alternatives in an OR guard
   must bind the exact same variable names, `E2095`).
-- **Skip-First Ram Choice (`!|`)**: `arr(i) = v !| _` skips the unit positive slot and runs the
+- **Skip-First Polar Choice (`!|`)**: `arr(i) = v !| _` skips the unit positive slot and runs the
   negative branch on failure.
 
 ## 4.2 Cycles, Expression Cycles (`@>`, `@@>`), Jumps & Cycle Escapes (`@`, `@@`, `@>`, `@@>`, `-->`, `--^`, `>--`)
@@ -210,33 +210,33 @@ find_target = count, target =>
     (`(+)`, `(*)`, `fn`); if `body` returns `< Acc | >`, `<+ next +>` updates `acc` and `<-->`
     preserves `acc`.
 
-## 4.3 Early Return (`--|`) & Ram Branch Return Sugars
+## 4.3 Early Return (`--|`) & Polar Branch Return Sugars
 - `--| value` returns `value` from the enclosing function; bare `--|` returns from a `() => ()`
   function.
 - Branch return sugars:
-  - `cond |->` $\equiv$ `cond | --| <->` (`RamNN` `<>` false)
-  - `cond |+>` $\equiv$ `cond | --| <+>` (`RamNN` `<>` true)
-  - `cond |-->` $\equiv$ `cond | --| <-->` (`RamPN` `< T | >` absence)
-  - `cond |++>` $\equiv$ `cond | --| <++>` (`RamNP` `< | E >` success)
+  - `cond |->` $\equiv$ `cond | --| <->` (`PolarNN` `<>` false)
+  - `cond |+>` $\equiv$ `cond | --| <+>` (`PolarNN` `<>` true)
+  - `cond |-->` $\equiv$ `cond | --| <-->` (`PolarPN` `< T | >` absence)
+  - `cond |++>` $\equiv$ `cond | --| <++>` (`PolarNP` `< | E >` success)
 
 ---
 
-# 5. Type System, Ramifications, Records & `#` Reflection
+# 5. Type System, Polars, Records & `#` Reflection
 
-## 5.1 The Four Ramification Shapes
-1. `RamNN` (`<>` / `Flag`): Bare `i1` (`<+>` positive, `<->` negative).
-2. `RamPN` (`< T | >`): Option (`<+ val +>` positive, `<-->` negative unit). Pointer payloads use
+## 5.1 The Four Polar Shapes
+1. `PolarNN` (`<>` / `Flag`): Bare `i1` (`<+>` positive, `<->` negative).
+2. `PolarPN` (`< T | >`): Option (`<+ val +>` positive, `<-->` negative unit). Pointer payloads use
    null-pointer niche optimization (`0` tag overhead).
-3. `RamNP` (`< | E >`): Fallible unit (`<++>` positive unit, `<- err ->` negative payload).
-4. `RamPP` (`< T | E >`): Two-payload result (`<+ val ->` positive, `<- err +>` negative).
+3. `PolarNP` (`< | E >`): Fallible unit (`<++>` positive unit, `<- err ->` negative payload).
+4. `PolarPP` (`< T | E >`): Two-payload result (`<+ val ->` positive, `<- err +>` negative).
 
 - **Implicit Fallbacks**: Expression choices whose branches all produce `< T | >` or `< | E >`
   synthesize `| <-->` or `| <++>` automatically.
 - **Error propagation and explicit expectations**: `expr--!` unwraps positive payload or early-returns
   negative error from the enclosing function; `expr.expect("reason")` aborts with a reason. The old `!!` syntax is rejected (E3177).
-- **Monadic Bind (`$>>`) & Functor Maps (`$+>`, `$->`)**: `ram $>> next_fn` threads positive
-  payloads through ram-returning stages; `ram $+> f` maps `f: T => U` over the positive slot of
-  `< T | E >` or `< T | >`, and `ram $-> g` maps `g: E => F` over the negative slot of `< T | E >`
+- **Monadic Bind (`$>>`) & Functor Maps (`$+>`, `$->`)**: `polar $>> next_fn` threads positive
+  payloads through polar-returning stages; `polar $+> f` maps `f: T => U` over the positive slot of
+  `< T | E >` or `< T | >`, and `polar $-> g` maps `g: E => F` over the negative slot of `< T | E >`
   or `< | E >`.
 
 ## 5.2 Records, Copy-with-Update, Destructuring, Bitfields, Enums & Containers
@@ -384,7 +384,7 @@ field_names = #param T, rec =>
 - `E3008`: Logical `!` applied to non-`Flag` (use `+b` to freeze `Builder`, `.expect("reason")` for deliberate aborts, `x ![...]` for negated guard).
 - `E3033`: Reassigning an unprimed immutable binding, or name clash across imports.
 - `E3084`: Type unification failure (including nominal record mismatch or field name mismatch).
-- `E3089` / `E3093` / `E3102`: Ram shape mismatch or inexhaustive expression choice.
+- `E3089` / `E3093` / `E3102`: Polar shape mismatch or inexhaustive expression choice.
 - `E3103`: Ambiguous/unresolved type variable (explicit annotation required).
 - `E3129` / `E3130`: Invalid runtime op in `#const`/`#param`, or reading uninitialized record field.
 - `E5001`–`E7021`: Module loader, linker, and `edva.ccl` package manager diagnostics.

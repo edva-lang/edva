@@ -1,5 +1,5 @@
 ---
-description: "Edva ramifications (<>, <T|>, <|E>, <T|E>): unboxed two-slot algebraic types unifying booleans, options, fallible statuses, and error results."
+description: "Edva polars (<>, <T|>, <|E>, <T|E>): unboxed two-slot algebraic types unifying booleans, options, fallible statuses, and error results."
 meta:
   audience: "Edva developers"
   status: "current reference"
@@ -7,18 +7,18 @@ meta:
   evidence: "`src/codegen/types.dva`, `src/codegen/expr.dva`, `tests/pass/345_implicit_ram_fallback.dva`, `tests/pass/419_ram_functor_map.dva`, `GRAMMAR.md`"
 ---
 
-# Flags, Ramifications and `Error`
+# Flags, Polars and `Error`
 
-Edva unifies booleans, optional values, fallible statuses, and result types into a single two-slot algebraic construct: the **ramification** (*ram*). Every ramification has a **positive (first) slot** and a **negative (second) slot**.
+Edva unifies booleans, optional values, fallible statuses, and result types into a single two-slot algebraic construct: the **polar** (*polar*). Every polar has a **positive (first) slot** and a **negative (second) slot**.
 
-## The four ramification layouts and ABI
+## The four polar layouts and ABI
 
 | Layout | Type Syntax | Positive (1st Slot) | Negative (2nd Slot) | Runtime ABI & Niche Lowering | Role |
 |---|---|---|---|---|---|
-| **`RamNN`** | `<>` | `<+>` (unit) | `<->` (unit) | Unboxed `i1` (`1` = `<+>`, `0` = `<->`) | Boolean `Flag` (built-in, no `#type` needed) |
-| **`RamPN`** | `< T | >` | `<+ val +>` (`T`) | `<-->` (unit) | Null-pointer niche (`ptr`, `null` = `<-->`) for `String`, `Record`, and `Addr`; otherwise `{ i1, T }` | `Option` (value or absence) |
-| **`RamNP`** | `< | E >` | `<++>` (unit) | `<- err ->` (`E`) | Null-pointer niche (`ptr`, `null` = `<++>`) for `String`/`Record`/`Error`; otherwise `{ i1, E }` | `Fallible` (void success or error) |
-| **`RamPP`** | `< T | E >` | `<+ val ->` (`T`) | `<- err +>` (`E`) | Unboxed register aggregate `{ i1, i64 }` (`i1` = polarity tag, `0` heap wrapper cost) | `Result` (value or error) |
+| **`PolarNN`** | `<>` | `<+>` (unit) | `<->` (unit) | Unboxed `i1` (`1` = `<+>`, `0` = `<->`) | Boolean `Flag` (built-in, no `#type` needed) |
+| **`PolarPN`** | `< T | >` | `<+ val +>` (`T`) | `<-->` (unit) | Null-pointer niche (`ptr`, `null` = `<-->`) for `String`, `Record`, and `Addr`; otherwise `{ i1, T }` | `Option` (value or absence) |
+| **`PolarNP`** | `< | E >` | `<++>` (unit) | `<- err ->` (`E`) | Null-pointer niche (`ptr`, `null` = `<++>`) for `String`/`Record`/`Error`; otherwise `{ i1, E }` | `Fallible` (void success or error) |
+| **`PolarPP`** | `< T | E >` | `<+ val ->` (`T`) | `<- err +>` (`E`) | Unboxed register aggregate `{ i1, i64 }` (`i1` = polarity tag, `0` heap wrapper cost) | `Result` (value or error) |
 
 ### Nullable C addresses
 
@@ -38,10 +38,10 @@ All payload constructors close with `+>` or `->` (never bare `>`), ensuring rela
 
 | Target Shape | Positive Slot Constructor | Negative Slot Constructor | Coercion Rule |
 |---|---|---|---|
-| `<>` (`RamNN`) | `<+>` | `<->` | Never implicitly coerces to `<++>` or `<-->` |
-| `< T | >` (`RamPN`) | `<+ val +>` | `<-->` | Implicit `| <-->` synthesized in non-exhaustive expression choices |
-| `< | E >` (`RamNP`) | `<++>` | `<- err ->` | Implicit `| <++>` synthesized in non-exhaustive expression choices |
-| `< T | E >` (`RamPP`) | `<+ val ->` | `<- err +>` | Both slots carry typed payloads |
+| `<>` (`PolarNN`) | `<+>` | `<->` | Never implicitly coerces to `<++>` or `<-->` |
+| `< T | >` (`PolarPN`) | `<+ val +>` | `<-->` | Implicit `| <-->` synthesized in non-exhaustive expression choices |
+| `< | E >` (`PolarNP`) | `<++>` | `<- err ->` | Implicit `| <++>` synthesized in non-exhaustive expression choices |
+| `< T | E >` (`PolarPP`) | `<+ val ->` | `<- err +>` | Both slots carry typed payloads |
 
 ```{.dva .run}
 #use io
@@ -58,18 +58,18 @@ res = Outcome(<+ 100 ->)
 io::out $ (flag, opt | _ | 0, stat | "ok" | _, res.expect("missing res"))
 ```
 
-## Operations on flags and ramifications
+## Operations on flags and polars
 
 | Operation | Syntax | Input Type | Result Type | Semantics & Diagnostics |
 |---|---|---|---|---|
 | **Logical NOT** | `!f` | `<>` | `<>` | Inverts `<+>` $\leftrightarrow$ `<->` (`E3008` on non-flag types) |
-| **Logical AND / OR** | `a && b`, `a || b` | `<>` or compatible ram | Same | Short-circuiting conjunction / disjunction |
-| **Flag extraction** | `<>(r)` / `!<>(r)` | Any ram `r` | `<>` | Discards payloads and returns `<+>` if `r` is positive (`!<>(r)` negates) |
-| **Positional choice** | `r | pos | neg` | Any ram `r` | Unified branch type | 1st `|` matches positive slot; 2nd `|` matches negative slot (`_` or `x =>` binds payload) |
+| **Logical AND / OR** | `a && b`, `a || b` | `<>` or compatible polar | Same | Short-circuiting conjunction / disjunction |
+| **Flag extraction** | `<>(r)` / `!<>(r)` | Any polar `r` | `<>` | Discards payloads and returns `<+>` if `r` is positive (`!<>(r)` negates) |
+| **Positional choice** | `r | pos | neg` | Any polar `r` | Unified branch type | 1st `|` matches positive slot; 2nd `|` matches negative slot (`_` or `x =>` binds payload) |
 | **Skip-first choice** | `r !| neg_body` | `< | E >` / `<>` | Unified type | Sugar for `r | (void) | neg_body` (e.g. `arr(i) = v !| _` panics on OOB write) |
 | **Unwrap or abort** | `r.expect("reason")` | `< T | E >` or `< T | >` | `T` | Extracts positive payload `T` or aborts on negative slot (`E3091` on `<|E>` / `<>`) |
-| **Unwrap or propagate** | `r--!` | `< T | E >`, `< T | >`, `< | E >`, `<>` | `T` or `()` | Extracts positive slot or early-returns the negative ram from the enclosing function |
-| **Monadic bind** | `r $>> cont` | `< T | E >` or `< T | >` | Ram returned by `cont` | Calls `cont(val)` on positive slot; propagates negative slot unchanged (`E3091` if `cont` non-ram) |
+| **Unwrap or propagate** | `r--!` | `< T | E >`, `< T | >`, `< | E >`, `<>` | `T` or `()` | Extracts positive slot or early-returns the negative polar from the enclosing function |
+| **Monadic bind** | `r $>> cont` | `< T | E >` or `< T | >` | Polar returned by `cont` | Calls `cont(val)` on positive slot; propagates negative slot unchanged (`E3091` if `cont` non-polar) |
 | **Positive functor map** | `r $+> fn` | `< T | E >` or `< T | >` | `< U | E >` or `< U | >` | Maps `fn: T => U` (function, section, choice, or free-`_` expr) over positive slot; passes negative slot through unchanged (`E3091` on `<|E>` / `<>`) |
 | **Negative functor map** | `r $-> fn` | `< T | E >` or `< | E >` | `< T | F >` or `< | F >` | Maps `fn: E => F` over negative slot; passes positive slot through unchanged (`E3091` on `<T|>` / `<>`) |
 | **Early return sugar** | `c |->` `c |+>` `c |-->` `c |++>` | `c: <>` | `()` (returns from fn) | Early-returns `<->`, `<+>`, `<-->`, or `<++>` when `c` is `<+>` |

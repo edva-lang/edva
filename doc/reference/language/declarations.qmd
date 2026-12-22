@@ -85,7 +85,7 @@ io::out $ banner!
 | **Growable array** | `#type Ints Int{}` / `#type Buf u8{256}` | 24-byte `{ len, data, cap }` arena-backed dynamic array (optional default capacity `{cap}`) |
 | **Slice** | `#type View Int[]` | 16-byte `{ len, data }` non-owning contiguous view |
 | **Hash map** | `#type Dict String ^ Int` | Arena-backed open-addressed hash table (`Key` in `String`, `Int`, `Addr`) |
-| **Ramification** | `#type Opt < Int | >`<br>`#type Res < Int | Error >` | Two-slot positional sum type (`RamPN`, `RamNP`, or `RamPP`) |
+| **Polar** | `#type Opt < Int | >`<br>`#type Res < Int | Error >` | Two-slot positional sum type (`PolarPN`, `PolarNP`, or `PolarPP`) |
 | **Nominal enum** | `#type Expr < Lit(Int), Add(Expr, Expr), Nop >` | 16-byte `{ i64 tag, ptr payload }` tagged union with $\ge 2$ uppercase variants (`E2070`, `E2012`, `E2074`) |
 | **Type generator (`#param`)** | `Box: #param T: Type => (val: T)`<br>`#type IntBox Box(Int)` | Compile-time function returning a `Type`, instantiated via `#type` |
 

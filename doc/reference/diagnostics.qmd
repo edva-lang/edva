@@ -32,7 +32,7 @@ without weakening the behavioral assertion.
   Edva never defaults it to `Int`.
 - A choice is used as a value but is not exhaustive: add meaningful compatible
   branches, not a dummy `| 0` fallback.
-- A ramification is matched with a name: use positional bare branches; ram
+- A polar is matched with a name: use positional bare branches; polar
   slots have no source-level labels.
 - A composite field is read before initialization: write it on every control
   path, or initialize the whole composite first.

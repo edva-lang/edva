@@ -56,7 +56,7 @@ io::outf(("127.0.0.1", 9000), "Client connected from {}:{}")
 ## Buffered `Reader` API
 
 `io::reader(fd)` wraps a file descriptor in a buffered reader (default buffer 4096 bytes).
-All read methods return the optional ramification `< String | >` or `< Int | >`,
+All read methods return the optional polar `< String | >` or `< Int | >`,
 where the positive branch carries available data and the absent branch `<-->`
 indicates that no data is currently available (due to EOF, nonblocking would-block, or error):
 

@@ -7,7 +7,7 @@ meta:
 
 # Browser DOM toolkit
 
-`#use dom` provides reusable element handles and error rams. Compile for the browser:
+`#use dom` provides reusable element handles and error polars. Compile for the browser:
 
 ```sh
 ./edva client.dva -target wasm32-unknown-unknown -o client.wasm

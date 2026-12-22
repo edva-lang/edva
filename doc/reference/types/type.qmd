@@ -67,9 +67,9 @@ When the scrutinee of a choice is `T: Type`, the compiler resolves the matching 
 | `[type::is_numeric]` | Compile-time `Type => <>` predicate (`#use type`) | — |
 | `[()]` | `Unit` (`()`) | — |
 | `[<>]` or `[<|>]` | `Flag` (`<>`) | — |
-| `[<P|>]` | `RamPN` option (`< P | >`) | `P`: positive payload `Type` |
-| `[<|N>]` | `RamNP` fallible (`< | N >`) | `N`: negative payload `Type` |
-| `[<P | N>]` | `RamPP` result (`< P | N >`) | `P`: positive `Type`, `N`: negative `Type` |
+| `[<P|>]` | `PolarPN` option (`< P | >`) | `P`: positive payload `Type` |
+| `[<|N>]` | `PolarNP` fallible (`< | N >`) | `N`: negative payload `Type` |
+| `[<P | N>]` | `PolarPP` result (`< P | N >`) | `P`: positive `Type`, `N`: negative `Type` |
 | `[E{}]` | Growable array (`E{}`) | `E`: element `Type` |
 | `[E[]]` | Slice (`E[]`) | `E`: element `Type` |
 | `[(E * ..)]` | Any homogeneous tuple (`(E * N)`) | `E`: element `Type` (`#arity T` gives length `N`) |

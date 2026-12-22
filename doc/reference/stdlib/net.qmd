@@ -19,7 +19,7 @@ The submodule `net/http` provides HTTP protocol parsing, header manipulation, an
 
 ## Socket operations
 
-Socket helpers return recoverable `Conn` (`< Int | String >`) ramifications rather than poisonous abort errors.
+Socket helpers return recoverable `Conn` (`< Int | String >`) polars rather than poisonous abort errors.
 
 ```{.dva .run}
 #use io

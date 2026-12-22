@@ -264,7 +264,7 @@ body.quarto-dark code span.va {
   }
 }
 
-/* Ramifications (unit constants, payload delimiters, sugared returns) */
+/* Polars (unit constants, payload delimiters, sugared returns) */
 code span.cn {
   color: #b45309 !important;
   font-weight: 600;

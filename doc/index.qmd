@@ -9,7 +9,7 @@ meta:
 
 # Edva
 
-Edva (`.dva`) is a statically typed, expression-oriented systems language with significant indentation, **zero bare reserved keywords**, unboxed two-slot ramifications, arena-backed memory management, and a self-hosted LLVM 18 compiler.
+Edva (`.dva`) is a statically typed, expression-oriented systems language with significant indentation, **zero bare reserved keywords**, unboxed two-slot polars, arena-backed memory management, and a self-hosted LLVM 18 compiler.
 
 ## Core language invariants
 
@@ -22,7 +22,7 @@ Edva (`.dva`) is a statically typed, expression-oriented systems language with s
 | **Separate signatures** | Function types are declared on a separate line (`f: A, B => R`) preceding `f = a, b => body`. Unannotated functions use Hindley-Milner-style unification and **never default unknown types to `Int`** (`E3103` / `E3128`) |
 | **Fixed 64-bit `Int`** | `Int` is strictly 64-bit signed (`i64`) on all targets (including 32-bit `wasm32`); only `Addr` scales with target pointer width |
 | **Strings vs Builders** | `String` is an immutable 16-byte `{ i64 len, ptr data }` fat pointer with NUL-reserved tail (`data[len] == 0`) and 16-bit arena generation tag (`E4010` on stale read); `Builder` (`{cap}`) is a 24-byte mutable buffer frozen in $O(1)$ via `+b` |
-| **Ramifications (Rams)** | Four static two-slot algebraic layouts replace booleans, options, and exceptions: `<>` (`i1` flag), `<T|>` (option), `<|E>` (fallible), `<T|E>` (unboxed `{ i1, i64 }` result) |
+| **Polars** | Four static two-slot algebraic layouts replace booleans, options, and exceptions: `<>` (`i1` flag), `<T|>` (option), `<|E>` (fallible), `<T|E>` (unboxed `{ i1, i64 }` result) |
 | **Definite initialization** | Forward-declared records (`r: Rec`) are never zero-filled implicitly; every field must be written before reading (`E3130`) |
 | **No GC, no RTTI** | Memory uses scoped bump arenas and stack values; closures are `{ ptr fn_ptr, ptr env_ptr }`; `Type` exists strictly at compile time (`#param`, `#const`) and is erased before codegen |
 
@@ -31,14 +31,14 @@ Edva (`.dva`) is a statically typed, expression-oriented systems language with s
 | Ch. | Chapter | Scope |
 |---|---|---|
 | 1 | [Quickstart, Build & Tour](start/quickstart.qmd) | Compiler build (`make edva`), CLI execution, symbolic syntax comparison, and end-to-end language tour |
-| 2 | [Lexical Structure & Literals](reference/language/lexical.qmd) | Indentation, continuation, comments, identifiers, primes, numeric/rune/string/builder/ram literals |
+| 2 | [Lexical Structure & Literals](reference/language/lexical.qmd) | Indentation, continuation, comments, identifiers, primes, numeric/rune/string/builder/polar literals |
 | 3 | [Declarations, Bindings & Modules](reference/language/declarations.qmd) | `=`, `'`, `::`, forward annotations, function signatures, `#type`, `#use`, visibility, `#foreign`, `#export` |
 | 4 | [Expressions, Choices & Cycles](reference/language/expressions.qmd) | Calls (`$`, `$>`, `$>>`), choice guards (`[...]`), ranges (`..`, `...`), cycles (`@`, `-->`, `--^`, `>--`), assignments, `--|` |
 | 5 | [Operators, Sections & Underscore](reference/language/operators.qmd) | Pratt binding powers (`operators.yaml`), chained comparisons, operator sections (`* 2`), accessor sections (`(.f)`), and `_` / `_i` rules |
 | 6 | [Compiler Intrinsics (`%`)](reference/language/intrinsics.qmd) | Zero-overhead LLVM scalar, SIMD vector, horizontal reduction, math, bit manipulation, memory, and `%to_str` intrinsics |
 | 7 | [Type System, Scalars & `Unit`](reference/types/index.qmd) | Complete type taxonomy, `Int` (`i8`..`u64`), `Float` (`f32`, `f64`), `Rune`, and `Unit` (`()`) |
 | 8 | [`String` & `Builder`](reference/types/string.qmd) | Single/multi-line strings, `${expr}` interpolation, generation tags, `Builder` growth, mass-append, and `+b` freeze |
-| 9 | [Flags, Ramifications & `Error`](reference/types/ram.qmd) | `RamNN`/`RamPN`/`RamNP`/`RamPP` layouts, niche optimization, `|`, `!|`, `.expect("reason")`, `--!`, return sugars, and structured `Error` |
+| 9 | [Flags, Polars & `Error`](reference/types/polar.qmd) | `PolarNN`/`PolarPN`/`PolarNP`/`PolarPP` layouts, niche optimization, `|`, `!|`, `.expect("reason")`, `--!`, return sugars, and structured `Error` |
 | 10 | [Records, Tuples, Bitfields & Enums](reference/types/record.qmd) | Product types, `#type(packed)`, `#type(align = N)`, bitfields, SIMD tuples, and nominal tagged union enums (`< V1, V2(T) >`) |
 | 11 | [Arrays, Slices & Maps](reference/types/array.qmd) | Growable arrays (`T{}`), non-owning slices (`T[]`), associative hash tables (`K ^ V`), and snapshot iteration |
 | 12 | [Functions & Closures](reference/types/functions.qmd) | Arrow types (`A => B`), `{ fn_ptr, env_ptr }` ABI, lambdas, headless choices, closure capture, and pipelines |

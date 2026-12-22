@@ -1,5 +1,5 @@
 ---
-description: "Edva lexical structure: significant indentation (consistent spaces or tabs), comments, identifiers, prime mutability, and numeric, string, builder, and ram literals."
+description: "Edva lexical structure: significant indentation (consistent spaces or tabs), comments, identifiers, prime mutability, and numeric, string, builder, and polar literals."
 meta:
   audience: "Edva users"
   status: "current reference"
@@ -29,7 +29,7 @@ Edva has **no reserved keywords**. Identifiers, types, and directives are distin
 |---|---|---|---|
 | **Value / function identifier** | `[a-z_][a-zA-Z0-9_]*` | Lowercase or `_`-prefixed ASCII/Unicode name | — |
 | **Primed identifier** | `name'`, `name''`, ... | Declares a mutable/rebindable variable or stepped SSA version (`x' = x + 1`). Once primed, reassignments may write `x' = v` or `x = v` | `E3033`: reassigning unprimed `x` |
-| **Exact underscore (`_`)** | `_` | Implicit lambda parameter `(_ * 2)`, operator section parameter `(* 2)`, partial-application slot `f(_, 5)` / `x $> f(a, _)`, implicit cycle item, bare ram/variant payload, or pattern wildcard `(a, _)` | `E2040`: explicit `_ =>`<br>`E2044`: `_ = expr`<br>`E3004`: unbound `_` |
+| **Exact underscore (`_`)** | `_` | Implicit lambda parameter `(_ * 2)`, operator section parameter `(* 2)`, partial-application slot `f(_, 5)` / `x $> f(a, _)`, implicit cycle item, bare polar/variant payload, or pattern wildcard `(a, _)` | `E2040`: explicit `_ =>`<br>`E2044`: `_ = expr`<br>`E3004`: unbound `_` |
 | **Cycle index (`_i`)** | `_i` | Implicit `0`-based index in count/range/string/array cycles, or key in map cycles (`m @` block); scoped to the cycle body and its escape branch | `E3004`: reading `_i` after cycle exit |
 | **Nominal type / variant** | `[A-Z][a-zA-Z0-9_]*` | Built-in types (`Int`, `Float`, `Rune`, `String`, `Builder`, `Addr`, `Error`, `Type`), `#type` names, and enum variant labels | `E2012`: lowercase enum variant |
 | **Custom operator name** | `(op_chars)` | Symbolic operator function declared/referenced in parentheses, e.g. `(+++): Int, Int => Int` | — |
@@ -82,13 +82,13 @@ msg = "
 io::out $ msg
 ```
 
-### Ramification and container literals
+### Polar and container literals
 
 | Construct | Syntax | Type | Semantics |
 |---|---|---|---|
-| **Flag literals** | `<+>`, `<->` | `<>` (`RamNN`) | Unboxed `i1` boolean true (`1`) and false (`0`) |
-| **Unit ram literals** | `<++>`, `<-->` | `< | E >` / `< T | >` | Positive success unit (`<++>`) and negative absence unit (`<-->`); never implicitly coerced from `<+>` / `<->` |
-| **Single-payload ram** | `<+ val +>`, `<- err ->` | `< T | >`, `< | E >` | Positive payload of `RamPN` (`<+ val +>`) or negative payload of `RamNP` (`<- err ->`) |
-| **Two-payload ram** | `<+ val ->`, `<- err +>` | `< T | E >` (`RamPP`) | Positive (`<+ val ->`) or negative (`<- err +>`) payload of a two-payload result |
+| **Flag literals** | `<+>`, `<->` | `<>` (`PolarNN`) | Unboxed `i1` boolean true (`1`) and false (`0`) |
+| **Unit polar literals** | `<++>`, `<-->` | `< | E >` / `< T | >` | Positive success unit (`<++>`) and negative absence unit (`<-->`); never implicitly coerced from `<+>` / `<->` |
+| **Single-payload polar** | `<+ val +>`, `<- err ->` | `< T | >`, `< | E >` | Positive payload of `PolarPN` (`<+ val +>`) or negative payload of `PolarNP` (`<- err ->`) |
+| **Two-payload polar** | `<+ val ->`, `<- err +>` | `< T | E >` (`PolarPP`) | Positive (`<+ val ->`) or negative (`<- err +>`) payload of a two-payload result |
 | **Record / tuple literal** | `(10, 20)`, `(x = 1, y = 2)` | Positional or named record | Single-element tuple is not distinct from grouping; homogeneous repetition `val {N}` produces `(T * N)` |
 | **Map literal** | `("a" ^= 1, "b" ^= 2)` | `K ^ V` | Constructs and populates an arena hash map from `key ^= value` pairs (`K` in `String`, `Int`, `Addr`) |

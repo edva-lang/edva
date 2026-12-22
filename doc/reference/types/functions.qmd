@@ -60,7 +60,7 @@ io::out $ get_label(Item(1, "sensor"))     // sensor
 | **Tail return** | Final expression in body | Evaluates as the function's return value |
 | **Valued early return** | `--| expr` | Immediately exits enclosing function with `expr` (`E3084` on return type mismatch) |
 | **Void early return** | Bare `--|` | Immediately exits a `() => ()` void function |
-| **Ram return sugars** | `c |->`, `c |+>`, `c |-->`, `c |++>` | When `c` is `<+>`, early-returns `<->`, `<+>`, `<-->`, or `<++>` |
+| **Polar return sugars** | `c |->`, `c |+>`, `c |-->`, `c |++>` | When `c` is `<+>`, early-returns `<->`, `<+>`, `<-->`, or `<++>` |
 
 ```{.dva .run}
 #use io
@@ -84,6 +84,6 @@ io::out $ (scale5(4), scale5(-2))   // (20, 0)
 | **Feed pipeline** | `x $> f` / `x $> f(a)` | Feed (LBP 40, RBP 50, left) | Prepends `x` as first argument: `f(x)` / `f(x, a)`; a `_` argument slot receives `x` instead (`s $> str::split(_, ",")`); evaluates `x` once when RHS uses `_` |
 | **Infix apply** | `f $ x` / `f(a) $ b` | Apply (LBP 30, RBP 30, right) | Appends `x` / `b` as last argument: `f(x)` / `f(a, b)` |
 | **Block apply** | `f $` + indented `k = v` block | Apply (LBP 30, RBP 30, right) | Passes indented key-value block as a single record argument |
-| **Monadic bind** | `ram $>> cont` | Feed (LBP 40, RBP 50, left) | Unwraps positive ram slot into ram-returning `cont` (or the `_` slot of a ram-returning `f(_, a)`); short-circuits negative slot (`E3091`) |
-| **Ram functor map** | `ram $+> f` / `ram $-> g` | Feed (LBP 40, RBP 50, left) | Maps `f` over positive slot (`$+>`) or `g` over negative slot (`$->`), preserving the ram wrapper |
+| **Monadic bind** | `polar $>> cont` | Feed (LBP 40, RBP 50, left) | Unwraps positive polar slot into polar-returning `cont` (or the `_` slot of a polar-returning `f(_, a)`); short-circuits negative slot (`E3091`) |
+| **Polar functor map** | `polar $+> f` / `polar $-> g` | Feed (LBP 40, RBP 50, left) | Maps `f` over positive slot (`$+>`) or `g` over negative slot (`$->`), preserving the polar wrapper |
 | **Function composition** | `f .> g` | Feed (LBP 40, RBP 50, left) | Composes stages left-to-right: `(f .> g)(x)` $\equiv$ `g(f(x))` |

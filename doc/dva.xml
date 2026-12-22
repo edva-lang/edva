@@ -82,13 +82,13 @@
         <!-- Lowercase identifiers (prevent trailing digits in v0, utf8 from matching as numbers) -->
         <RegExpr attribute="Normal Text" context="#stay" String="\b[a-z_][a-zA-Z0-9_]*\b" />
 
-        <!-- Ramification sugared returns: |->, |+>, |-->, |++> (matched before choice | and ||) -->
+        <!-- Polar sugared returns: |->, |+>, |-->, |++> (matched before choice | and ||) -->
         <StringDetect attribute="Constant" context="#stay" String="|++&gt;" />
         <StringDetect attribute="Constant" context="#stay" String="|--&gt;" />
         <StringDetect attribute="Constant" context="#stay" String="|+&gt;" />
         <StringDetect attribute="Constant" context="#stay" String="|-&gt;" />
 
-        <!-- Ramification unit literals: <+>, <->, <++>, <--> (literals just like numbers) -->
+        <!-- Polar unit literals: <+>, <->, <++>, <--> (literals just like numbers) -->
         <StringDetect attribute="Decimal" context="#stay" String="&lt;++&gt;" />
         <StringDetect attribute="Decimal" context="#stay" String="&lt;--&gt;" />
         <StringDetect attribute="Decimal" context="#stay" String="&lt;+&gt;" />
@@ -102,7 +102,7 @@
         <StringDetect attribute="Control" context="#stay" String="@@" />
         <DetectChar attribute="Control" context="#stay" char="@" />
 
-        <!-- Ramification payload delimiters: <+, +>, <-, -> -->
+        <!-- Polar payload delimiters: <+, +>, <-, -> -->
         <StringDetect attribute="Constant" context="#stay" String="&lt;+" />
         <StringDetect attribute="Constant" context="#stay" String="+&gt;" />
         <StringDetect attribute="Constant" context="#stay" String="&lt;-" />

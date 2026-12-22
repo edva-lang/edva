@@ -33,7 +33,7 @@ book:
     - reference/language/intrinsics.qmd
     - reference/types/index.qmd
     - reference/types/string.qmd
-    - reference/types/ram.qmd
+    - reference/types/polar.qmd
     - reference/types/record.qmd
     - reference/types/array.qmd
     - reference/types/functions.qmd

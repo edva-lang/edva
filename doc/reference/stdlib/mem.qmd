@@ -83,7 +83,7 @@ mem::destroy(ar)
 
 ## Arena Lifetime & Escape Contract
 
-Every Edva thread has an implicit persistent global arena (`mem::global_arena!`) and an ambient current arena (`mem::current!`). Implicit allocations (`String` concatenation, records, `Builder`, dynamic arrays, maps, boxed ramifications/enums, and closure environments) allocate in whichever arena is ambient at the allocation site.
+Every Edva thread has an implicit persistent global arena (`mem::global_arena!`) and an ambient current arena (`mem::current!`). Implicit allocations (`String` concatenation, records, `Builder`, dynamic arrays, maps, boxed polars/enums, and closure environments) allocate in whichever arena is ambient at the allocation site.
 
 - **Scalars and bitfields** (`Int`, `i8`..`u64`, `Float`, `f32`, `Rune`, `<>`, `()`, fixed bitfields): passed and returned by value with no arena backing; safe to return across any `mem::with_value`, `mem::reset`, `mem::destroy`, or block restore boundary.
 - **Records, nested containers, and boxed unions**: allocated in the ambient arena at construction or growth time (array `+=` doubling, map rehash). A container created in the global arena that grows while a request arena `a` is ambient acquires backing buffers in `a` unless growth runs inside `mem::escape(...)`.

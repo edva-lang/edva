@@ -19,7 +19,7 @@
 #   operators[].kind_self: the selfhost ast::BinaryOp label, or null.
 #   same_line is a TIER property (the comparison tier only chains on one
 #   source line); all operators in that tier inherit it.
-#   Ram constants (<+> <-> <++> <--> <>), the payload closers (+> ->), the
+#   Polar constants (<+> <-> <++> <--> <>), the payload closers (+> ->), the
 #   lambda arrow (=>), and the #-directives are NOT operators; see the
 #   `non_operators` block.
 
@@ -203,9 +203,9 @@ operators:
     kind: null
     kind_self: null
     assoc: left
-    operands: "Iterable (range, Int, Flag, Ram, array, slice, String, Map)"
+    operands: "Iterable (range, Int, Flag, Polar, array, slice, String, Map)"
     result: "() statement, or < T | > with >-- escape"
-    desc: "cycle: iterate an iterable or repeat while a Flag/Ram condition is positive, binding each element to the body (an inline fn, a fn value, or an implicit _/_i block). --^ continues, --> breaks; an integer suffix targets an outer cycle."
+    desc: "cycle: iterate an iterable or repeat while a Flag/Polar condition is positive, binding each element to the body (an inline fn, a fn value, or an implicit _/_i block). --^ continues, --> breaks; an integer suffix targets an outer cycle."
   - symbol: "@@"
     tier: cycle
     kind: null
@@ -271,9 +271,9 @@ operators:
     kind: null
     kind_self: null
     assoc: left
-    operands: "ram, branch"
+    operands: "polar, branch"
     result: "matched slot's payload / catch-all value / .Unassignable"
-    desc: "choice branch (ram polarity test for the first branch; trailing catch-all otherwise). A choice is a scrutinee applied to a match-function of (guard, action) pairs."
+    desc: "choice branch (polar polarity test for the first branch; trailing catch-all otherwise). A choice is a scrutinee applied to a match-function of (guard, action) pairs."
   - symbol: "[pattern]"
     tier: choice
     kind: null
@@ -287,7 +287,7 @@ operators:
     kind: null
     kind_self: null
     assoc: left
-    operands: "ram, branch"
+    operands: "polar, branch"
     result: "the second branch's value"
     desc: "skip-first choice sugar: X !| Y == X | (void) | Y; the void first slot matches and yields nothing, then Y parses as a plain '|' branch."
   - symbol: "|->"
@@ -295,33 +295,33 @@ operators:
     kind: null
     kind_self: null
     assoc: left
-    operands: "ram"
+    operands: "polar"
     result: "<-> (early return)"
-    desc: "early return negative unit ram sugar: 'cond |->' desugars to 'cond | --| <->'."
+    desc: "early return negative unit polar sugar: 'cond |->' desugars to 'cond | --| <->'."
   - symbol: "|+>"
     tier: choice
     kind: null
     kind_self: null
     assoc: left
-    operands: "ram"
+    operands: "polar"
     result: "<+> (early return)"
-    desc: "early return positive unit ram sugar: 'cond |+>' desugars to 'cond | --| <+>'."
+    desc: "early return positive unit polar sugar: 'cond |+>' desugars to 'cond | --| <+>'."
   - symbol: "|-->"
     tier: choice
     kind: null
     kind_self: null
     assoc: left
-    operands: "ram"
+    operands: "polar"
     result: "<--> (early return)"
-    desc: "early return noth unit ram sugar: 'cond |-->' desugars to 'cond | --| <-->'."
+    desc: "early return noth unit polar sugar: 'cond |-->' desugars to 'cond | --| <-->'."
   - symbol: "|++>"
     tier: choice
     kind: null
     kind_self: null
     assoc: left
-    operands: "ram"
+    operands: "polar"
     result: "<++> (early return)"
-    desc: "early return succ unit ram sugar: 'cond |++>' desugars to 'cond | --| <++>'."
+    desc: "early return succ unit polar sugar: 'cond |++>' desugars to 'cond | --| <++>'."
 
   # ---- assignment (tier 4) ------------------------------------------------
   - symbol: "="
@@ -383,17 +383,17 @@ operators:
     kind: LogicalOr
     kind_self: Or
     assoc: left
-    operands: "ram, ram | truthiness, truthiness"
-    result: "Ramification (winner-derived layout) or a bare Flag"
-    desc: "short-circuit logical OR. Heap rams only: stops when the first operand is positive and returns the winner intact; the positive result slot must match on both operands and the negative slot comes from the RHS (E3089 otherwise). Flags only combine with Flags. On non-ram truthiness: a bare Flag."
+    operands: "polar, polar | truthiness, truthiness"
+    result: "Polar (winner-derived layout) or a bare Flag"
+    desc: "short-circuit logical OR. Heap polars only: stops when the first operand is positive and returns the winner intact; the positive result slot must match on both operands and the negative slot comes from the RHS (E3089 otherwise). Flags only combine with Flags. On non-polar truthiness: a bare Flag."
   - symbol: "&&"
     tier: logical and
     kind: LogicalAnd
     kind_self: And
     assoc: left
-    operands: "ram, ram | truthiness, truthiness"
-    result: "Ramification (winner-derived layout) or a bare Flag"
-    desc: "short-circuit logical AND. Heap rams only: stops when the first operand is negative and returns the winner intact; the positive slot comes from the RHS and the negative result slot must match on both operands (E3089 otherwise). Flags only combine with Flags. On non-ram truthiness: a bare Flag."
+    operands: "polar, polar | truthiness, truthiness"
+    result: "Polar (winner-derived layout) or a bare Flag"
+    desc: "short-circuit logical AND. Heap polars only: stops when the first operand is negative and returns the winner intact; the positive slot comes from the RHS and the negative result slot must match on both operands (E3089 otherwise). Flags only combine with Flags. On non-polar truthiness: a bare Flag."
 
   # ---- bitwise or / xor / and (tiers 10-12) ---------------------------------
   - symbol: ".|."
@@ -403,7 +403,7 @@ operators:
     assoc: left
     operands: "integerish, integerish"
     result: "integerish"
-    desc: "bitwise OR. Integerish operands only (Int, Rune, i8..u64); floats/Strings/rams are E3057/E3058."
+    desc: "bitwise OR. Integerish operands only (Int, Rune, i8..u64); floats/Strings/polars are E3057/E3058."
   - symbol: ".^."
     tier: bitwise xor
     kind: BitXor
@@ -411,7 +411,7 @@ operators:
     assoc: left
     operands: "integerish, integerish"
     result: "integerish"
-    desc: "bitwise XOR. Integerish operands only; floats/Strings/rams are rejected."
+    desc: "bitwise XOR. Integerish operands only; floats/Strings/polars are rejected."
   - symbol: ".&."
     tier: bitwise and
     kind: BitAnd
@@ -419,7 +419,7 @@ operators:
     assoc: left
     operands: "integerish, integerish"
     result: "integerish"
-    desc: "bitwise AND. Integerish operands only; floats/Strings/rams are rejected."
+    desc: "bitwise AND. Integerish operands only; floats/Strings/polars are rejected."
 
   # ---- comparison (tier 11, same-line) ------------------------------------
   - symbol: "<"
@@ -428,31 +428,31 @@ operators:
     kind_self: Lt
     assoc: left
     operands: "numeric, numeric"
-    result: "Ramification (bare Flag)"
-    desc: "less-than. Rams and enums have no ordering (E3127)."
+    result: "Polar (bare Flag)"
+    desc: "less-than. Polars and enums have no ordering (E3127)."
   - symbol: ">"
     tier: comparison
     kind: Greater
     kind_self: Gt
     assoc: left
     operands: "numeric, numeric"
-    result: "Ramification (bare Flag)"
-    desc: "greater-than. Rams and enums have no ordering (E3127)."
+    result: "Polar (bare Flag)"
+    desc: "greater-than. Polars and enums have no ordering (E3127)."
   - symbol: "=="
     tier: comparison
     kind: Equals
     kind_self: Eq
     assoc: left
     operands: "numeric, numeric | String, String | Builder, Builder | enum, enum | Flag, Flag"
-    result: "Ramification (bare Flag)"
-    desc: "equality: numeric value equality; String content equality (length short-circuit then memcmp); Builder pointer identity; two ENUM values perform deep structural equality (variant tag and payload); two bare Flags compare truth values (XNOR). Other rams emit E3027."
+    result: "Polar (bare Flag)"
+    desc: "equality: numeric value equality; String content equality (length short-circuit then memcmp); Builder pointer identity; two ENUM values perform deep structural equality (variant tag and payload); two bare Flags compare truth values (XNOR). Other polars emit E3027."
   - symbol: "!="
     tier: comparison
     kind: NotEqual
     kind_self: NotEq
     assoc: left
     operands: "numeric, numeric | String, String | Builder, Builder | enum, enum | Flag, Flag"
-    result: "Ramification (bare Flag)"
+    result: "Polar (bare Flag)"
     desc: "inequality: the complement of == (unsigned operands use the unsigned NE predicate); on two enums, the complement of deep structural equality; on two bare Flags, logical XOR."
   - symbol: "!<"
     tier: comparison
@@ -460,7 +460,7 @@ operators:
     kind_self: NotLt
     assoc: left
     operands: "numeric, numeric"
-    result: "Ramification (bare Flag)"
+    result: "Polar (bare Flag)"
     desc: "greater-or-equal (numeric): ordered >= comparison (false if either operand is NaN)."
   - symbol: "!>"
     tier: comparison
@@ -468,7 +468,7 @@ operators:
     kind_self: NotGt
     assoc: left
     operands: "numeric, numeric"
-    result: "Ramification (bare Flag)"
+    result: "Polar (bare Flag)"
     desc: "less-or-equal (numeric): ordered <= comparison (returns false if either operand is NaN)."
 
   # ---- shift (tier 12) ----------------------------------------------------
@@ -519,25 +519,25 @@ operators:
     kind: Bind
     kind_self: Bind
     assoc: left
-    operands: "RamPP/RamPN, fn"
-    result: "Ramification (the continuation's monad)"
-    desc: "monadic bind over a ramification (RamPP/RamPN only; E3091 otherwise). A negative lhs propagates (its payload for RamPP, its unit for RamPN). The continuation receives the positive payload."
+    operands: "PolarPP/PolarPN, fn"
+    result: "Polar (the continuation's monad)"
+    desc: "monadic bind over a polar (PolarPP/PolarPN only; E3091 otherwise). A negative lhs propagates (its payload for PolarPP, its unit for PolarPN). The continuation receives the positive payload."
   - symbol: "$+>"
     tier: feed
     kind: MapPos
     kind_self: MapPos
     assoc: left
-    operands: "RamPP/RamPN, fn"
-    result: "Ramification (positive payload mapped)"
-    desc: "functor map over the positive slot of a ramification (RamPP/RamPN only; E3091 otherwise). Wraps the continuation's result in a positive constructor (<+ ... +>); a negative lhs propagates."
+    operands: "PolarPP/PolarPN, fn"
+    result: "Polar (positive payload mapped)"
+    desc: "functor map over the positive slot of a polar (PolarPP/PolarPN only; E3091 otherwise). Wraps the continuation's result in a positive constructor (<+ ... +>); a negative lhs propagates."
   - symbol: "$->"
     tier: feed
     kind: MapNeg
     kind_self: MapNeg
     assoc: left
-    operands: "RamPP/RamNP, fn"
-    result: "Ramification (negative payload mapped)"
-    desc: "functor map over the negative slot of a ramification (RamPP/RamNP only; E3091 otherwise). Wraps the continuation's result in a negative constructor (<- ... ->); a positive lhs propagates."
+    operands: "PolarPP/PolarNP, fn"
+    result: "Polar (negative payload mapped)"
+    desc: "functor map over the negative slot of a polar (PolarPP/PolarNP only; E3091 otherwise). Wraps the continuation's result in a negative constructor (<- ... ->); a positive lhs propagates."
   - symbol: ".>"
     tier: feed
     kind: Compose
@@ -581,7 +581,7 @@ operators:
     assoc: right
     operands: "Flag"
     result: "Flag"
-    desc: "negates a Flag (<>). Other rams are rejected (E3008)."
+    desc: "negates a Flag (<>). Other polars are rejected (E3008)."
   - symbol: "+"
     tier: unary prefix
     kind: null
@@ -663,7 +663,7 @@ operators:
     assoc: left
     operands: "fn, args | TypeName, expr | collection, index/range"
     result: "the callee's result / coercion / element"
-    desc: "call, type coercion (T(x)), and indexed/range access: f(a, b), a(i) (a ram-indexed read yielding < elem | Error >), s(a..b) (String view), r(a..b) (slice)."
+    desc: "call, type coercion (T(x)), and indexed/range access: f(a, b), a(i) (a polar-indexed read yielding < elem | Error >), s(a..b) (String view), r(a..b) (slice)."
   - symbol: "."
     tier: postfix / apply
     kind: null
@@ -709,7 +709,7 @@ operators:
     kind: null
     kind_self: null
     assoc: left
-    operands: "RamPP <A | B> or RamPN <A | >"
+    operands: "PolarPP <A | B> or PolarPN <A | >"
     result: "A (positive payload)"
     desc: "Extracts the positive payload or aborts with the provided reason. The retired !! operator is a compile error (E3177)."
   - symbol: "--!"
@@ -717,9 +717,9 @@ operators:
     kind: null
     kind_self: null
     assoc: left
-    operands: "RamPP <A | B> | RamPN <A | > | RamNP < | B>"
+    operands: "PolarPP <A | B> | PolarPN <A | > | PolarNP < | B>"
     result: "A (positive payload) or Unit ()"
-    desc: "postfix propagate: yields positive payload (or unit for RamNP) inline, or early-returns negative ramification from enclosing function."
+    desc: "postfix propagate: yields positive payload (or unit for PolarNP) inline, or early-returns negative polar from enclosing function."
 
   # ---- primary (tier 17) --------------------------------------------------
   - symbol: "primary"
@@ -735,9 +735,9 @@ non_operators:
   - symbol: "=>"
     note: "the function arrow — a function, no other meaning; not an operator."
   - symbol: "<+> <-> <++> <--> <>"
-    note: "ramification constants, not operators (§2.12)."
+    note: "polar constants, not operators (§2.12)."
   - symbol: "+> ->"
-    note: "ramification payload closers (never a bare >), distinct lexer tokens."
+    note: "polar payload closers (never a bare >), distinct lexer tokens."
   - symbol: "#use #type #foreign #private #export #spawn #join #pragma #!"
     note: "directives triggered by a leading #, not bare reserved words."
   - symbol: "--|"

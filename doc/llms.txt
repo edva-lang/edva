@@ -1,7 +1,7 @@
 # Edva Programming Language (llms.txt)
 
 > Edva is a zero-bare-keyword, expression-oriented systems programming language featuring
-> deterministic memory, algebraic ramifications, and LLVM code generation.
+> deterministic memory, algebraic polars, and LLVM code generation.
 > Tested targets include Linux, Apple Silicon (macOS), and WebAssembly (WASM).
 > This file is a curated language guide and reference index. For the extended language
 > specification and core standard library guide, see [llms-full.txt](llms-full.txt).
@@ -27,8 +27,8 @@
 - **Binding Mutability**: `=` binds immutably by default. Rebindable local variables use
   trailing prime (`'`) identifiers (`x' = 1; x' = x' + 1`).
 - **Clean Choices**: Single-branch choices `cond | action` evaluate as statements. Never supply
-  dummy `| 0` fallbacks. In expression position, choices whose branches all return `RamPN`
-  (`< T | >`) or `RamNP` (`< | E >`) synthesize an implicit `| <-->` or `| <++>` fallback.
+  dummy `| 0` fallbacks. In expression position, choices whose branches all return `PolarPN`
+  (`< T | >`) or `PolarNP` (`< | E >`) synthesize an implicit `| <-->` or `| <++>` fallback.
 - **Nominal `#type` Records & Field Checking**: Concrete `#type` record/bitfield declarations are
   nominally distinct (`E3084: Record name mismatch`); `#type B A` creates a transparent alias for
   `A`. Anonymous records `(x = 1, y = 2)` check explicit field names (`E3084`), while positional
@@ -78,15 +78,15 @@ Notable precedence rules:
 
 ---
 
-# 3. Algebraic Ramifications & Constructors
+# 3. Algebraic Polars & Constructors
 
-Ramifications represent binary outcomes with zero-cost runtime representations:
-- `RamNN` (`<>`): Bare `i1` Flag (`<+>` true, `<->` false).
-- `RamPN` (`< T | >`): Value presence or absence. Positive constructor `<+ val +>`,
+Polars represent binary outcomes with zero-cost runtime representations:
+- `PolarNN` (`<>`): Bare `i1` Flag (`<+>` true, `<->` false).
+- `PolarPN` (`< T | >`): Value presence or absence. Positive constructor `<+ val +>`,
   negative unit `<-->`.
-- `RamNP` (`< | E >`): Success or error payload. Positive unit `<++>`, negative constructor
+- `PolarNP` (`< | E >`): Success or error payload. Positive unit `<++>`, negative constructor
   `<- err ->`.
-- `RamPP` (`< T | E >`): Two-payload unboxed register aggregate `{ i1 tag, i64 payload }`.
+- `PolarPP` (`< T | E >`): Two-payload unboxed register aggregate `{ i1 tag, i64 payload }`.
   Positive constructor `<+ val ->`, negative constructor `<- err +>`.
 
 All payload constructors close with `+>` or `->` (never bare `>`). The four shapes are distinct
@@ -106,7 +106,7 @@ types and cannot be implicitly coerced between one another.
     not bound by a payload branch / cycle body / implicit lambda) is `_ => f(_, a)`:
     `apply(sub(_, 5), 20)`, `k [gt(_, 5)] "big" | "small"`;
   - `f .> g` composes functions left-to-right (`(f .> g)(x)` == `g(f(x))`);
-  - `r $>> cont` binds positive ram payloads into ram-returning `cont` (or the `_` slot of a ram-returning call: `r $>> sub_opt(_, 3)`);
+  - `r $>> cont` binds positive polar payloads into polar-returning `cont` (or the `_` slot of a polar-returning call: `r $>> sub_opt(_, 3)`);
   - `r $+> f` maps `f` over the positive slot (`< T | E >` / `< T | >`), and `r $-> g` maps `g` over
     the negative slot (`< T | E >` / `< | E >`).
 - **Record Copy-with-Update & Destructuring**:
@@ -139,5 +139,5 @@ types and cannot be implicitly coerced between one another.
 - [Curated Full Guide](llms-full.txt): Extended language guide, grammar, and standard library modules.
 - [Quickstart](/edva/start/quickstart.html): Introduction to syntax and essential concepts.
 - [Operators](/edva/reference/language/operators.html): Detailed operator documentation.
-- [Ramifications & Error Reference](/edva/reference/types/ram.html): Comprehensive ramification and error specification.
+- [Polars & Error Reference](/edva/reference/types/polar.html): Comprehensive polar and error specification.
 - [Standard Library](/edva/reference/stdlib/index.html): Complete 44-module reference (`ascii`, `base64`, `bench`, `binary`, `ccl`, `cli`, `color`, `const`, `crypto`, `csv`, `deque`, `dom`, `event`, `flate`, `fmt`, `fp`, `fs`, `hash`, `heap`, `hex`, `http`, `img`, `in`, `io`, `json`, `kv`, `libc`, `log`, `math`, `mem`, `net`, `os`, `path`, `rand`, `regex`, `set`, `sort`, `str`, `sys`, `test`, `time`, `type`, `unicode`, `uring`, `url`, `utf`).

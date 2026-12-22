@@ -122,12 +122,12 @@ $ $> $>> ; , - -> . .. : :: ::= := = == => + ++ += +> * / > < <+ <-
 
 plus the **cycle-jump family** (`-->`, `--^`, `>--`, optionally followed by an
 integer cycle depth — variable-length tokens, kept out of the operator munch,
-§2.11). The unit-ram literals `<+>`, `<->`, `<++>`, `<-->`, `<>` are
+§2.11). The unit-polar literals `<+>`, `<->`, `<++>`, `<-->`, `<>` are
 **constants**, not operators (see §2.12).
 
 `.>.`/`.<.` are the zero-fill bit shifts (`.>.` right, `.<.` left);
 `.|.`/`.&.` are bitwise OR/AND; `.!.` is unary bitwise NOT. `+>`/`->` are the
-ramification payload closers (never a bare `>`). `.>.` etc. are distinct
+polar payload closers (never a bare `>`). `.>.` etc. are distinct
 three-character tokens, so a `1.` float can never masquerade as one.
 
 ### 1.6 Operators & Precedence
@@ -359,7 +359,7 @@ list and optional return type; a bare `TypeName` declares a foreign variable.
 TypeDeclStmt  ::= "#type" Identifier "(" [ FieldTypeList ] ")"
                |  "#type" Identifier Newline INDENT IndentFieldList DEDENT
                |  "#type" Identifier EnumTypeDecl
-               |  "#type" Identifier RamTypeDecl
+               |  "#type" Identifier PolarTypeDecl
                |  "#type" Identifier "(" TypeName ")" "{}"    (* growable array *)
                |  "#type" Identifier GeneratorCall            (* instantiation *)
 FieldTypeList ::= FieldType { ( "," | Newline ) FieldType } [ "," ]
@@ -374,11 +374,11 @@ EnumTypeDecl  ::= "<" EnumVariant "," EnumVariant { "," EnumVariant } [ "," ] ">
 EnumVariant   ::= UpperIdentifier [ "(" TypeName ")" ]
 ```
 
-Declares a named record, enum, ramification, growable array, or generator instantiation.
+Declares a named record, enum, polar, growable array, or generator instantiation.
 
 **Record declarations.** The parenthesized form (`#type Name (...)`, as well as `#type(packed) Name (...)`, `#type(align = N) Name (...)`, and `#type(packed = uN) Name (...)`) separates fields with commas or, in multiline declarations, with newlines between aligned fields sharing the first field's indentation (`E2015` when multiple fields appear on the same line without a comma or when a comma-free sibling field is misaligned; deeper indentation continues the current field's type or default expression). The indent-based form (`#type Name` followed by an indented block of `field: Type` lines) likewise separates aligned fields by newlines or commas, and a field whose own `field:` is followed by a deeper-indented block declares a nested inline record type. Function parameter lists in `(A, B => C)` always require commas between parameter types. The type name becomes a coercion/constructor function (§2.10) and is reserved. Concrete `#type` record and bitfield declarations are **nominal**: two distinct `#type` record declarations do not unify even when their field names and types are identical (`E3084: Record name mismatch: A vs B`), whereas `#type B A` declares `B` as a transparent type alias sharing `A`'s nominal identity. Anonymous record literals (`(x = 1, y = 2)`) unify with anonymous or nominal records when field counts, field types, and all explicit field names match (`E3084: Record field name mismatch` otherwise); positional tuples (`(1, 2)`) unify by field count and element types.
 
-**Enum declarations (`EnumTypeDecl`).** An enum declares at least **two** named variants (`E2070`) enclosed in `< ... >` (distinguished from a `RamTypeDecl` by the absence of a top-level `|`). Each variant label must start with an uppercase letter (`E2071`) and be unique within the enum (`E2074`). Variants may be bare unit labels (`Red`) or carry a payload type or record field list in a single pair of parentheses (`Some(String)`, `Add(Expr, Expr)`, `Ok(w: Int, h: Int)`; redundant double parentheses `Add((Expr, Expr))` are rejected with `E2083`). Multi-line block declarations may separate aligned variants by newlines with optional commas; multiple variants on the same line require commas (`E2076`), and comma-free sibling variants must align with the first variant (`E2075`).
+**Enum declarations (`EnumTypeDecl`).** An enum declares at least **two** named variants (`E2070`) enclosed in `< ... >` (distinguished from a `PolarTypeDecl` by the absence of a top-level `|`). Each variant label must start with an uppercase letter (`E2071`) and be unique within the enum (`E2074`). Variants may be bare unit labels (`Red`) or carry a payload type or record field list in a single pair of parentheses (`Some(String)`, `Add(Expr, Expr)`, `Ok(w: Int, h: Int)`; redundant double parentheses `Add((Expr, Expr))` are rejected with `E2083`). Multi-line block declarations may separate aligned variants by newlines with optional commas; multiple variants on the same line require commas (`E2076`), and comma-free sibling variants must align with the first variant (`E2075`).
 - **Construction**: `EnumName(Variant)` constructs a unit variant; `EnumName(Variant, payload)` constructs a payload-bearing variant (`E3096` unknown variant, `E3097` missing payload, `E3098` payload on unit variant, `E3099` payload type mismatch). Unambiguous unit variant labels may also be referenced bare (`Red`) or qualified (`Color::Red`, `mod::Color::Red`; `E3105` when an unqualified unit label is declared by multiple enums).
 - **Pattern matching**: Matched in choice expressions using bracket guards: `[Variant]` (unit or ignored payload; `[Variant _]` is rejected by `E2109`), `[V1, V2]` (multi-variant OR guard), `[Variant x]` (juxtaposed payload binding without parentheses), or deep nested patterns `[Add (Lit a, Lit b)]`. Value-producing choices over an enum must cover all variants or include a trailing `|` fallback (`E3102`).
 - **Equality & Reflection**: Enums support `==` and `!=` (provided no variant payload contains a function type, `E3084`), and reject ordering operators `<, <=, >, >=` (`E3127`). At compile time, `#arity EnumType` yields the number of variants and `#member EnumType, i` yields the `i`-th variant's label as a `String` (`E3170`, `E3171`).
@@ -445,36 +445,36 @@ grow: Ints => Int             // params pass the caller's { len, data, cap }
 `xs += v` appends (first append at runtime creates the `{ len, data, cap }`
 struct + buffer once, so loops are safe); an element type is appended as
 either that exact type or an integerish value into an integerish array.
-An indexed read `a(i)` is a `< elem | Error >` ram (RamPP): in-bounds carries
+An indexed read `a(i)` is a `< elem | Error >` polar (PolarPP): in-bounds carries
 the element, out-of-range or an uninitialized array carries the core `Error`.
-An indexed write `a(i) = v` is a `< | Error >` ram (RamNP): the first slot is
+An indexed write `a(i) = v` is a `< | Error >` polar (PolarNP): the first slot is
 a bare unit, the second slot is the core `Error`. The idiomatic
 unwrap-or-panic / write-or-panic forms are `a(i) | _ | _` and `a(i) = v !| _`
 (`!|` is sugar for `| (void) |`, skipping the void first slot); unwrapping the
 `Error` branch aborts with the Error's fields (`Error <code>: <msg>` /
 `at <file>:<line>:<col>`).
 
-A declaration may instead introduce a **ramification (variant) type**:
+A declaration may instead introduce a **polar (variant) type**:
 
 ```
-RamTypeDecl ::= "<>"                    (* RamNN: both branches unit *)
-              | "<" TypeName "|" ">"    (* RamPN: left payload, right unit *)
-              | "<" "|" TypeName ">"    (* RamNP: left unit, right payload *)
-              | "<" TypeName "|" TypeName ">" (* RamPP: both payload *)
+PolarTypeDecl ::= "<>"                    (* PolarNN: both branches unit *)
+              | "<" TypeName "|" ">"    (* PolarPN: left payload, right unit *)
+              | "<" "|" TypeName ">"    (* PolarNP: left unit, right payload *)
+              | "<" TypeName "|" TypeName ">" (* PolarPP: both payload *)
 ```
 
 The `|` separates the positive (left) and negative (right) polarity slots.
 Each slot either carries a payload of the declared type or is a bare unit
-branch. Construction coerces an existing ramification literal through the type
+branch. Construction coerces an existing polar literal through the type
 name, verifying the tag and payload against the declared slots:
 
 ```
 #type CompilerDiagnostic < String | (Int, String) >
-d = CompilerDiagnostic(<+ "Success" ->)   // first slot, payload String in RamPP
-e = <- (404, "Type error") +> $> CompilerDiagnostic  // second slot, payload (Int, String) in RamPP
+d = CompilerDiagnostic(<+ "Success" ->)   // first slot, payload String in PolarPP
+e = <- (404, "Type error") +> $> CompilerDiagnostic  // second slot, payload (Int, String) in PolarPP
 ```
 
-**Recursive and forward-referenced types.** A ram/enum declaration registers
+**Recursive and forward-referenced types.** A polar/enum declaration registers
 its name before its body parses, so a payload may reference the type itself
 (`#type Tree <Leaf(Int), Branch(Tree[])>`). A type atom naming a
 not-yet-declared type is a **forward reference**: it defers to a placeholder
@@ -632,7 +632,7 @@ repeating the type name. Whenever the RHS of `$>` contains free `_` references
 (including `State(a = _.a + 1, b = _.b + 1, .._)` or `_(a = _.a + 1)`), the LHS
 is evaluated **once** into a compiler-generated temporary.
 
-**Pipeline continuations, `.>` composition, and `$+>` / `$->` ram maps.**
+**Pipeline continuations, `.>` composition, and `$+>` / `$->` polar maps.**
 Indented lines starting with `$>`, `$>>`, `$+>`, `$->`, or `.>` continue the
 preceding expression as a multiline pipeline. `.>` composes functions
 left-to-right (`(f .> g)(x)` ≡ `g(f(x))`) both inside pipelines and as a
@@ -659,7 +659,7 @@ record type literal (`#size((x: Int, y: Int))`).
 
 **The `!|` operator.** `X !| Y` is sugar for `X | (void) | Y`: a void first
 branch (the first slot matches and yields nothing) followed by `Y` parsed
-as if introduced by a plain `|`. It pairs with ram writes whose first slot
+as if introduced by a plain `|`. It pairs with polar writes whose first slot
 is a bare unit: `a(i) = v !| _` (write-or-panic) skips the void first slot
 and unwraps the second (Error) slot, aborting if the write was out of range.
 
@@ -670,7 +670,7 @@ static type** (no syntax/kind special-casing — §3.3.1, B8/E15):
 
 | operand type | `!x` means | result type |
 |---|---|---|
-| `Ramification` (a Flag unit `<+>`/`<->`, or a unit ram) | logical negation | `Ramification` |
+| `Polar` (a Flag unit `<+>`/`<->`, or a unit polar) | logical negation | `Polar` |
 | `Builder` | **freeze** into a String (consumes the Builder, O(1) buffer transfer) | `String` |
 | anything else (Int, Float, String, Record, RawPtr, Rune, …) | **compile error** (`E3008`) | — |
 
@@ -684,14 +684,14 @@ b += 'h'           // push a byte in place
 b += 'i'
 s = +b             // freeze: s is "hi", b is dead thereafter
 ?"hello"           // => 5 (byte length)
-!is_digit(c)       // negate the ramification (truth flag)
+!is_digit(c)       // negate the polar (truth flag)
 !4096              // E3008 — '!' on an integer is not allowed
 ```
 
 `.!.` is a separate operator and remains **bitwise NOT** (integerish operands
-only); the plain `!` strictly performs logical negation of Flag ramifications.
+only); the plain `!` strictly performs logical negation of Flag polars.
 There is no "logical not of a number" meaning (numbers have no truthiness — test
-them with a comparison, which yields a ramification). `+b` is Builder freeze.
+them with a comparison, which yields a polar). `+b` is Builder freeze.
 
 ### 2.7.2 The `?` / `&` unary family
 
@@ -864,16 +864,16 @@ BranchBody   ::= Expr | Block
 ```
 
 A choice selects the first branch whose condition holds. A branch is either
-**bare** (`|` + body, matching a ramification positionally) or **guarded**
+**bare** (`|` + body, matching a polar positionally) or **guarded**
 (`[ pattern ]` + body). Guarded branches chain **adjacently** — `x [1] "a"
 [2] "b"` — with no `|` between them. `|` introduces only a *bare* branch,
-legal as the first branch (ram left-slot / positivity) or as the trailing
+legal as the first branch (polar left-slot / positivity) or as the trailing
 catch-all; a `|` before a guard (`x [1] "a" | [2] "b"`) is an error
 (`E2096`) — chain the guards adjacently instead. Bare `|` in a middle
 position is `E2024`. Predicate patterns are
 functions: `[(_ > 30)]` (a parenthesized-lambda), `[> 39.0]` (a section), or
 `[x => x > 30]`. An enum variant pattern
-(`[Id]`) matches a declared enum label and may bind its payload. Ramifications
+(`[Id]`) matches a declared enum label and may bind its payload. Polars
 have no labels — match them positionally with bare `|` branches instead.
 
 A **comma OR-list** in a value pattern (`x [1, 2, 3] body`) matches when `x`
@@ -926,7 +926,7 @@ RangeExpr     ::= [ Expr ] ".." [ Expr ]
 
 A cycle iterates `Iterable`, binding each value to the function's parameter
 and evaluating the body. Iterables: a range `a..b`, a bare integer `n` (the
-range `0..n`), a `Flag` (`<>`) or `Ram` condition expression (re-evaluated
+range `0..n`), a `Flag` (`<>`) or `Polar` condition expression (re-evaluated
 before each iteration; repeats while positive), an array/slice/homogeneous-record
 value, a map `K ^ V`, or a **String** (which iterates its *bytes*). The body may
 be an inline function (`arr @ i => ...`), a function value (`arr @ show`), or an
@@ -939,7 +939,7 @@ arr @
     print_int $ _    // the element
 ```
 
-When `Iterable` is a `Flag` (`<>`) or `Ram` condition expression, the condition
+When `Iterable` is a `Flag` (`<>`) or `Polar` condition expression, the condition
 is re-evaluated at the start of each iteration and the body runs as long as the
 condition evaluates to positive (`<+>` or `<+ ... +>`), acting as a `while`
 loop:
@@ -1000,43 +1000,43 @@ positional and named tuple/record destructuring (`pairs @ (k, v) => ...`,
   cycle completes without a break, the result is a zero value of the branch's
   type.
 
-### 2.12 Ramifications
+### 2.12 Polars
 
 ```
-Ramification ::= "<+>" | "<->" | "<++>" | "<-->"
-               | "<+" Expr "+>"        (* first slot, with payload; second slot is unit (RamPN) *)
-               | "<+" Expr "->"        (* first slot, with payload; second slot is a payload slot (RamPP) *)
-               | "<-" Expr "->"        (* second slot, with payload; first slot is unit (RamNP) *)
-               | "<-" Expr "+>"        (* second slot, with payload; first slot is a payload slot (RamPP) *)
+Polar ::= "<+>" | "<->" | "<++>" | "<-->"
+               | "<+" Expr "+>"        (* first slot, with payload; second slot is unit (PolarPN) *)
+               | "<+" Expr "->"        (* first slot, with payload; second slot is a payload slot (PolarPP) *)
+               | "<-" Expr "->"        (* second slot, with payload; first slot is unit (PolarNP) *)
+               | "<-" Expr "+>"        (* second slot, with payload; first slot is a payload slot (PolarPP) *)
 ```
 
-A ramification is a two-slot tagged value; the slots are positional (first /
+A polar is a two-slot tagged value; the slots are positional (first /
 second), never named. The unit forms carry no payload; the payload forms wrap
 one expression in the slot selected by the prefix (`<+` = first slot, `<-` =
 second slot). The closer decides whether the *other* slot also carries a
 payload: a closer whose sign matches the prefix (`<+ … +>`, `<- … ->`) pairs
-with a unit second slot (RamPN / RamNP respectively), while an opposite-sign closer
-(`<+ … ->`, `<- … +>`) makes the other slot a payload slot as well (RamPP).
+with a unit second slot (PolarPN / PolarNP respectively), while an opposite-sign closer
+(`<+ … ->`, `<- … +>`) makes the other slot a payload slot as well (PolarPP).
 Because the closer is a two-character token, `<` and `>` are never delimiters:
 comparisons inside a payload are written unbracketed, e.g. `<+ a > b +>`.
 
 The four unit spellings carry four distinct tags: `<+>` and `<->` are the
 bare two-slot truth flags (both slots unit, bare i1 values) — `<+>` is the
 first-slot flag, `<->` the second. `<++>` and `<-->` are the heap unit forms
-(`{ tag, payload }` values): `<++>` is the canonical unit of a payload ram's
-first slot, `<-->` the canonical unit of its second slot. A heap ram's unit
+(`{ tag, payload }` values): `<++>` is the canonical unit of a payload polar's
+first slot, `<-->` the canonical unit of its second slot. A heap polar's unit
 branch must use the canonical spelling for its slot: `'<++>'` for the first,
-`'<-->'` for the second. `'<+>'`/`'<->'` are the RamNN i1 flags and are
-**not** a heap-ram unit (`E3083`). All four ramification shapes are distinct
+`'<-->'` for the second. `'<+>'`/`'<->'` are the PolarNN i1 flags and are
+**not** a heap-polar unit (`E3083`). All four polar shapes are distinct
 types and are not compatible with each other; there is no implicit coercion
 or subtyping between any of the four shapes.
 
-Ramification values are matched in choice branches **positionally** with bare
+Polar values are matched in choice branches **positionally** with bare
 `|` branches — the first branch tests the first slot, the second branch the
 second (`r | a => ... | b => ...`); the matched slot's payload is bound to the
 branch's lambda parameter (or a bare branch body to ignore it). This is positional-only: no
-keyword names a ram's slots (`[Positive]`/`[Succ]` on a real ram is `E3125`; a
-bare `Positive` label is `E3004`). The tag names surface in a ram's polarity match: `writeln $ (x | "Positive" | "Negative")`.
+keyword names a polar's slots (`[Positive]`/`[Succ]` on a real polar is `E3125`; a
+bare `Positive` label is `E3004`). The tag names surface in a polar's polarity match: `writeln $ (x | "Positive" | "Negative")`.
 output (`Positive`/`Negative`) are internal display strings, not syntax
 (see `AGENTS.md` HARD RULES).
 
@@ -1128,9 +1128,9 @@ binders:
 |---|---|---|
 | `[()]` | Unit (`()`) | — |
 | `[<>]` or `[<\|>]` | Flag (`<>`, both slots unit) | — |
-| `[<P\|>]` | Option ramification (`<P \| >`) | `P`: positive payload `Type` |
-| `[<\|N>]` | Fallible ramification (`< \| N>`) | `N`: negative payload `Type` |
-| `[<P \| N>]` | Either ramification (`<P \| N>`) | `P`, `N`: slot payload `Type`s |
+| `[<P\|>]` | Option polar (`<P \| >`) | `P`: positive payload `Type` |
+| `[<\|N>]` | Fallible polar (`< \| N>`) | `N`: negative payload `Type` |
+| `[<P \| N>]` | Either polar (`<P \| N>`) | `P`, `N`: slot payload `Type`s |
 | `[E{}]` | Growable array (`E{}`) | `E`: element `Type` |
 | `[E[]]` | Slice (`E[]`) | `E`: element `Type` |
 | `[(E * ..)]` | Any fixed-size homogeneous tuple (`(E * N)`) | `E`: element `Type` |
@@ -1165,7 +1165,7 @@ type:
 
 ```
 Opt: #param T: Type => < T | >      // the type IS the result; no "=" body
-#type IntOpt Opt(Int)               // IntOpt is the ram < Int | >
+#type IntOpt Opt(Int)               // IntOpt is the polar < Int | >
 #type StrOpt Opt(String)
 
 Pair: #param A: Type, #param B: Type => (first: A, second: B)
@@ -1230,7 +1230,7 @@ the LLVM lowercase scalar type names (`i8`/`u8`..`i64`/`u64`, `f32`, `void`,
 | `Addr` | Non-null address |
 | `ptr` | Raw pointer-sized value that can be zero |
 | `Type` | a compile-time-only type value naming a type; **erased** at runtime (§2.14). Never a runtime value. |
-| function type | a first-class function value (a `{ fn_ptr, env_ptr }` closure pointer); the full signature (params + return) is a `.Function` type carried like a ram's slot layout. Written flat: `Int, Int => Float` (§2.8) |
+| function type | a first-class function value (a `{ fn_ptr, env_ptr }` closure pointer); the full signature (params + return) is a `.Function` type carried like a polar's slot layout. Written flat: `Int, Int => Float` (§2.8) |
 | record | named/positional tuple schema; concrete `#type` records are nominal (`#type B A` aliases `A`), while anonymous records validate explicit field names |
 | enum | tagged union of $\ge 2$ uppercase-named unit or payload-bearing variants (`#type Name < V1, V2(T) >`) |
 | array / slice | fixed / variable-length sequences |
@@ -1239,15 +1239,15 @@ the LLVM lowercase scalar type names (`i8`/`u8`..`i64`/`u64`, `f32`, `void`,
 `rune` literals (`'a'`) are `Rune`-typed; `Rune(x)` coerces an `Int` to a
 `Rune` (identity at i64), so `'a' + 1` and `'a' < 127` work directly.
 
-**Ramification** — the single binary sum kind, with **four instances** distinguished
-only by their slot layout (in the ram's `TypeInfo`), never by a separate
+**Polar** — the single binary sum kind, with **four instances** distinguished
+only by their slot layout (in the polar's `TypeInfo`), never by a separate
 `ValueType`: `Flag` (`<>`, both slots unit — a bare i1), `Option`
 (` < A | >`, positive payload / negative unit), `Either` (`< A | B >`, both
 payloads), and `Fallible` (`< | B >`, positive unit / negative payload). The
 runtime representation is either a bare i1 (Flag), a null-niche pointer, an unboxed `{ i1, i64 }`, or a heap
 `{ i64 tag, ptr payload }` pointer; codegen picks which
-via the ram TypeInfo or the value's actual shape. `&&`/`||`/`!` operate on
-ram truthiness. User-defined **Enums** (`#type Name < V1, V2(T), ... >`) are distinct nominal tagged union types declaring at least two uppercase variants and matched with `[Variant]` guards.
+via the polar TypeInfo or the value's actual shape. `&&`/`||`/`!` operate on
+polar truthiness. User-defined **Enums** (`#type Name < V1, V2(T), ... >`) are distinct nominal tagged union types declaring at least two uppercase variants and matched with `[Variant]` guards.
 
 ### 3.2 Value Model
 
@@ -1276,7 +1276,7 @@ Every operator, with its **operand types and result type**. One table covers
 all operator semantics; precedence/associativity is in §1.6 (generated from
 `process/spec/operators.yaml`, the single source of truth — descriptions and
 per-operator annotations live there; §3.3 keeps the fine-grained operand
-matrix). "integerish" = `Int`, `Rune`, `i8`..`u64`. Ramifications (§2.12) are
+matrix). "integerish" = `Int`, `Rune`, `i8`..`u64`. Polars (§2.12) are
 the truth values `<+>` (positive) and `<->` (negative).
 
 | Operator | Operands | Result |
@@ -1291,18 +1291,18 @@ the truth values `<+>` (positive) and `<->` (negative).
 | `+=` | `Builder, c` (integerish, `c` ∈ 0..255) | `Builder` — **in-place push**: mutates b's buffer (amortized O(1)); `E4007` if out of range |
 | `+=` | `Builder, s` (String) | `Builder` — **in-place append** of s's bytes (grows as needed) |
 | `$>` | `lhs, fn` | `fn(lhs)` — feed / reverse application; **multi-arg** (`x $> f(a)` == `f(x, a)` prepend); below the choice tier, left-assoc, RHS absorbs a choice |
-| `$>>` | `RamPP/RamPN, fn` | `Ramification` — monadic bind: `lhs | rhs(_) | <- _ +>` (RamPP, negative payload propagates) or `lhs | rhs(_) | <-->` (RamPN, negative unit propagates); `rhs` receives the positive payload and must return the same monad. Any other lhs layout (RamNP/RamNN/non-ram) is `E3091`. |
+| `$>>` | `PolarPP/PolarPN, fn` | `Polar` — monadic bind: `lhs | rhs(_) | <- _ +>` (PolarPP, negative payload propagates) or `lhs | rhs(_) | <-->` (PolarPN, negative unit propagates); `rhs` receives the positive payload and must return the same monad. Any other lhs layout (PolarNP/PolarNN/non-polar) is `E3091`. |
 | `+` | `Addr/RawPtr, Int` (or mirrored) | `Addr` — pointer offset (unsafe) |
 | `-` | numeric, numeric | numeric |
 | `*` `/` `%` | numeric, numeric | numeric |
-| `<` `>` `!<` `!>` | numeric, numeric | `Ramification` (bare Flag) — relational comparisons |
-| `==` | numeric, numeric | `Ramification` |
-| `!=` | numeric, numeric | `Ramification` — **value inequality**, the complement of `==` (unsigned operands use the unsigned NE predicate) |
-| `==` | `String, String` | `Ramification` — **content equality** (length short-circuit then `memcmp`) |
-| `!=` | `String, String` | `Ramification` — **content inequality**, the complement of `==` (length short-circuit then `memcmp`) |
-| `==` | `Builder, Builder` | `Ramification` — **pointer identity** only (meaningless for uniqueness-checked builders; freeze and compare the Strings) |
-| `!=` | `Builder, Builder` | `Ramification` — **pointer identity inequality** |
-| `&&` `||` | `heap Ram, heap Ram` or `Flag, Flag` | `Ramification` — short-circuit; the result is the winner with its payload intact. For `&&`, the RHS supplies the positive slot and both negative slots must match; for `||`, both positive slots must match and the RHS supplies the negative slot. A shared slot cannot mix unit and payload or unequal payloads (`E3089`). Flags never coerce into heap rams; write `<++>`/`<-->` explicitly. Comparison flags / `!ram` / predicates stay bare Flags. Non-ram operands (Int truthiness) give a Flag. |
+| `<` `>` `!<` `!>` | numeric, numeric | `Polar` (bare Flag) — relational comparisons |
+| `==` | numeric, numeric | `Polar` |
+| `!=` | numeric, numeric | `Polar` — **value inequality**, the complement of `==` (unsigned operands use the unsigned NE predicate) |
+| `==` | `String, String` | `Polar` — **content equality** (length short-circuit then `memcmp`) |
+| `!=` | `String, String` | `Polar` — **content inequality**, the complement of `==` (length short-circuit then `memcmp`) |
+| `==` | `Builder, Builder` | `Polar` — **pointer identity** only (meaningless for uniqueness-checked builders; freeze and compare the Strings) |
+| `!=` | `Builder, Builder` | `Polar` — **pointer identity inequality** |
+| `&&` `||` | `heap Polar, heap Polar` or `Flag, Flag` | `Polar` — short-circuit; the result is the winner with its payload intact. For `&&`, the RHS supplies the positive slot and both negative slots must match; for `||`, both positive slots must match and the RHS supplies the negative slot. A shared slot cannot mix unit and payload or unequal payloads (`E3089`). Flags never coerce into heap polars; write `<++>`/`<-->` explicitly. Comparison flags / `!polar` / predicates stay bare Flags. Non-polar operands (Int truthiness) give a Flag. |
 | `.|.` `.&.` | integerish, integerish | integerish (bitwise OR / AND) |
 | `.!.` (prefix) | integerish | integerish (bitwise NOT) |
 | `.<.` `.>.` | integerish, integerish (count) | integerish — zero-fill (logical) shifts; count masked to operand width - 1 (wrapping modulo width) |
@@ -1339,17 +1339,17 @@ runtime (never silently mask/truncate).
 - `String` `-` `*` `/` `%` — no arithmetic on strings.
 - `String` `<` `>` — ordering is meaningless on byte strings; only `==`
   content equality exists (use `str::compare` for ordering).
-- `==` / `!=` on payload-bearing ramifications (`E3027`) — ram tags are tested
+- `==` / `!=` on payload-bearing polars (`E3027`) — polar tags are tested
   in choice patterns, not compared. Two bare Flags (`<>`) are the exception:
   `a == b` is logical XNOR and `a != b` is logical XOR.
-- `<` `>` `!<` `!>` on ramifications (`E3127`) — ramifications have no
+- `<` `>` `!<` `!>` on polars (`E3127`) — polars have no
   ordering; test their slots with `|` branches instead.
 - `!<` reads as "greater or equal" and `!>` reads as "less or equal". On floats,
   these are ordered comparisons (LLVM `OGE` / `OLE`) and evaluate to false (`<->`)
   if either operand is NaN, distinct from logical negation `!(x < y)`.
 - `String + Addr`, `Addr + Addr` — pointer arithmetic is
   disallowed; an `Addr` offsets only by `Int`.
-- `.&.`/`.|.`/`.<.`/`.>.`/`.!.` on `Float`/`String`/`Builder`/`Ramification` —
+- `.&.`/`.|.`/`.<.`/`.>.`/`.!.` on `Float`/`String`/`Builder`/`Polar` —
   integerish operands only (`E3057`/`E3058`).
 
 **FFI argument typing (strict).** A foreign `String` param accepts a `String`
@@ -1365,7 +1365,7 @@ the operative spec:
 
 | operand | operation | result | notes |
 |---|---|---|---|
-| `Ramification` (Flag unit or heap unit ram) | logical negation | `Ramification` | `!` of a positive ram is negative |
+| `Polar` (Flag unit or heap unit polar) | logical negation | `Polar` | `!` of a positive polar is negative |
 | any other type | — | **error** `E3008` | Int, Float, String, Record, RawPtr, … |
 
 ### 3.4 Precedence
@@ -1409,7 +1409,7 @@ same `%g`-style contract the old builtin used), and a Builder's written bytes.
 
 Composite values still require a pattern match to extract a printable value
 first, and a `RawPtr` has no length to render as text — freeze a Builder with
-`+b` and write the String, or write `?b`/`?s` for the byte count. A bare ram
+`+b` and write the String, or write `?b`/`?s` for the byte count. A bare polar
 prints as its polarity word via a positional match:
 `io::out((x | "Positive" | "Negative"))`.
 
@@ -1456,7 +1456,7 @@ deterministic diagnostic. Strings built outside any restore scope (including
 | `&s` | **FFI read seam**: the raw byte pointer (no member access) | `RawPtr` |
 | `s(a..b)` | **view**: new String sharing the parent's buffer over `[a, b)` — O(1), no copy | `String` |
 | `s(i..)` | rest-from-`i` view; `s(..b)` prefix view; `s(..)` full-view alias | `String` |
-| `s == t` | **content equality**: length short-circuit, then `memcmp` | `Ramification` |
+| `s == t` | **content equality**: length short-circuit, then `memcmp` | `Polar` |
 | `++s` | full **deep copy** into a fresh buffer (the only copy) | `String` |
 | `s @ b => ...` / `s @ b, i => ...` | **byte iteration** over the whole string (§2.11) | cycle value |
 
@@ -1592,7 +1592,7 @@ Process and descriptor primitives.
 
 - `STDIN`, `STDOUT`, `STDERR` — file descriptor constants.
 - `argc`, `argv` — program arguments (`argv(n)` is bounds-checked and returns
-  a `<X | >` ram).
+  a `<X | >` polar).
 - `exit(code)` — terminate the process.
 - `write(fd, buf, len)` — raw write.
 
@@ -1630,7 +1630,7 @@ report model (§2.7.2) — there is no variadic `printf` (dva has no varargs).
 
 POSIX sockets — the transport layer. HTTP protocol lives in `std/net/http.dva`
 (imported as `#use "net/http"`). The socket/data-returning helpers use **result
-rams** instead of `-1` / `""` sentinels, so callers pattern-match with `|`
+polars** instead of `-1` / `""` sentinels, so callers pattern-match with `|`
 branches:
 
 - `Conn` = `< Int | String >` — positive = fd, negative = error message.
@@ -1713,7 +1713,7 @@ page is a 256-bit bitmap stored as four 64-bit words; identical pages share
 one pool entry, so an unused predicate contributes nothing to the binary. The
 source uses `#pragma(integer = i16)`/`#pragma(integer = i64)` and `{N}` repetition to stay compact.
 
-Each predicate takes a `Rune` and returns a ramification (`<+>` in set,
+Each predicate takes a `Rune` and returns a polar (`<+>` in set,
 `<->` not):
 
 ```
@@ -1726,7 +1726,7 @@ unicode::is_space cp
 
 Byte-oriented string helpers for writing a lexer. Strings are fat
 `{ len, data }` byte sequences; bytes are `Int`. Predicates return
-ramifications (`<+>` in, `<->` out), never `Int` flags.
+polars (`<+>` in, `<->` out), never `Int` flags.
 
 ```
 str::is_digit c   str::is_alpha c   str::is_alnum c
@@ -1738,7 +1738,7 @@ str::to_int s         -- scan leading decimal digits
 str::to_hex s         -- scan leading hex digits (0-9, a-f, A-F)
 ```
 
-`to_int`/`to_hex` return the declared RamPN ram `Digits` (`< (Int, String) | >`):
+`to_int`/`to_hex` return the declared PolarPN polar `Digits` (`< (Int, String) | >`):
 the first branch carries `(value, rest)` (rest is the zero-copy unconsumed
 view of the input); the second is a bare unit — no digits. The payload branch
 comes first in a choice.

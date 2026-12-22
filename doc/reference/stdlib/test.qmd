@@ -25,8 +25,8 @@ test::summary!
 | Function | Signature | Description |
 |---|---|---|
 | `test::check(cond[, msg])` | `<>, [String] => <>` | Asserts that boolean condition `cond` is `<+>` |
-| `test::ok(res[, msg])` | `R, [String] => <>` | Asserts that ramification `res` is in its positive state (`<+>`, `<+ v +>`, `<+ v ->`) |
-| `test::err(res[, msg])` | `R, [String] => <>` | Asserts that ramification `res` is in its negative state (`<->`, `<-->`, `<- e +>`) |
+| `test::ok(res[, msg])` | `R, [String] => <>` | Asserts that polar `res` is in its positive state (`<+>`, `<+ v +>`, `<+ v ->`) |
+| `test::err(res[, msg])` | `R, [String] => <>` | Asserts that polar `res` is in its negative state (`<->`, `<-->`, `<- e +>`) |
 | `test::eq(actual, expected[, msg])` | `#param T: Type, T, T[, String] => <>` | Asserts structural equality `actual == expected` across scalars, records, tuples, enums, options, arrays, slices, and maps |
 | `test::ne(actual, expected[, msg])` / `test::neq` | `#param T: Type, T, T[, String] => <>` | Asserts structural inequality `actual != expected` |
 | `test::struct_eq(a, b)` | `#param T: Type, T, T => <>` | Compile-time specialized deep structural equality check |

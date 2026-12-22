@@ -1,5 +1,5 @@
 ---
-description: "Overview of the Edva static type system: fixed 64-bit Int, scaled Addr, unboxed ramifications, records, arrays, closures, and compile-time Type parameters."
+description: "Overview of the Edva static type system: fixed 64-bit Int, scaled Addr, unboxed polars, records, arrays, closures, and compile-time Type parameters."
 meta:
   audience: "Edva developers"
   status: "current reference"
@@ -22,10 +22,10 @@ Edva is statically typed with zero runtime type information (RTTI). All types ar
 | **Zero-sized unit** | `()` (`Unit`) | 0B | `void` | [Below](#zero-sized-unit-type) |
 | **Byte string** | `String` | 16B (align 8) | `{ i64 len, ptr data }` | [`String` & `Builder`](string.qmd) |
 | **Byte buffer** | `Builder` (`{cap}`) | 24B (align 8) | `{ i64 len, ptr data, i64 cap }` | [`String` & `Builder`](string.qmd) |
-| **Flag (`RamNN`)** | `<>` | 1 bit / 1B | `i1` | [Flags, Ramifications & `Error`](ram.qmd) |
-| **Option / Fallible** | `< T | >`, `< | E >` | 8B (`ptr` niche) or `{ i1, T }` | `ptr` / `{ i1, T }` | [Flags, Ramifications & `Error`](ram.qmd) |
-| **Result (`RamPP`)** | `< T | E >` | 16B unboxed register pair | `{ i1, i64 }` | [Flags, Ramifications & `Error`](ram.qmd) |
-| **Structured error** | `Error` | Pointer to 6-field struct | `ptr` | [Flags, Ramifications & `Error`](ram.qmd) |
+| **Flag (`PolarNN`)** | `<>` | 1 bit / 1B | `i1` | [Flags, Polars & `Error`](polar.qmd) |
+| **Option / Fallible** | `< T | >`, `< | E >` | 8B (`ptr` niche) or `{ i1, T }` | `ptr` / `{ i1, T }` | [Flags, Polars & `Error`](polar.qmd) |
+| **Result (`PolarPP`)** | `< T | E >` | 16B unboxed register pair | `{ i1, i64 }` | [Flags, Polars & `Error`](polar.qmd) |
+| **Structured error** | `Error` | Pointer to 6-field struct | `ptr` | [Flags, Polars & `Error`](polar.qmd) |
 | **Record / Tuple** | `(a: T1, b: T2)`, `(T * N)` | C ABI / `#type(packed)` / `#type(align = N)` | `{ T1, T2, ... }` | [Records, Tuples, Bitfields & Enums](record.qmd) |
 | **Nominal enum** | `< V1, V2(T) >` | 16B (align 8) | `{ i64 tag, ptr payload }` | [Records, Tuples, Bitfields & Enums](record.qmd) |
 | **Growable array** | `T{}` / `T{cap}` | 24B (align 8) | `{ i64 len, ptr data, i64 cap }` | [Arrays, Slices & Maps](array.qmd) |
@@ -124,4 +124,4 @@ io::out $ (?s, ??s, Int('λ))   // (7, 3, 955)
 | **Type signature** | `log: String => ()`<br>`cb: (Int => ()) => ()` | **Valid**: declares void return or void callback parameter | — |
 | **Type-shape guard (`#param`)** | `T [()] "unit" | "other"` | **Valid**: matches `Unit` at compile time | — |
 | **Value expression** | `x = ()` or `f(())` | **Forbidden**: `()` is strictly a type, never a value literal | `E2104` |
-| **Implicit unit producers** | `x = 10`, `cond | side_effect()`, `--| expr`, empty ram slots | Evaluate to `()` at the expression site with 0 runtime bytes | — |
+| **Implicit unit producers** | `x = 10`, `cond | side_effect()`, `--| expr`, empty polar slots | Evaluate to `()` at the expression site with 0 runtime bytes | — |

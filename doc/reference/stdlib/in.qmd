@@ -9,7 +9,7 @@ meta:
 # `in` standard library
 
 `in` provides a shared buffered reader over standard input. Read operations
-return an optional ram: the positive slot carries data, and the unit second
+return an optional polar: the positive slot carries data, and the unit second
 slot indicates EOF or would-block / error status. Status accessors expose the
 underlying reader state.
 

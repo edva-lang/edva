@@ -51,7 +51,7 @@ classify_byte = c =>
 
 ### Number parsing with `to_int` and `to_hex`
 
-`str::to_int` parses leading digits and returns the `Digits` ramification (`< (Int, String) | >`).
+`str::to_int` parses leading digits and returns the `Digits` polar (`< (Int, String) | >`).
 The positive payload contains a pair `(value, rest_of_string)`. If no digits are found,
 the negative unit slot (`<-->`) is selected:
 

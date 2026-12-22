@@ -50,7 +50,7 @@ Edva has **no reserved keywords**. Every control-flow, declaration, and error-ha
 | Loop continue | `continue` | `--^` / `--^N` | `skip | --^` |
 | Loop value escape | `loop { break val; }` | `>--` (returns `<T|>`) | `xs @ x => ok(x) | --> >-- x` |
 | Function return | `return val;` / `return;` | Tail expr or `--|` | `--| 0` / bare `--|` |
-| Ram unit early return | `if c { return false; }` | `|->` `|+>` `|-->` `|++>` | `x < 0 |-->` (returns `<-->`) |
+| Polar unit early return | `if c { return false; }` | `|->` `|+>` `|-->` `|++>` | `x < 0 |-->` (returns `<-->`) |
 | Boolean true / false | `true` / `false` | `<+>` / `<->` (type `<>`) | `active = <+>` |
 | Option / Result values | `Some(v)` / `None` / `Ok` / `Err` | `<+ v +>` / `<-->` / `<+ v ->` / `<- e +>` | `res = <+ 42 ->` |
 | Unwrap or abort | `.unwrap()` | `.expect("reason")` | `val = res.expect("required value")` |
@@ -87,7 +87,7 @@ io::out $ greet("Alice", 3)
 | `x $> f(y)` | Left | Feed (LBP 40) | Prepends `x` as first argument: `f(x, y)` (or updates record `x $> _(k = v)`) |
 | `f .> g` | Left | Feed (LBP 40) | Left-to-right function composition: `(f .> g)(x)` $\equiv$ `g(f(x))` |
 | `f(x) $ y` | Right | Apply (LBP 30) | Appends `y` as final argument: `f(x, y)` |
-| `m $>> cont` | Left | Feed (LBP 40) | Unpacks positive ram payload into ram-returning `cont` |
+| `m $>> cont` | Left | Feed (LBP 40) | Unpacks positive polar payload into polar-returning `cont` |
 | `m $+> f` / `m $-> g` | Left | Feed (LBP 40) | Maps `f` over positive slot (`$+>`) or `g` over negative slot (`$->`) |
 
 ```{.dva .run}
@@ -102,7 +102,7 @@ io::out $ add(10) $ 20            // 30
 
 ### 3. Choices and cycles (`|`, `[...]`, `@`, `-->`, `--^`, `>--`)
 
-Choices evaluate guarded branches `[...]` in order, with `|` providing the fallback or positional ram branch. Cycles iterate over counts, ranges, conditions, or collections with `@` and can yield `< T | >` via `>--`.
+Choices evaluate guarded branches `[...]` in order, with `|` providing the fallback or positional polar branch. Cycles iterate over counts, ranges, conditions, or collections with `@` and can yield `< T | >` via `>--`.
 
 ```{.dva .run}
 #use io
@@ -145,7 +145,7 @@ s = +b
 io::out $ "${s} (${?s} bytes)"
 ```
 
-### 5. Composite types, containers, and ramifications
+### 5. Composite types, containers, and polars
 
 | Shape | Type Syntax | Construction | Access / Matching |
 |---|---|---|---|
@@ -153,7 +153,7 @@ io::out $ "${s} (${?s} bytes)"
 | **Growable Array** | `#type A Int{}` | `xs = A(); xs += 10` | `xs(i)` $\to$ `< Int | Error >`; `?xs` length |
 | **Slice** | `Int[]` | `view = xs(0..2)` | `view(i)` $\to$ `Int`; non-owning `{ len, data }` |
 | **Map** | `#type M String ^ Int` | `m = M(); m ^ "k" = 1` | `m ^ "k"` $\to$ `< Int | Error >`; `m ^? "k"` $\to$ `<>` |
-| **Ramification** | `<>`, `<T|>`, `<|E>`, `<T|E>` | `<+>`, `<+ v +>`, `<+ v ->` | `r | pos | neg`, `r.expect("reason")`, `r--!` |
+| **Polar** | `<>`, `<T|>`, `<|E>`, `<T|E>` | `<+>`, `<+ v +>`, `<+ v ->` | `r | pos | neg`, `r.expect("reason")`, `r--!` |
 | **Enum** | `#type E < A(Int), B >` | `E(A, 5)`, `E(B)` / `B` | `e [A x] x [B] 0` (exhaustiveness enforced, `E3102`) |
 
 ```{.dva .run}

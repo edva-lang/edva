@@ -16,7 +16,7 @@ are evaluated while compiling and disappear with their `Type` arguments;
 |---|---|
 | `is_record` | record shapes |
 | `is_enum` | enums |
-| `is_ram` | ramifications |
+| `is_ram` | polars |
 | `is_fn` | function types |
 | `is_unit` | Unit |
 | `is_homogeneous` | homogeneous records |
