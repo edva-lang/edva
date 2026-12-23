@@ -9,14 +9,15 @@ snap = b(0..5)
 b += " world, forced growth past initial capacity!"
 io::out $ snap
 
-// Builder passed to task::spawn must be deep-copied into the child arena.
+// Builder passed to task::spawn moves by default (DVA-210); copy explicitly to keep using b2.
 b2 = {8}
 b2 += "hi"
 read_b = x =>
    x += "!"
    +x
 
-h = task::spawn(read_b(b2))
+b2_copy = ++b2
+h = task::spawn(read_b(b2_copy))
 b2 += "_parent_mut"
 r = task::join(h)
 io::out $ (r | _ | _)

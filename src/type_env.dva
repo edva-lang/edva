@@ -31,7 +31,10 @@
 #type FieldInit (
    tracked: ast::Names,
    whole: ast::Names,
-   written: ast::Names
+   written: ast::Names,
+   frozen: ast::Names,
+   moved: ast::Names,
+   closed: ast::Names
 )
 
 #type GenericDecl (
@@ -72,7 +75,8 @@ empty_scope = !=>
    TypeScope(b, -1, BindingIndices())
 
 new_init: () => FieldInit
-new_init = !=> FieldInit(ast::Names(), ast::Names(), ast::Names())
+new_init = !=> FieldInit(ast::Names(), ast::Names(), ast::Names(),
+   ast::Names(), ast::Names(), ast::Names())
 
 new_env: () => TypeEnv
 new_env = !=>
@@ -331,13 +335,26 @@ init_has_name = names, s =>
       n == s | --| <+>
    <->
 
+init_remove_name: ast::Names, String => ast::Names
+init_remove_name = names, target =>
+   out = ast::Names()
+   names @ n =>
+      n != target | out += n
+   out
+
+init_copy_names: ast::Names => ast::Names
+init_copy_names = names =>
+   out = ast::Names()
+   names @ n => out += n
+   out
+
 init_mark_tracked: TypeEnv, String => ()
 init_mark_tracked = env, name =>
    !init_has_name(env.init.tracked, name)
       |
          tr = env.init.tracked
          tr += name
-         env.init = FieldInit(tr, env.init.whole, env.init.written)
+         env.init = env.init(tracked = tr)
 
 init_is_tracked: TypeEnv, String => <>
 init_is_tracked = env, name =>
@@ -345,11 +362,16 @@ init_is_tracked = env, name =>
 
 init_mark_whole: TypeEnv, String => ()
 init_mark_whole = env, name =>
-   !init_has_name(env.init.whole, name)
+   wh = init_has_name(env.init.whole, name)
+      | env.init.whole
       |
-         wh = env.init.whole
-         wh += name
-         env.init = FieldInit(env.init.tracked, wh, env.init.written)
+         w = env.init.whole
+         w += name
+         w
+   fr = init_remove_name(env.init.frozen, name)
+   mv = init_remove_name(env.init.moved, name)
+   cl = init_remove_name(env.init.closed, name)
+   env.init = env.init(whole = wh, frozen = fr, moved = mv, closed = cl)
 
 init_is_whole: TypeEnv, String => <>
 init_is_whole = env, name =>
@@ -361,7 +383,50 @@ init_mark_written = env, path =>
       |
          wr = env.init.written
          wr += path
-         env.init = FieldInit(env.init.tracked, env.init.whole, wr)
+         env.init = env.init(written = wr)
+
+init_mark_frozen: TypeEnv, String => ()
+init_mark_frozen = env, name =>
+   !init_has_name(env.init.frozen, name)
+      |
+         fr = env.init.frozen
+         fr += name
+         env.init = env.init(frozen = fr)
+
+init_is_frozen: TypeEnv, String => <>
+init_is_frozen = env, name =>
+   init_has_name(env.init.frozen, name)
+
+init_mark_moved: TypeEnv, String => ()
+init_mark_moved = env, name =>
+   !init_has_name(env.init.moved, name)
+      |
+         mv = env.init.moved
+         mv += name
+         env.init = env.init(moved = mv)
+
+init_is_moved: TypeEnv, String => <>
+init_is_moved = env, name =>
+   init_has_name(env.init.moved, name)
+
+init_mark_closed: TypeEnv, String => ()
+init_mark_closed = env, name =>
+   !init_has_name(env.init.closed, name)
+      |
+         cl = env.init.closed
+         cl += name
+         env.init = env.init(closed = cl)
+
+init_is_closed: TypeEnv, String => <>
+init_is_closed = env, name =>
+   init_has_name(env.init.closed, name)
+
+init_invalid_reason: TypeEnv, String => String
+init_invalid_reason = env, name =>
+   init_has_name(env.init.frozen, name) | --| "frozen"
+   init_has_name(env.init.moved, name) | --| "moved"
+   init_has_name(env.init.closed, name) | --| "closed"
+   ""
 
 init_is_ok_walk: TypeEnv, String => <>
 init_is_ok_walk = env, p =>
@@ -387,25 +452,26 @@ init_is_ok = env, path =>
    init_is_ok_walk(env, path) || init_has_name(env.init.written, path) ||
       init_has_subpath(env.init.written, path)
 
+init_union_names: ast::Names, ast::Names => ast::Names
+init_union_names = a, b =>
+   out = init_copy_names(a)
+   b @ n =>
+      !init_has_name(out, n) | out += n
+   out
+
 init_snapshot: TypeEnv => FieldInit
 init_snapshot = env =>
-   tr = ast::Names()
-   env.init.tracked @ t => tr += t
-   wh = ast::Names()
-   env.init.whole @ w => wh += w
-   wr = ast::Names()
-   env.init.written @ p => wr += p
-   FieldInit(tr, wh, wr)
+   init_snapshot_of(env.init)
 
 init_snapshot_of: FieldInit => FieldInit
 init_snapshot_of = fi =>
-   tr = ast::Names()
-   fi.tracked @ t => tr += t
-   wh = ast::Names()
-   fi.whole @ w => wh += w
-   wr = ast::Names()
-   fi.written @ p => wr += p
-   FieldInit(tr, wh, wr)
+   FieldInit(
+      init_copy_names(fi.tracked),
+      init_copy_names(fi.whole),
+      init_copy_names(fi.written),
+      init_copy_names(fi.frozen),
+      init_copy_names(fi.moved),
+      init_copy_names(fi.closed))
 
 init_restore: TypeEnv, FieldInit => ()
 init_restore = env, snap =>
@@ -413,17 +479,17 @@ init_restore = env, snap =>
 
 init_merge_two: FieldInit, FieldInit => FieldInit
 init_merge_two = a, b =>
-   tr = ast::Names()
-   a.tracked @ t => tr += t
-   b.tracked @ t2 =>
-      !init_has_name(tr, t2) | tr += t2
+   tr = init_union_names(a.tracked, b.tracked)
    wh = ast::Names()
    a.whole @ name =>
       init_has_name(b.whole, name) | wh += name
    wr = ast::Names()
    a.written @ path =>
       init_has_name(b.written, path) | wr += path
-   FieldInit(tr, wh, wr)
+   fr = init_union_names(a.frozen, b.frozen)
+   mv = init_union_names(a.moved, b.moved)
+   cl = init_union_names(a.closed, b.closed)
+   FieldInit(tr, wh, wr, fr, mv, cl)
 
 init_is_fully_init: TypeEnv, String, unify::UType => <>
 init_is_fully_init = env, name, ut =>

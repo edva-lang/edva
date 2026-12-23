@@ -211,7 +211,7 @@ unmark_private = e =>
       [Foreign f]
          ast::Expr(Foreign, ast::ForeignFnDecl(f.c_name,
            unmark_private_name(f.dva_name), f.abi, f.params,
-           f.return_type, f.ret_record_info, f.is_variable))
+           f.return_type, f.ret_record_info, f.is_variable, f.is_noreturn))
       [Block b]
          ast::Expr(Block, unmark_private_exprs(b))
       | e
@@ -538,7 +538,7 @@ prefix_stmt_to_acc = e, prefix, publics, privates, acc, is_interface, priv_deps 
                            new_f = is_pub | "${prefix}::${clean}" | "${prefix}::#${clean}"
                            acc += ast::Expr(Foreign, ast::ForeignFnDecl(f.c_name,
                              new_f, f.abi, f.params,
-                             f.return_type, f.ret_record_info, f.is_variable))
+                             f.return_type, f.ret_record_info, f.is_variable, f.is_noreturn))
                   [Assign t]
                      t.0 != ""
                         |
@@ -580,7 +580,7 @@ prefix_stmt_to_acc = e, prefix, publics, privates, acc, is_interface, priv_deps 
                        publics, privates)
                      acc += ast::Expr(Foreign, ast::ForeignFnDecl(f.c_name,
                        new_f, f.abi, f.params,
-                       f.return_type, f.ret_record_info, f.is_variable))
+                       f.return_type, f.ret_record_info, f.is_variable, f.is_noreturn))
                   [Block b]
                      b @ child =>
                         prefix_stmt_to_acc(child, prefix, publics, privates, acc, <->, priv_deps)
@@ -1443,7 +1443,7 @@ rewrite_import_expr = e, table, locals =>
          new_params = rewrite_import_fparams(f.params, table)
          new_ret_ti = rewrite_import_type_info(f.ret_record_info, table)
          ast::Expr(Foreign, ast::ForeignFnDecl(f.c_name, f.dva_name,
-           f.abi, new_params, f.return_type, new_ret_ti, f.is_variable))
+           f.abi, new_params, f.return_type, new_ret_ti, f.is_variable, f.is_noreturn))
       [Member m]
          m.is_module_access
             |
@@ -1778,7 +1778,7 @@ qualify_decl_type_infos = e, table =>
       [Foreign f]
          ast::Expr(Foreign, ast::ForeignFnDecl(f.c_name, f.dva_name, f.abi,
            qualify_fparams_type_infos(f.params, table), f.return_type,
-           qualify_type_info_map(f.ret_record_info, table), f.is_variable))
+           qualify_type_info_map(f.ret_record_info, table), f.is_variable, f.is_noreturn))
       [Fn fe]
          ast::Expr(Fn, ast::FnExpr(fe.params, fe.ct_params,
            qualify_decl_type_infos(fe.body, table), fe.line, fe.col))
@@ -1910,7 +1910,7 @@ normalize_dir_module_visibility = ldr, start_idx, prefix, pubs, defs, is_iface =
                      |
                         ast::Expr(Foreign, ast::ForeignFnDecl(
                           f.c_name, "${pub_pfx}${clean}", f.abi, f.params,
-                          f.return_type, f.ret_record_info, f.is_variable))
+                          f.return_type, f.ret_record_info, f.is_variable, f.is_noreturn))
                      | retyped_e
                | retyped_e
          | retyped_e

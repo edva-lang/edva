@@ -1805,8 +1805,17 @@ foreign_decls_step = p, abi, is_block, exprs =>
       [Newline]
          parser_advance(p)
          foreign_decls(p, abi, is_block, exprs)
+      [NoreturnKw]
+         parser_advance(p)
+         p.curr.kind
+            [Id] foreign_decls_id(p, abi, is_block, exprs, <+>)
+            |
+               parser_error(p, 2016,
+                 "Expected function name after '#noreturn' in foreign declaration, got '" +
+                 p.curr.text + "'")
+               <-->
       [Id]
-         foreign_decls_id(p, abi, is_block, exprs)
+         foreign_decls_id(p, abi, is_block, exprs, <->)
       |
          foreign_decls_other(p, is_block, exprs)
 
@@ -1834,8 +1843,8 @@ foreign_parse_c_name = p =>
            p.curr.text + "'")
          <-->
 
-foreign_decls_id: Parser, String, <>, ast::Exprs => <ast::Exprs|>
-foreign_decls_id = p, abi, is_block, exprs =>
+foreign_decls_id: Parser, String, <>, ast::Exprs, <> => <ast::Exprs|>
+foreign_decls_id = p, abi, is_block, exprs, is_noreturn =>
    dva_name = p.curr.text
    parser_advance(p)
    has_eq = p.curr.text ["="]
@@ -1854,15 +1863,15 @@ foreign_decls_id = p, abi, is_block, exprs =>
             |
                parser_advance(p)
                foreign_decl_after_colon(p, abi, is_block, exprs,
-                 dva_name, c_name)
+                 dva_name, c_name, is_noreturn)
       | <-->
 
 foreign_decl_after_colon: Parser, String, <>, ast::Exprs, String,
-  String => <ast::Exprs|>
-foreign_decl_after_colon = p, abi, is_block, exprs, dva_name, c_name =>
+  String, <> => <ast::Exprs|>
+foreign_decl_after_colon = p, abi, is_block, exprs, dva_name, c_name, is_noreturn =>
    is_fn = p.curr.kind [LParen]
    is_fn
-      | foreign_decl_fn(p, abi, is_block, exprs, dva_name, c_name)
+      | foreign_decl_fn(p, abi, is_block, exprs, dva_name, c_name, is_noreturn)
       | foreign_decl_var(p, abi, is_block, exprs, dva_name, c_name)
 
 foreign_parse_ret_type: Parser => (ast::ValueType, ast::TypeInfo, <>)
@@ -1876,8 +1885,8 @@ foreign_parse_ret_type = p =>
       | parse_type(p)
 
 foreign_decl_fn: Parser, String, <>, ast::Exprs, String,
-  String => <ast::Exprs|>
-foreign_decl_fn = p, abi, is_block, exprs, dva_name, c_name =>
+  String, <> => <ast::Exprs|>
+foreign_decl_fn = p, abi, is_block, exprs, dva_name, c_name, is_noreturn =>
    parser_advance(p)
    pms = foreign_params(p, ast::FParams())
    pms
@@ -1898,7 +1907,7 @@ foreign_decl_fn = p, abi, is_block, exprs, dva_name, c_name =>
                     ast::TypeInfo(Prim, ast::ValueType(Unit)), <+>)
                !ret_info.2 | <--> |
                   fdecl = ast::ForeignFnDecl(c_name, dva_name, abi,
-                    pms_val, ret_info.0, ret_info.1, <->)
+                    pms_val, ret_info.0, ret_info.1, <->, is_noreturn)
                   next_exprs = exprs
                   next_exprs += ast::Expr(Foreign, fdecl)
                   is_block

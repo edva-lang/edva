@@ -1,0 +1,6 @@
+#use io
+#use libc
+
+fd = 3
+libc::close(fd)
+io::out $ fd

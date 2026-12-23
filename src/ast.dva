@@ -174,6 +174,7 @@
    c_name: String, dva_name: String, abi: String,
    params: FParams, return_type: ValueType, ret_record_info: TypeInfo,
    is_variable: <>,
+   is_noreturn: <> = <->,
 )
 
 #type RawMemoryExpr (addr: Expr, load_type: ValueType, rec_name: String)

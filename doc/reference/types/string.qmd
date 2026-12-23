@@ -74,11 +74,13 @@ io::out $ doc
 | **Set Builder length** | `?b = new_len` | `Builder`, `new_len: Int` | `()` | Sets written byte length (`0 <= new_len <= cap`; aborts with `E4008` if out of bounds) |
 | **Copy-and-append** | `b + x` | `Builder`, `x` | `Builder` | Clones `b` and appends `x`, leaving `b` unchanged |
 | **Deep copy** | `++s` / `++b` | `String` / `Builder` | Same | Allocates an independent arena copy of the buffer |
-| **Freeze Builder** | `+b` | `Builder` | `String` | Writes trailing `\0`, transfers buffer to `String` in $O(1)$, and resets `b` (and any aliases) to `{0, null, 0}` |
+| **Freeze Builder** | `+b` | `Builder` | `String` | Writes trailing `\0`, transfers buffer to `String` in $O(1)$, marks `b` frozen (further use is `E3135` until reassigned), and resets the underlying descriptor to `{0, null, 0}` |
 
-Taking `&b` after a freeze reports `E4013` on native builds and traps on Wasm
-until an append creates a fresh buffer. This also applies to aliases of the
-detached Builder.
+Freezing `+b` is a consuming move: any subsequent read (`?b`), append
+(`b += ...`), or re-freeze (`+b`) is rejected at compile time with `E3135` until
+`b` is reassigned a fresh buffer (`b = {cap}`). Reading through an alias after
+a freeze observes the reset descriptor, and taking `&b` on a detached alias
+reports `E4013` on native builds (traps on Wasm).
 
 ```{.dva .run}
 #use io
@@ -88,5 +90,5 @@ b += ("SELECT ", "id, name", " FROM users WHERE active = ", '1)
 query = +b
 
 io::out $ query
-io::out $ (?query, ?b, query(0..6))
+io::out $ (?query, query(0..6))
 ```

@@ -4446,6 +4446,8 @@ collect_if_foreign_fn = cg, f =>
             | LLVMAddFunction(cg.module, c_name, fn_type)
          c_name ["memchr", "memcmp", "strlen"]
             | runtime::mark_nounwind(cg, llvm_fn)
+         f.is_noreturn
+            | runtime::mark_fn_enum_attr(cg, llvm_fn, "noreturn")
          cg.fninfos += types::FnInfo(f.dva_name, <+ llvm_fn +>, <+ fn_type +>, ?f.params,
            param_vts, f.return_type, <+>, <->, <+>, <+>)
 

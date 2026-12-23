@@ -248,7 +248,7 @@ split = p =>
    p @ c =>
       is_sep(c)
          |
-            ?cur > 0 | out += +cur
+            ?cur > 0 | (out += +cur; cur = {32})
          | cur += c
    ?cur > 0 | out += +cur
    out

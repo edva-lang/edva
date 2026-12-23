@@ -1,0 +1,15 @@
+#use io
+#use task
+
+#type Ints Int{}
+
+grow = xs =>
+   xs += 99
+   ?xs
+
+xs: Ints
+xs += 1
+xs += 2
+h = task::spawn(grow(xs))
+io::out $ ?xs
+r = task::join(h)

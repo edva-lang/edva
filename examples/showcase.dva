@@ -332,10 +332,10 @@ run_showcase = !=>
    check(b(0) == 'i && b(0..4) == "id=2", "unfrozen builder indexing & slicing")
    // Append raw byte tuple (ASCII '!' = 33):
    b += (33, 33)
-   // Unary `+b` freezes the Builder into an immutable String in O(1) (zero-copy)
-   // and resets `b` to empty `{0, 0, 0}`:
+   // Unary `+b` freezes the Builder into an immutable String in O(1) (zero-copy);
+   // `b` is marked frozen (further use is E3135 until reassigned):
    built_str = +b
-   check(?b == 0 && built_str == "id=2 status=ok mask=255!!", "builder freeze +b")
+   check(built_str == "id=2 status=ok mask=255!!", "builder freeze +b")
 
    // --- Section D: Definite Field Initialization, Functional Update & Packed Bitfields ---
    // Forward-annotated records (`v: Vec2`) are NOT zero-filled; the compiler

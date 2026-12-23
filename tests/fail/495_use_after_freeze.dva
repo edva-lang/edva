@@ -1,0 +1,7 @@
+#use io
+
+b = {16}
+b += "hello"
+s = +b
+io::out $ s
+io::out $ ?b

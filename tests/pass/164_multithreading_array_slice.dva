@@ -12,7 +12,8 @@ xs += 1
 xs += 2
 xs += 3
 
-h = task::spawn(grow(xs))
+xs_copy = ++xs
+h = task::spawn(grow(xs_copy))
 r = task::join(h)
 io::out $ (r | _ | _)
 io::out $ ?xs

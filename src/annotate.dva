@@ -1428,6 +1428,7 @@ view_vars = ast::Names()
 declared_fns = ast::Names()
 called_fns = ast::Names()
 user_fns = ast::Names()
+noreturn_fns = ast::Names()
 value_used_fns = ast::Names()
 fn_alias_vars = ast::Names()
 fn_alias_tgts = ast::Names()
@@ -3329,6 +3330,13 @@ annotate_expr = ctx, env, expr =>
                   |
                      !has_name_in(value_used_fns, resolved_name)
                         | (value_used_fns += resolved_name)
+               !env.in_lvalue
+                  |
+                     inv_reason = type_env::init_invalid_reason(env, resolved_name)
+                     inv_reason != ""
+                        |
+                           unify::add_error(ctx, 3135,
+                             "Use of " + inv_reason + " variable '" + resolved_name + "'.")
                !env.in_lvalue && type_env::init_is_tracked(env, resolved_name) &&
                  (env.in_member_target | !type_env::init_is_ok(env, resolved_name) | !type_env::init_is_fully_init(env, resolved_name, b.ut))
                  |
@@ -3860,6 +3868,11 @@ annotate_expr = ctx, env, expr =>
                                  cur_expected_ut ::= saved_arr_exp2
                            is_compound
                               |
+                                 inv_c = type_env::init_invalid_reason(env, name)
+                                 inv_c != ""
+                                    |
+                                       unify::add_error(ctx, 3135,
+                                         "Use of " + inv_c + " variable '" + name + "'.")
                                  c_tb
                                     [Prim p]
                                        (p [Builder])
@@ -3960,7 +3973,7 @@ annotate_expr = ctx, env, expr =>
                               |
                                  type_env::bind_local(env, name,
                                    rhs'.ut, rhs'.ti, is_mut)
-                     name != ""
+                     name != "" && !a.4
                         | type_env::init_mark_whole(env, name)
                      val_expr
                         [Call ce_rhs]
@@ -4038,6 +4051,15 @@ annotate_expr = ctx, env, expr =>
          inner_te = annotate_expr(ctx, env, u.1)
          cur_expected_ut ::= saved_un_exp
          res_ut = annotate_unary_op(ctx, env, op, inner_te.ut, u.1)
+         op [Freeze]
+            u.1 [Var bv]
+               bv != "" && !env.in_lvalue
+                  |
+                     fr_name = type_env::lookup_binding(env, bv)
+                        | fb =>
+                           fb.depth == 0 | fb.name | bv
+                        | bv
+                     type_env::init_mark_frozen(env, fr_name)
          ti = unify::type_info_from_utype(ctx, res_ut)
          lay = layout::compute_layout(ctx, res_ut)
          tast::mk_typed_unary(op, inner_te, res_ut, ti, lay, u.line, u.col)
@@ -4166,19 +4188,25 @@ annotate_expr = ctx, env, expr =>
                   |
                      root_var = member_root_name(m.target)
                      !member_has_module_access(m.target) &&
-                       !type_env::is_marked_global(env, root_var) &&
-                       type_env::init_is_tracked(env, root_var)
+                       !type_env::is_marked_global(env, root_var)
                        |
                           ipath = root + "." + fname'
-                          ok = type_env::init_is_ok(
-                             env, ipath)
-                          !ok
+                          inv_m = type_env::init_invalid_reason(env, ipath)
+                          inv_m != ""
                              |
-                                eb = {80}
-                                eb += ("Field '", fname', "' of '", root,
-                                  "' read before init.")
-                                unify::add_error(
-                                   ctx, 3130, +eb)
+                                unify::add_error(ctx, 3135,
+                                  "Use of " + inv_m + " field '" + fname' + "' of '" + root + "'.")
+                          type_env::init_is_tracked(env, root_var)
+                             |
+                                ok = type_env::init_is_ok(
+                                   env, ipath)
+                                !ok
+                                   |
+                                      eb = {80}
+                                      eb += ("Field '", fname', "' of '", root,
+                                        "' read before init.")
+                                      unify::add_error(
+                                         ctx, 3130, +eb)
                fld_ut = unify::fresh_var(ctx)
                c_tgt = unify::canon(ctx, target_te.ut)
                c_tgt
@@ -4456,6 +4484,18 @@ annotate_expr = ctx, env, expr =>
            lay, 0, 0)
       [Spawn se]
          call_te = annotate_call(ctx, env, se)
+         se.args @ sa =>
+            sa
+               [Var sv]
+                  type_env::lookup_binding(env, sv)
+                     | sb =>
+                        c_sb = unify::canon(ctx, sb.ut)
+                        is_owned_sp = (c_sb [Array, Slice, Map, Rec]) ||
+                           (c_sb [Prim sp_p] (sp_p [Builder]) | <->)
+                        is_owned_sp
+                           |
+                              sp_name = sb.depth == 0 | sb.name | sv
+                              type_env::init_mark_moved(env, sp_name)
          ret_ram = unify::ram_pp(call_te.ut, unify::prim_error!)
          ti = unify::type_info_from_utype(ctx, ret_ram)
          lay = layout::compute_layout(ctx, ret_ram)
@@ -7216,6 +7256,20 @@ annotate_call_normal = ctx, env, ce =>
                                     | unify::unify(ctx, ret_ut, unify::poison_utype!)
                ti = unify::type_info_from_utype(ctx, ret_ut)
                lay = layout::compute_layout(ctx, ret_ut)
+               call_fn_name' == "libc::close" && ?ce.args == 1
+                  |
+                     cl_arg = ce.args(0).expect("missing close arg")
+                     cl_arg
+                        [Var cv]
+                           cv_name = type_env::lookup_binding(env, cv)
+                              | cb =>
+                                 cb.depth == 0 | cb.name | cv
+                              | cv
+                           type_env::init_mark_closed(env, cv_name)
+                        [Member cm]
+                           cm_root = member_root_str(cm.target)
+                           cm_root != "" && cm.field_name != ""
+                              | type_env::init_mark_closed(env, cm_root + "." + cm.field_name)
                tast::mk_typed_call(call_fn_name', target_val', typed_args,
                  ret_ut, ti, lay, ce.line, ce.col)
 
@@ -7315,6 +7369,10 @@ expr_is_jump = te =>
       [CycleJump] <+>
       [Return] <+>
       [Exit] <+>
+      [Call c]
+         c.0 != "" && has_name_in(noreturn_fns, c.0)
+      [Bin bn]
+         (bn.0 [Seq]) && expr_is_jump(bn.2)
       [Block b]
          n = ?b
          n > 0
@@ -8205,7 +8263,12 @@ annotate_choice = ctx, env, ch, is_disc =>
       tbr = tast::TypedBranch(br_kind', typed_cvs, pred_opt,
         br.variant_names, cur_bind_vars, body_te)
       tb_list += tbr
-   has_merged' | type_env::init_restore(env, init_merged')
+   is_exhaustive'
+      | (has_merged' | type_env::init_restore(env, init_merged'))
+      |
+         has_merged'
+            | type_env::init_restore(env, type_env::init_merge_two(init_pre, init_merged'))
+            | type_env::init_restore(env, init_pre)
    final_ut' = unify::prim_unit!
    is_exhaustive' && !is_disc && num_joins' > 0
       | (final_ut' = res_ut)
@@ -8890,6 +8953,8 @@ check_ground = ctx, env, exprs, name =>
 
 register_foreign_decl: type_env::TypeEnv, ast::ForeignFnDecl => ()
 register_foreign_decl = env, f =>
+   f.is_noreturn && f.dva_name != "" && !has_name_in(noreturn_fns, f.dva_name)
+      | (noreturn_fns += f.dva_name)
    is_ret_rec = f.return_type [Record, Ram]
    is_ret_unit = f.return_type [Unit]
    ret_ut0 = is_ret_unit | unify::prim_unit! |

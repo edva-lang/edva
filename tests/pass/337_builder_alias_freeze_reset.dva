@@ -1,21 +1,21 @@
 #use io
 #use str
 
-// Test builder aliasing, freeze detach/reset, and immutability of frozen string
+// Test builder aliasing, freeze detach/reset, reassignment after freeze, and immutability
 b = {16}
 b += "A"
 c = b
 c += "B"
 
-// Freeze b into s1
+// Freeze b into s1 (b is now frozen; must be reassigned before reuse)
 s1 = +b
 io::out $ s1
 
-// Both b and c observe empty descriptor (?b == 0, ?c == 0)
-io::out $ str::from_int(?b)
+// Alias c observes empty descriptor (?c == 0)
 io::out $ str::from_int(?c)
 
-// Subsequent append through b allocates fresh buffer
+// Reassigning b creates a fresh buffer
+b = {16}
 b += "C"
 io::out $ str::from_int(?b)
 io::out $ str::from_int(?c)
@@ -24,7 +24,7 @@ io::out $ str::from_int(?c)
 s2 = +c
 io::out $ s2
 
-// Frozen s1 was not mutated by b += "C"
+// Frozen s1 was not mutated by reassigning b
 io::out $ s1
 
 // Also test passing Builder to a function that mutates it

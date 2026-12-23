@@ -25,7 +25,7 @@
    c_fork        = fork:        () => i32
    c_execvp      = execvp:      (file: Addr, argv: Addr) => i32
    c_dup2        = dup2:        (oldfd: i32, newfd: i32) => i32
-   c_exit        = _exit:       (status: i32) => ()
+   #noreturn c_exit = _exit:    (status: i32) => ()
    c_kill        = kill:        (pid: i32, sig: i32) => i32
    c_access         = access:         (path: String, mode: i32) => i32
    c_gethostname    = gethostname:    (name: Addr, len: Int) => i32

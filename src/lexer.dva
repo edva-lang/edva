@@ -81,6 +81,7 @@
    UseDynamicImportPath
    ParamKw
    ConstKw
+   NoreturnKw
 >
 // END tokens.txt
 
@@ -1198,6 +1199,8 @@ scan_directive = lx, word, hstart, line, col =>
          "#param")
       ["const"] mktok(lx, TokKind(ConstKw), hstart, ?word + 1, line, col,
          "#const")
+      ["noreturn"] mktok(lx, TokKind(NoreturnKw), hstart, ?word + 1, line, col,
+         "#noreturn")
       | mktok(lx, TokKind(Id), hstart, ?word + 1, line, col, "#" + word)
 
 // '#' + name -> directive dispatch (or '#name' identifier).
@@ -1947,5 +1950,6 @@ kind_name =
    [PragmaKw] "#pragma"
    [PragmaSwizzle] "#pragma"
    [ConstKw] "#const"
+   [NoreturnKw] "#noreturn"
    [Eof] "eof"
    | "?"
