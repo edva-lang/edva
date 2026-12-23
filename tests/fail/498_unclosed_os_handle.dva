@@ -1,0 +1,9 @@
+#use libc
+
+leak_fd: String => Int
+leak_fd = path =>
+   fd = libc::open(path, 0)
+   fd < 0 | --| -1
+   42
+
+leak_fd("/dev/null")

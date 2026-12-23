@@ -34,7 +34,8 @@
    written: ast::Names,
    frozen: ast::Names,
    moved: ast::Names,
-   closed: ast::Names
+   closed: ast::Names,
+   owned_handles: ast::Names
 )
 
 #type GenericDecl (
@@ -76,7 +77,7 @@ empty_scope = !=>
 
 new_init: () => FieldInit
 new_init = !=> FieldInit(ast::Names(), ast::Names(), ast::Names(),
-   ast::Names(), ast::Names(), ast::Names())
+   ast::Names(), ast::Names(), ast::Names(), ast::Names())
 
 new_env: () => TypeEnv
 new_env = !=>
@@ -371,7 +372,8 @@ init_mark_whole = env, name =>
    fr = init_remove_name(env.init.frozen, name)
    mv = init_remove_name(env.init.moved, name)
    cl = init_remove_name(env.init.closed, name)
-   env.init = env.init(whole = wh, frozen = fr, moved = mv, closed = cl)
+   oh = init_remove_name(env.init.owned_handles, name)
+   env.init = env.init(whole = wh, frozen = fr, moved = mv, closed = cl, owned_handles = oh)
 
 init_is_whole: TypeEnv, String => <>
 init_is_whole = env, name =>
@@ -420,6 +422,25 @@ init_mark_closed = env, name =>
 init_is_closed: TypeEnv, String => <>
 init_is_closed = env, name =>
    init_has_name(env.init.closed, name)
+
+init_mark_handle_owned: TypeEnv, String => ()
+init_mark_handle_owned = env, name =>
+   name != "" && !init_has_name(env.init.owned_handles, name)
+      |
+         oh = env.init.owned_handles
+         oh += name
+         env.init = env.init(owned_handles = oh)
+
+init_clear_handle_owned: TypeEnv, String => ()
+init_clear_handle_owned = env, name =>
+   init_has_name(env.init.owned_handles, name)
+      |
+         oh = init_remove_name(env.init.owned_handles, name)
+         env.init = env.init(owned_handles = oh)
+
+init_is_handle_owned: TypeEnv, String => <>
+init_is_handle_owned = env, name =>
+   init_has_name(env.init.owned_handles, name)
 
 init_invalid_reason: TypeEnv, String => String
 init_invalid_reason = env, name =>
@@ -471,7 +492,8 @@ init_snapshot_of = fi =>
       init_copy_names(fi.written),
       init_copy_names(fi.frozen),
       init_copy_names(fi.moved),
-      init_copy_names(fi.closed))
+      init_copy_names(fi.closed),
+      init_copy_names(fi.owned_handles))
 
 init_restore: TypeEnv, FieldInit => ()
 init_restore = env, snap =>
@@ -489,7 +511,8 @@ init_merge_two = a, b =>
    fr = init_union_names(a.frozen, b.frozen)
    mv = init_union_names(a.moved, b.moved)
    cl = init_union_names(a.closed, b.closed)
-   FieldInit(tr, wh, wr, fr, mv, cl)
+   oh = init_union_names(a.owned_handles, b.owned_handles)
+   FieldInit(tr, wh, wr, fr, mv, cl, oh)
 
 init_is_fully_init: TypeEnv, String, unify::UType => <>
 init_is_fully_init = env, name, ut =>

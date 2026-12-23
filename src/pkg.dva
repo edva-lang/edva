@@ -308,12 +308,14 @@
    split_char: String, Int => Strings
    split_char = s, ch =>
       out: Strings
-      cur = {32}
+      cur' = {32}
       s @ c =>
          c == ch
-            | out += +cur
-            | cur += c
-      out += +cur
+            |
+               out += +cur'
+               cur' = {32}
+            | cur' += c
+      out += +cur'
       out
 
 #public

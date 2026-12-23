@@ -1,0 +1,39 @@
+#use io
+#use libc
+#use os
+
+open_and_return: String => Int
+open_and_return = path =>
+   fd = libc::open(path, 0)
+   fd < 0 | --| -1
+   fd
+
+check_close_libc: String => Int
+check_close_libc = path =>
+   fd = libc::open(path, 0)
+   fd < 0 | --| 0
+   libc::close(fd)
+   1
+
+check_close_os: String => Int
+check_close_os = path =>
+   fd = os::open(path, 0)
+   fd < 0
+      | 0
+      |
+         os::close(fd)
+         2
+
+check_alias_close: String => Int
+check_alias_close = path =>
+   fd = libc::open(path, 0)
+   fd < 0 | --| 0
+   fd2 = fd
+   libc::close(fd2)
+   3
+
+raw = open_and_return("/dev/null")
+raw !< 0 | libc::close(raw)
+io::out $ check_close_libc("/dev/null")
+io::out $ check_close_os("/dev/null")
+io::out $ check_alias_close("/dev/null")

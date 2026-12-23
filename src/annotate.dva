@@ -3975,8 +3975,16 @@ annotate_expr = ctx, env, expr =>
                                    rhs'.ut, rhs'.ti, is_mut)
                      name != "" && !a.4
                         | type_env::init_mark_whole(env, name)
+                     is_global
+                        | clear_handles_referenced_by(env, val_expr)
                      val_expr
                         [Call ce_rhs]
+                           !is_global && !a.4 && name != "" && is_handle_producer_fn(ce_rhs.fn_name)
+                              | type_env::init_mark_handle_owned(env, name)
+                           type_env::lookup_user_type(env, ce_rhs.fn_name)
+                              |
+                                 ce_rhs.args @ h_arg =>
+                                    clear_handles_referenced_by(env, h_arg)
                            ce_rhs.fn_name != "" && name != ""
                               |
                                  g_opt = type_env::lookup_generic(env,
@@ -3995,6 +4003,10 @@ annotate_expr = ctx, env, expr =>
                                                 fn_alias_vars += name
                                                 fn_alias_tgts += cvn
                         [Var v_rhs]
+                           !is_global && !a.4 && name != "" && type_env::init_is_handle_owned(env, v_rhs)
+                              |
+                                 type_env::init_clear_handle_owned(env, v_rhs)
+                                 type_env::init_mark_handle_owned(env, name)
                            is_gen_var = type_env::is_generic_binding(env,
                              v_rhs)
                            is_gen_var && name != ""
@@ -4561,6 +4573,7 @@ annotate_expr = ctx, env, expr =>
                                  tast::mk_typed_return(<+ val_te +>, unify::prim_unit!,
                                    ast::TypeInfo(Prim, ast::ValueType(Unit)), tast::layout_void!, r.line, r.col)
                               |
+                                 check_unclosed_handles(ctx, env)
                                  tast::mk_typed_return(<-->, unify::prim_unit!,
                                    ast::TypeInfo(Prim, ast::ValueType(Unit)), tast::layout_void!, r.line, r.col)
                         |
@@ -4572,6 +4585,8 @@ annotate_expr = ctx, env, expr =>
                                    ast::TypeInfo(Prim, ast::ValueType(Unit)), tast::layout_void!, r.line, r.col)
                               |
                                  val_te = annotate_expr(ctx, env, r.val)
+                                 clear_handles_referenced_by(env, r.val)
+                                 check_unclosed_handles(ctx, env)
                                  shape_ok = check_return_ram_shape(ctx, ret_ut, val_te.ut)
                                  shape_ok
                                     |
@@ -4586,12 +4601,15 @@ annotate_expr = ctx, env, expr =>
                      r.has_val
                         |
                            val_te = annotate_expr(ctx, env, r.val)
+                           clear_handles_referenced_by(env, r.val)
+                           check_unclosed_handles(ctx, env)
                            ret_v = unify::fresh_var(ctx)
                            env.cur_fn_ret = <+ ret_v +>
                            unify::unify(ctx, ret_v, val_te.ut)
                            tast::mk_typed_return(<+ val_te +>, unify::prim_unit!,
                              ast::TypeInfo(Prim, ast::ValueType(Unit)), tast::layout_void!, r.line, r.col)
                         |
+                           check_unclosed_handles(ctx, env)
                            tast::mk_typed_return(<-->, unify::prim_unit!,
                              ast::TypeInfo(Prim, ast::ValueType(Unit)), tast::layout_void!, r.line, r.col)
       [UserDiag diag]
@@ -7256,7 +7274,7 @@ annotate_call_normal = ctx, env, ce =>
                                     | unify::unify(ctx, ret_ut, unify::poison_utype!)
                ti = unify::type_info_from_utype(ctx, ret_ut)
                lay = layout::compute_layout(ctx, ret_ut)
-               call_fn_name' == "libc::close" && ?ce.args == 1
+               is_handle_closer_fn(call_fn_name') && ?ce.args == 1
                   |
                      cl_arg = ce.args(0).expect("missing close arg")
                      cl_arg
@@ -7266,6 +7284,7 @@ annotate_call_normal = ctx, env, ce =>
                                  cb.depth == 0 | cb.name | cv
                               | cv
                            type_env::init_mark_closed(env, cv_name)
+                           type_env::init_clear_handle_owned(env, cv_name)
                         [Member cm]
                            cm_root = member_root_str(cm.target)
                            cm_root != "" && cm.field_name != ""
@@ -7332,6 +7351,10 @@ annotate_fn = ctx, env, fe, is_disc =>
       | unify::add_error(ctx, 3150, diag::E3150_view_escape_frame!)
    view_vars ::= saved_views
    cur_expected_ut ::= saved_exp
+   !expr_is_jump(body_te)
+      |
+         !is_disc | clear_handles_referenced_by(env, tail_expr(fe.body))
+         check_unclosed_handles(ctx, env)
    type_env::init_restore(env, saved_init)
    env.in_fn = saved_in_fn
    env.cur_fn_ret = saved_fn_ret
@@ -7344,6 +7367,61 @@ annotate_fn = ctx, env, fe, is_disc =>
    ctx.cur_line = saved_fn_line
    ctx.cur_col = saved_fn_col
    mk_lambda_te_at(fe.params, body_te, fn_ut, ti, lam_line, lam_col)
+
+is_handle_producer_fn: String => <>
+is_handle_producer_fn = name =>
+   name ["libc::open", "libc::open_mode", "libc::creat", "libc::socket",
+     "libc::accept", "libc::epoll_create1", "os::open"]
+
+is_handle_closer_fn: String => <>
+is_handle_closer_fn = name =>
+   name ["libc::close", "os::close", "net::close_fd"]
+
+tail_expr: ast::Expr => ast::Expr
+tail_expr = e =>
+   e
+      [Block b]
+         n = ?b
+         n > 0 | tail_expr(b(n - 1).expect("missing b")) | e
+      [Bin t]
+         t.0 [Seq] tail_expr(t.2) | e
+      | e
+
+clear_handles_referenced_by: type_env::TypeEnv, ast::Expr => ()
+clear_handles_referenced_by = env, e =>
+   ?env.init.owned_handles == 0 | --|
+   kept = ast::Names()
+   env.init.owned_handles @ h =>
+      !expr_refs_var_name(e, h) | kept += h
+   ?kept != ?env.init.owned_handles
+      | env.init = env.init(owned_handles = kept)
+
+check_unclosed_handles: unify::Ctx, type_env::TypeEnv => ()
+check_unclosed_handles = ctx, env =>
+   env.init.owned_handles @ h =>
+      unify::add_error(ctx, 3136,
+        "Owned OS handle '" + h + "' leaves scope without being closed, returned, or moved.")
+
+extract_failed_fd_guard: ast::Expr, Int => String
+extract_failed_fd_guard = cond, br_idx =>
+   cond
+      [Bin b]
+         b.1 [Var fd_name]
+            b.2 [Int n]
+               br_idx == 0 && (
+                  ((b.0 [Lt]) && n == 0) ||
+                  ((b.0 [NotGt]) && n == -1) ||
+                  ((b.0 [Eq]) && n == -1)
+               ) | --| fd_name
+               br_idx == 1 && (
+                  ((b.0 [NotLt]) && n == 0) ||
+                  ((b.0 [Gt]) && n == -1) ||
+                  ((b.0 [NotEq]) && n == -1)
+               ) | --| fd_name
+               ""
+            | ""
+         | ""
+      | ""
 
 body_closing_return: ast::Expr => <ast::ReturnExpr|>
 body_closing_return = e =>
@@ -8027,6 +8105,8 @@ annotate_choice = ctx, env, ch, is_disc =>
    num_joins' = 0
    ch.branches @ br, i =>
       type_env::init_restore(env, type_env::init_snapshot_of(init_pre))
+      failed_fd = extract_failed_fd_guard(ch.cond, i)
+      failed_fd != "" | type_env::init_clear_handle_owned(env, failed_fd)
       c_cond = unify::canon(ctx, cond_te.ut)
       payload_ut' = unify::fresh_var(ctx)
       has_pay' = <->
@@ -8814,6 +8894,11 @@ annotate_scc = ctx, env, exprs, name, is_recursive =>
                                        check_no_closing_return(ctx, fe.body)
                                        body_te = annotate_expr(ctx, env,
                                          fe.body)
+                                       !expr_is_jump(body_te)
+                                          |
+                                             !is_ret_unit'
+                                                | clear_handles_referenced_by(env, tail_expr(fe.body))
+                                             check_unclosed_handles(ctx, env)
                                        scc_had_err = unify::error_count(ctx) > scc_errs0
                                        cur_fn_name ::= saved_decl_fn
                                        cur_expected_ut ::= saved_decl_exp
