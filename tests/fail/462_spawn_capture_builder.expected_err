@@ -1,0 +1,1 @@
+Cannot capture mutable or shared state in task::spawn closure

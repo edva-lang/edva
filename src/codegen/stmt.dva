@@ -254,9 +254,9 @@ lambda_add_params = cg, fn, params, ptypes, is_cap, i, np =>
            ast::Names(), <-->, <+>, <->, ast::VTypes(), <+ pv +>)
          lambda_add_params(cg, fn, params, ptypes, is_cap, i + 1, np)
 
-lambda_env_add: String, Addr, Int, ast::VTypes => ()
-lambda_env_add = name, est, nc, vts =>
-   types::g.lambda_env_infos += types::LambdaEnvInfo(name, est, nc, vts)
+lambda_env_add: String, Addr, Int, ast::VTypes, ast::Names => ()
+lambda_env_add = name, est, nc, vts, cap_names =>
+   types::g.lambda_env_infos += types::LambdaEnvInfo(name, est, nc, vts, cap_names)
 
 lambda_env_find: String => <types::LambdaEnvInfo|>
 lambda_env_find = name =>
@@ -725,7 +725,7 @@ compile_lambda = cg, f =>
            LLVMConstInt(LLVMInt64Type!, nc * 8, 0), "env.alloc")
          lambda_store_caps_at(cg, caps, cap_vals, est, ep2, 0, nc)
          envp' = ep2
-         lambda_env_add(fnname, est, nc, cap_vts)
+         lambda_env_add(fnname, est, nc, cap_vts, caps)
    fptr = LLVMBuildBitCast(cg.builder, fn, i8p, "fn.ptr")
    clo = is_cap
       | codegen_build_closure(cg, fptr, envp', "clo")
@@ -10149,7 +10149,7 @@ codegen_typed_compile_fn = cg, name, params, body, ti, orig_name =>
               LLVMConstInt(LLVMInt64Type!, nc * 8, 0), "env.alloc")
          lambda_store_caps_at(cg, caps, cap_vals, est, ep2, 0, nc)
          envp' = ep2
-         lambda_env_add(name, est, nc, cap_vts)
+         lambda_env_add(name, est, nc, cap_vts, caps)
 
    fptr = LLVMBuildBitCast(cg.builder, fn, i8p, "fn.ptr")
    clo = is_cap

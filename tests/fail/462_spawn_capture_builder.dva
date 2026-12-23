@@ -1,0 +1,14 @@
+#use io
+#use task
+
+mk_worker = !=>
+   b = {16}
+   b += "shared"
+   !=>
+      b += "!"
+      +b
+
+w = mk_worker!
+h = task::spawn(w!)
+r = task::join(h)
+io::out $ (r | _ | _)

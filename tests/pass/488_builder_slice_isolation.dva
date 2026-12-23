@@ -1,0 +1,23 @@
+#use io
+#use task
+
+// Builder slice b(start..end) must return an independent snapshot that does not
+// dangle or observe subsequent mutations/reallocation of b.
+b = {8}
+b += "hello"
+snap = b(0..5)
+b += " world, forced growth past initial capacity!"
+io::out $ snap
+
+// Builder passed to task::spawn must be deep-copied into the child arena.
+b2 = {8}
+b2 += "hi"
+read_b = x =>
+   x += "!"
+   +x
+
+h = task::spawn(read_b(b2))
+b2 += "_parent_mut"
+r = task::join(h)
+io::out $ (r | _ | _)
+io::out $ +b2

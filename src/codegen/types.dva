@@ -115,7 +115,7 @@ dbg = s =>
 #type TypeDefs TypeDef{}
 #type TypeIndex String ^ Int
 
-#type LambdaEnvInfo (name: String, est: Addr, nc: Int, vts: ast::VTypes)
+#type LambdaEnvInfo (name: String, est: Addr, nc: Int, vts: ast::VTypes, cap_names: ast::Names)
 #type LambdaEnvInfos LambdaEnvInfo{}
 
 empty_fndef = FnDef("", ast::Names(), ast::Expr(Var, ""))
