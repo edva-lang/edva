@@ -7289,6 +7289,10 @@ annotate_call_normal = ctx, env, ce =>
                            cm_root = member_root_str(cm.target)
                            cm_root != "" && cm.field_name != ""
                               | type_env::init_mark_closed(env, cm_root + "." + cm.field_name)
+               ?env.init.owned_handles > 0
+                  |
+                     ce.args @ h_arg =>
+                        clear_handles_in_ctor_expr(env, h_arg)
                tast::mk_typed_call(call_fn_name', target_val', typed_args,
                  ret_ut, ti, lay, ce.line, ce.col)
 
@@ -7396,6 +7400,21 @@ clear_handles_referenced_by = env, e =>
    ?kept != ?env.init.owned_handles
       | env.init = env.init(owned_handles = kept)
 
+clear_handles_in_ctor_expr: type_env::TypeEnv, ast::Expr => ()
+clear_handles_in_ctor_expr = env, e =>
+   ?env.init.owned_handles == 0 | --|
+   e
+      [NamedArg na]
+         clear_handles_in_ctor_expr(env, na.val)
+      [Call ac]
+         type_env::lookup_user_type(env, ac.fn_name)
+            |
+               ac.args @ h_arg =>
+                  clear_handles_referenced_by(env, h_arg)
+            |
+               ac.args @ h_arg =>
+                  clear_handles_in_ctor_expr(env, h_arg)
+
 check_unclosed_handles: unify::Ctx, type_env::TypeEnv => ()
 check_unclosed_handles = ctx, env =>
    env.init.owned_handles @ h =>
@@ -7457,6 +7476,22 @@ expr_is_jump = te =>
             |
                last = b(n - 1) | _ | tast::mk_lit_unit(0, 0)
                expr_is_jump(last)
+            | <->
+      [Choice ch]
+         n_br = ?ch.1
+         n_br !< 2
+            |
+               def_br = tast::TypedBranch(ast::GuardKind(Case),
+                 tast::TypedExprs(), <--> , ast::Names(), ast::Names(),
+                 tast::mk_lit_unit(0, 0))
+               last_br = ch.1(n_br - 1) | _ | def_br
+               last_br.kind [Bare]
+                  |
+                     all_j' = <+>
+                     ch.1 @ br =>
+                        !expr_is_jump(br.body) | all_j' = <->
+                     all_j'
+                  | <->
             | <->
       | <->
 
@@ -8346,9 +8381,18 @@ annotate_choice = ctx, env, ch, is_disc =>
    is_exhaustive'
       | (has_merged' | type_env::init_restore(env, init_merged'))
       |
+         fallthrough_init' = init_pre
+         ?ch.branches == 1
+            |
+               ft_failed_fd = extract_failed_fd_guard(ch.cond, 1)
+               ft_failed_fd != ""
+                  |
+                     type_env::init_restore(env, type_env::init_snapshot_of(init_pre))
+                     type_env::init_clear_handle_owned(env, ft_failed_fd)
+                     fallthrough_init' = type_env::init_snapshot(env)
          has_merged'
-            | type_env::init_restore(env, type_env::init_merge_two(init_pre, init_merged'))
-            | type_env::init_restore(env, init_pre)
+            | type_env::init_restore(env, type_env::init_merge_two(fallthrough_init', init_merged'))
+            | type_env::init_restore(env, fallthrough_init')
    final_ut' = unify::prim_unit!
    is_exhaustive' && !is_disc && num_joins' > 0
       | (final_ut' = res_ut)
@@ -8547,6 +8591,8 @@ annotate_member_write = ctx, env, mm, val_expr, is_compound =>
    target_te = annotate_expr(ctx, env, mm.target)
    env.in_lvalue = saved_lvalue
    rhs = annotate_expr(ctx, env, val_expr)
+   ?env.init.owned_handles > 0
+      | clear_handles_in_ctor_expr(env, val_expr)
    fname' = mm.field_name
    resolved_idx' = -1
    c_tgt_w = unify::canon(ctx, target_te.ut)
@@ -9038,7 +9084,8 @@ check_ground = ctx, env, exprs, name =>
 
 register_foreign_decl: type_env::TypeEnv, ast::ForeignFnDecl => ()
 register_foreign_decl = env, f =>
-   f.is_noreturn && f.dva_name != "" && !has_name_in(noreturn_fns, f.dva_name)
+   is_nr = f.is_noreturn || (f.c_name ["_exit", "exit", "abort", "quick_exit"])
+   is_nr && f.dva_name != "" && !has_name_in(noreturn_fns, f.dva_name)
       | (noreturn_fns += f.dva_name)
    is_ret_rec = f.return_type [Record, Ram]
    is_ret_unit = f.return_type [Unit]

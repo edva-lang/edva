@@ -1,0 +1,74 @@
+#use io
+#use libc
+
+#foreign("c")
+   c_exit = _exit: (status: i32) => ()
+
+#type PipePair (r: Int, w: Int)
+
+// 1. Diverging c_exit inside a nested exhaustive choice must not poison
+//    parent continuation's closed-field flow state (E3135).
+test_diverging_exit_branch: Int => Int
+test_diverging_exit_branch = flag =>
+   p = PipePair(3, 4)
+   flag == 0
+      |
+         libc::close(p.r)
+         flag == 0
+            | c_exit(0i32)
+            | c_exit(1i32)
+   p.r + p.w
+
+// 2. Single-branch valid-fd guard (!< 0, > -1, != -1) must clear owned_handles
+//    on the implicit failure fallthrough (E3136).
+test_single_branch_fd_not_lt: String => Int
+test_single_branch_fd_not_lt = path =>
+   fd = libc::open(path, 0)
+   fd !< 0 | libc::close(fd); --| 1
+   0
+
+test_single_branch_fd_gt: String => Int
+test_single_branch_fd_gt = path =>
+   fd = libc::open(path, 0)
+   fd > -1 | libc::close(fd); --| 1
+   0
+
+test_single_branch_fd_neq: String => Int
+test_single_branch_fd_neq = path =>
+   fd = libc::open(path, 0)
+   fd != -1 | libc::close(fd); --| 1
+   0
+
+// 3. Owned handle transferred into a user-type constructor used as a call
+//    argument or appended via += must clear owned_handles (E3136).
+#type HandleEntry (fd: Int)
+#type HandleState (entries: HandleEntry{})
+
+push_entry: HandleState, HandleEntry => Int
+push_entry = st, e =>
+   st.entries += e
+   libc::close(e.fd)
+   1
+
+test_nested_ctor_arg: String => Int
+test_nested_ctor_arg = path =>
+   fd = libc::open(path, 0)
+   fd < 0 | --| 0
+   st = HandleState(HandleEntry{}())
+   push_entry(st, HandleEntry(fd))
+
+test_member_append_ctor: String => Int
+test_member_append_ctor = path =>
+   fd = libc::open(path, 0)
+   fd < 0 | --| 0
+   st = HandleState(HandleEntry{}())
+   st.entries += HandleEntry(fd)
+   st.entries @ e => libc::close(e.fd)
+   1
+
+io::out $ test_diverging_exit_branch(1)
+io::out $ test_single_branch_fd_not_lt("/dev/null")
+io::out $ test_single_branch_fd_gt("/dev/null")
+io::out $ test_single_branch_fd_neq("/dev/null")
+io::out $ test_nested_ctor_arg("/dev/null")
+io::out $ test_member_append_ctor("/dev/null")
