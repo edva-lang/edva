@@ -20,9 +20,10 @@ CLANG           ?= $(CC)
 EDVA            ?= ./edva
 EDVA_FLAGS      ?= -O2
 NU              ?= nu
-ifeq ($(filter clean uninstall,$(MAKECMDGOALS)),)
+NU_GOALS        := build check gen-tokens gen-operators src/lexer.dva src/operators.dva fuzz fuzz-smoke bench bench-smoke
+ifneq ($(filter $(NU_GOALS),$(MAKECMDGOALS)),)
   ifeq ($(shell command -v $(NU) 2>/dev/null),)
-    $(error Nushell ('$(NU)') is required to build Edva but was not found in PATH. Please install Nushell (https://www.nushell.sh) or pass NU=/path/to/nu)
+    $(error Nushell ('$(NU)') is required for '$(filter $(NU_GOALS),$(MAKECMDGOALS))' but was not found in PATH. Please install Nushell (https://www.nushell.sh) or pass NU=/path/to/nu)
   endif
 endif
 INSTALL         ?= install
@@ -155,13 +156,13 @@ src/lexer.dva: tools/tokens.txt
 src/operators.dva: operators.yaml
 	$(NU) tools/opgen/main.nu
 
-src/version.dva: VERSION tools/gen_version.nu
-	$(NU) tools/gen_version.nu
+src/version.dva: VERSION tools/gen_version.sh
+	sh tools/gen_version.sh
 	touch $@
 
 # Check HEAD and dirty state without perpetually invalidating the file.
 ifeq ($(filter clean uninstall,$(MAKECMDGOALS)),)
-ifneq ($(shell $(NU) tools/gen_version.nu --check >/dev/null 2>&1 || echo stale),)
+ifneq ($(shell sh tools/gen_version.sh --check >/dev/null 2>&1 || echo stale),)
 src/version.dva: FORCE
 endif
 endif
@@ -175,8 +176,8 @@ gen-operators: src/operators.dva
 # `#use` (transitively). Regenerated whenever any .dva source changes; GNU make
 # then restarts with the fresh rules.
 
-$(DEPS_MK): $(filter-out src/version.dva,$(SCAN_SRCS)) tools/gendeps.nu
-	$(NU) tools/gendeps.nu $@ $(ALL_SRCS)
+$(DEPS_MK): $(filter-out src/version.dva,$(SCAN_SRCS)) tools/gendeps.sh
+	sh tools/gendeps.sh $@ $(ALL_SRCS)
 
 NODEPS_GOALS := clean uninstall
 ifeq ($(MAKECMDGOALS),)
