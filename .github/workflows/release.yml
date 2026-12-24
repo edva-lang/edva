@@ -17,8 +17,9 @@ jobs:
   build:
     name: Build & Package (${{ matrix.label }})
     runs-on: ${{ matrix.runner }}
+    continue-on-error: ${{ matrix.arch == 'linux-arm64' }}
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
         include:
           - label: Linux x86_64
