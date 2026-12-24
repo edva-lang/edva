@@ -144,8 +144,14 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           VER="${TAG#v}"
-          X86_SUM="$(cut -d' ' -f1 "dist/edva-${TAG}-linux-x86_64.tar.gz.sha256")"
-          ARM_SUM="$(cut -d' ' -f1 "dist/edva-${TAG}-linux-arm64.tar.gz.sha256")"
+          X86_SUM="SKIP"
+          if [ -f "dist/edva-${TAG}-linux-x86_64.tar.gz.sha256" ]; then
+            X86_SUM="$(cut -d' ' -f1 "dist/edva-${TAG}-linux-x86_64.tar.gz.sha256")"
+          fi
+          ARM_SUM="SKIP"
+          if [ -f "dist/edva-${TAG}-linux-arm64.tar.gz.sha256" ]; then
+            ARM_SUM="$(cut -d' ' -f1 "dist/edva-${TAG}-linux-arm64.tar.gz.sha256")"
+          fi
           sed -e "s/^pkgver=.*/pkgver=${VER}/" \
               -e "s/^sha256sums_x86_64=.*/sha256sums_x86_64=('${X86_SUM}')/" \
               -e "s/^sha256sums_aarch64=.*/sha256sums_aarch64=('${ARM_SUM}')/" \
