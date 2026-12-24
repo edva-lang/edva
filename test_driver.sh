@@ -388,6 +388,28 @@ if ! echo "$t7c_6_timings" | grep -q '"artifact_cache_hit":true'; then
 fi
 echo "PASS"
 
+# --- Test 7d: std/fs StatRaw layout on Linux aarch64 vs x86_64 (DVA-217) ---
+echo -n "Testing std/fs StatRaw layout for Linux aarch64 vs x86_64 (DVA-217)... "
+cat <<'EOF' > "$TMPDIR/t7d_stat.dva"
+#use fs
+#use io
+m = fs::stat("/dev/null")
+m | info =>
+   io::out $ info.mode
+   io::out $ info.size
+EOF
+./edva --no-cache -ir -target aarch64-unknown-linux-gnu "$TMPDIR/t7d_stat.dva" -o "$TMPDIR/t7d_arm64" >/dev/null
+./edva --no-cache -ir -target x86_64-unknown-linux-gnu "$TMPDIR/t7d_stat.dva" -o "$TMPDIR/t7d_x86" >/dev/null
+if ! grep -q 'define internal .* @"fs::stat_mode"(i32 %.16.val)' "$TMPDIR/t7d_arm64.ll"; then
+    echo "FAILED: expected aarch64 StatRaw st_mode at offset 16"
+    exit 1
+fi
+if ! grep -q 'define internal .* @"fs::stat_mode"(i32 %.24.val)' "$TMPDIR/t7d_x86.ll"; then
+    echo "FAILED: expected x86_64 StatRaw st_mode at offset 24"
+    exit 1
+fi
+echo "PASS"
+
 # --- Test 8: WebAssembly target (-target wasm32-unknown-unknown) ---
 echo -n "Testing WebAssembly target (-target wasm32-unknown-unknown)... "
 cat <<'EOF' > "$TMPDIR/test_wasm.dva"
