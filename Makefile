@@ -151,10 +151,10 @@ $(BOOTSTRAP_STAMP): $(SEED_IR)
 
 # --- Automatic Code Generation -----------------------------------------------
 
-src/lexer.dva: tools/tokens.txt
+gen-tokens:
 	$(NU) tools/gen_tokens.nu
 
-src/operators.dva: operators.yaml
+gen-operators:
 	$(NU) tools/opgen/main.nu
 
 src/version.dva: VERSION tools/gen_version.sh
@@ -168,9 +168,6 @@ src/version.dva: FORCE
 endif
 endif
 gen-version: src/version.dva
-
-gen-tokens: src/lexer.dva
-gen-operators: src/operators.dva
 
 # --- Module Dependencies (Prerequisites for incremental & parallel builds) ----
 # build/deps.mk lists, for every object, all .dva files reachable through
