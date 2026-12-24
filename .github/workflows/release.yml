@@ -55,6 +55,11 @@ jobs:
           sudo update-alternatives --install /usr/bin/llvm-config llvm-config /usr/bin/llvm-config-18 100
           sudo update-alternatives --install /usr/bin/wasm-ld wasm-ld /usr/bin/wasm-ld-18 100
 
+      - name: Install Nushell (for fuzz diff test in make test)
+        uses: hustcer/setup-nu@v3
+        with:
+          version: '0.115.1'
+
       - name: Build compiler and run test suite
         run: make test
 
