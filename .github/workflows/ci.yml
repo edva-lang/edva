@@ -55,7 +55,7 @@ jobs:
               git config --global --add safe.directory '*'
 
           - name: Fedora
-            image: fedora:latest
+            image: fedora:43
             setup: |
               dnf install -y clang llvm-devel lld make git diffutils findutils file
               git config --global --add safe.directory '*'
