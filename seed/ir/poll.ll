@@ -1,7 +1,7 @@
 ; ModuleID = 'dva_module'
 source_filename = "dva_module"
 target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
-target triple = "x86_64-unknown-linux-gnu"
+target triple = "x86_64-pc-linux-gnu"
 
 @dva_active_arena_tls = external thread_local global ptr
 @str.0 = internal unnamed_addr constant [5 x i8] c"poll\00"
@@ -19,11 +19,11 @@ define internal noalias ptr @dva_arena_alloc(ptr %0, i64 %1) #0 {
 entry:
   %align.add = add i64 %1, 15
   %aligned = and i64 %align.add, -16
-  %cap.ptr = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 0
+  %cap.ptr = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 0
   %cap = load i64, ptr %cap.ptr, align 8
-  %nc.ptr = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 1
+  %nc.ptr = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 1
   %nc = load i64, ptr %nc.ptr, align 8
-  %off.ptr = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 2
+  %off.ptr = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 2
   %off = load i64, ptr %off.ptr, align 8
   %has.chunk = icmp ne i64 %nc, 0
   %remaining = sub i64 %cap, %off
@@ -34,7 +34,7 @@ entry:
   br i1 %fast.ok, label %bump, label %slow
 
 bump:                                             ; preds = %entry
-  %chunks = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 3
+  %chunks = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 3
   %last = sub i64 %nc, 1
   %slot = getelementptr [16384 x ptr], ptr %chunks, i64 0, i64 %last
   %chunk = load ptr, ptr %slot, align 8
@@ -79,11 +79,11 @@ entry:
   %coerce.trunc = trunc i64 %var.load to i32
   %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
   %rec.alloc = call ptr @dva_arena_alloc(ptr %arena.cur, i64 ptrtoint (ptr getelementptr (<{ i32, i16, i16 }>, ptr null, i32 1) to i64))
-  %rec.fld = getelementptr inbounds nuw <{ i32, i16, i16 }>, ptr %rec.alloc, i32 0, i32 0
+  %rec.fld = getelementptr inbounds <{ i32, i16, i16 }>, ptr %rec.alloc, i32 0, i32 0
   store i32 %coerce.trunc, ptr %rec.fld, align 4
-  %rec.fld1 = getelementptr inbounds nuw <{ i32, i16, i16 }>, ptr %rec.alloc, i32 0, i32 1
+  %rec.fld1 = getelementptr inbounds <{ i32, i16, i16 }>, ptr %rec.alloc, i32 0, i32 1
   store i16 1, ptr %rec.fld1, align 2
-  %rec.fld2 = getelementptr inbounds nuw <{ i32, i16, i16 }>, ptr %rec.alloc, i32 0, i32 2
+  %rec.fld2 = getelementptr inbounds <{ i32, i16, i16 }>, ptr %rec.alloc, i32 0, i32 2
   store i16 0, ptr %rec.fld2, align 2
   store ptr %rec.alloc, ptr %"var.pfd'", align 8
   %var.load3 = load ptr, ptr %"var.pfd'", align 8
@@ -99,7 +99,7 @@ entry:
 
 and.6.then:                                       ; preds = %entry
   %var.load6 = load ptr, ptr %"var.pfd'", align 8
-  %fld.gep = getelementptr inbounds nuw <{ i32, i16, i16 }>, ptr %var.load6, i32 0, i32 2
+  %fld.gep = getelementptr inbounds <{ i32, i16, i16 }>, ptr %var.load6, i32 0, i32 2
   %fld.load = load i16, ptr %fld.gep, align 2
   %coerce.sext = sext i16 %fld.load to i64
   %bandtmp = and i64 %coerce.sext, 1
