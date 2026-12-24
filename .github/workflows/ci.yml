@@ -64,6 +64,12 @@ jobs:
       - name: Install Dependencies
         run: ${{ matrix.setup }}
 
+      - name: Install Nushell
+        if: matrix.name == 'Fedora'
+        uses: hustcer/setup-nu@v3
+        with:
+          version: '0.115.1'
+
       - name: Checkout repository
         uses: actions/checkout@v7
 
