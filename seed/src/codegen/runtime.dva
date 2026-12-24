@@ -267,6 +267,73 @@ arena_chunk_header = cg, data =>
    types::gep1(cg, LLVMInt8Type!, data,
       LLVMConstInt(LLVMInt64Type!, 0 - arena_chunk_prefix_size, 0), "chunk.prefix")
 
+// Emits the cached `EDVA_ARENA_CHECK` runtime probe for arena reset/destroy poisoning (DVA-179).
+emit_arena_poison_probe_fn: types::Cg => < (Addr, Addr) | >
+emit_arena_poison_probe_fn = cg =>
+   cg.opts.debug_info || cg.opts.check_arena_escapes || types::is_wasm_target(cg) | --| <-->
+   i1t = LLVMInt1Type!
+   i8t = LLVMInt8Type!
+   i8p = LLVMPointerType(i8t, 0)
+   mode_gv = LLVMAddGlobal(cg.module, i8t, "dva_arena_poison_mode")
+   LLVMSetLinkage(mode_gv, 8)
+   LLVMSetInitializer(mode_gv, LLVMConstInt(i8t, 255, 0))
+   env_gv = const_string_global(cg, "EDVA_ARENA_CHECK", "dva_arena_check_env")
+   getenv_ty = types::fn_type1(i8p, i8p)
+   getenv_fn = types::llvm_find_function(cg.module, "getenv")
+      | _
+      | LLVMAddFunction(cg.module, "getenv", getenv_ty)
+   fn_ty = types::fn_type0(i1t)
+   fn_val = LLVMAddFunction(cg.module, "dva_arena_poison_enabled", fn_ty)
+   LLVMSetLinkage(fn_val, 8)
+   mark_nounwind(cg, fn_val)
+   p_entry = LLVMAppendBasicBlock(fn_val, "entry")
+   p_cached = LLVMAppendBasicBlock(fn_val, "cached")
+   p_probe = LLVMAppendBasicBlock(fn_val, "probe")
+   p_check = LLVMAppendBasicBlock(fn_val, "check_val")
+   p_on = LLVMAppendBasicBlock(fn_val, "set_on")
+   p_off = LLVMAppendBasicBlock(fn_val, "set_off")
+   LLVMPositionBuilderAtEnd(cg.builder, p_entry)
+   m = LLVMBuildLoad2(cg.builder, i8t, mode_gv, "poison.mode")
+   LLVMSetOrdering(m, 2)
+   ready = LLVMBuildICmp(cg.builder, 39, m, LLVMConstInt(i8t, 0, 0), "poison.ready")
+   LLVMBuildCondBr(cg.builder, ready, p_cached, p_probe)
+   LLVMPositionBuilderAtEnd(cg.builder, p_cached)
+   en = LLVMBuildICmp(cg.builder, 33, m, LLVMConstInt(i8t, 0, 0), "poison.en")
+   LLVMBuildRet(cg.builder, en)
+   LLVMPositionBuilderAtEnd(cg.builder, p_probe)
+   env_ptr = types::call1(cg, getenv_ty, getenv_fn, env_gv, "env.ptr")
+   nonnull = LLVMBuildICmp(cg.builder, 33, env_ptr, LLVMConstNull(i8p), "env.nonnull")
+   LLVMBuildCondBr(cg.builder, nonnull, p_check, p_off)
+   LLVMPositionBuilderAtEnd(cg.builder, p_check)
+   ch = LLVMBuildLoad2(cg.builder, i8t, env_ptr, "env.ch")
+   is_zero = LLVMBuildICmp(cg.builder, 32, ch, LLVMConstInt(i8t, 48, 0), "env.zero")
+   is_nul = LLVMBuildICmp(cg.builder, 32, ch, LLVMConstInt(i8t, 0, 0), "env.nul")
+   is_off = LLVMBuildOr(cg.builder, is_zero, is_nul, "env.off")
+   LLVMBuildCondBr(cg.builder, is_off, p_off, p_on)
+   LLVMPositionBuilderAtEnd(cg.builder, p_on)
+   st_on = LLVMBuildStore(cg.builder, LLVMConstInt(i8t, 1, 0), mode_gv)
+   LLVMSetOrdering(st_on, 2)
+   LLVMBuildRet(cg.builder, LLVMConstInt(i1t, 1, 0))
+   LLVMPositionBuilderAtEnd(cg.builder, p_off)
+   st_off = LLVMBuildStore(cg.builder, LLVMConstInt(i8t, 0, 0), mode_gv)
+   LLVMSetOrdering(st_off, 2)
+   LLVMBuildRet(cg.builder, LLVMConstInt(i1t, 0, 0))
+   <+ (fn_ty, fn_val) +>
+
+emit_arena_poison_range: types::Cg, Addr, Addr, Addr => ()
+emit_arena_poison_range = cg, enabled_i1, ptr, len =>
+   cur_fn = LLVMGetBasicBlockParent(LLVMGetInsertBlock(cg.builder))
+   zero = LLVMConstInt(LLVMInt64Type!, 0, 0)
+   has_bytes = LLVMBuildICmp(cg.builder, 38, len, zero, "poison.has_bytes")
+   do_poison = LLVMBuildAnd(cg.builder, enabled_i1, has_bytes, "poison.do")
+   p_bb = LLVMAppendBasicBlock(cur_fn, "arena.poison")
+   p_done = LLVMAppendBasicBlock(cur_fn, "arena.poison.done")
+   LLVMBuildCondBr(cg.builder, do_poison, p_bb, p_done)
+   LLVMPositionBuilderAtEnd(cg.builder, p_bb)
+   LLVMBuildMemSet(cg.builder, ptr, LLVMConstInt(LLVMInt8Type!, 221, 0), len, 1)
+   LLVMBuildBr(cg.builder, p_done)
+   LLVMPositionBuilderAtEnd(cg.builder, p_done)
+
 emit_arena_chunk_free: types::Cg, Addr, < Addr | >, Addr, Addr => ()
 emit_arena_chunk_free = cg, data, unlink_opt, free_ty, free_fn =>
    header = unlink_opt
@@ -397,6 +464,16 @@ mark_return_noalias = cg, fn =>
       |
          attr = LLVMCreateEnumAttribute(ctx, kind, 0)
          LLVMAddAttributeAtIndex(fn, 0, attr)
+
+// The "noalias" parameter attribute (index 1..N = 1-based parameter index in LLVM C API).
+mark_param_noalias: types::Cg, Addr, Int => ()
+mark_param_noalias = cg, fn, param_idx =>
+   ctx = LLVMGetGlobalContext!
+   kind = LLVMGetEnumAttributeKindForName("noalias", 7)
+   kind != 0
+      |
+         attr = LLVMCreateEnumAttribute(ctx, kind, 0)
+         LLVMAddAttributeAtIndex(fn, param_idx + 1, attr)
 
 emit_sync_active_gen_tls: types::Cg, Addr, Addr, Addr => ()
 emit_sync_active_gen_tls = cg, cur_t, cur_fn, gen_tls =>
@@ -708,7 +785,7 @@ codegen_emit_runtime_module = cg =>
 
 codegen_emit_runtime: types::Cg => Addr
 codegen_emit_runtime = cg =>
-   cg.opts.no_main
+   cg.opts.no_main && !cg.opts.is_shared
       | codegen_emit_runtime_module(cg)
       | codegen_emit_runtime_full(cg)
 
@@ -745,6 +822,8 @@ codegen_emit_runtime_full = cg =>
       | <+ emit_arena_chunk_registry(cg, garena) +>
       | <-->
    unlink_chunk = registry $+> (.2)
+   poison_probe = emit_arena_poison_probe_fn(cg)
+   poison_static = cg.opts.debug_info || cg.opts.check_arena_escapes
 
    // dva_arena_current()
    cur_t = types::fn_type0(LLVMPointerType(at, 0))
@@ -1046,6 +1125,7 @@ codegen_emit_runtime_full = cg =>
    r_cap_gep = LLVMBuildStructGEP2(cg.builder, at, a3, 0, "cap_gep")
    r_cap = LLVMBuildLoad2(cg.builder, i64t, r_cap_gep, "cap")
    r_off_gep = LLVMBuildStructGEP2(cg.builder, at, a3, 2, "off_gep")
+   r_old_off = LLVMBuildLoad2(cg.builder, i64t, r_off_gep, "old_off")
    r_emp = LLVMBuildICmp(cg.builder, 32, r_nc, zero, "restore_empty")
    LLVMBuildCondBr(cg.builder, r_emp, rs_d, rs_b)
    LLVMPositionBuilderAtEnd(cg.builder, rs_b)
@@ -1055,19 +1135,52 @@ codegen_emit_runtime_full = cg =>
    r_beyond = LLVMBuildICmp(cg.builder, 38, r_keep, r_nc, "mark_beyond_last")
    r_off_f = LLVMBuildSelect(cg.builder, r_beyond, r_cap, r_off_n, "off_final")
    LLVMBuildStore(cg.builder, r_off_f, r_off_gep)
+   r_poison_opt = poison_static
+      | <+ LLVMConstInt(LLVMInt1Type!, 1, 0) +>
+      | poison_probe $+> pf => types::call0(cg, pf.0, pf.1, "poison.en")
+   r_poison_opt
+      | r_poison_en =>
+         r_has_extra = LLVMBuildICmp(cg.builder, 40, r_keep, r_nc, "poison.has_extra")
+         r_poison_end = LLVMBuildSelect(cg.builder, r_has_extra, r_cap, r_old_off, "poison.end")
+         r_poison_len = LLVMBuildSub(cg.builder, r_poison_end, r_off_f, "poison.len")
+         r_not_beyond = LLVMBuildNot(cg.builder, r_beyond, "poison.not_beyond")
+         r_idx_nonneg = LLVMBuildICmp(cg.builder, 39, r_chunk_idx, zero, "poison.idx_nonneg")
+         r_has_tail = LLVMBuildICmp(cg.builder, 38, r_poison_len, zero, "poison.has_tail")
+         r_do_kept = LLVMBuildAnd(cg.builder, r_poison_en,
+            LLVMBuildAnd(cg.builder, LLVMBuildAnd(cg.builder, r_not_beyond, r_idx_nonneg, "poison.bounds"),
+               r_has_tail, "poison.tail_ok"), "poison.do_kept")
+         rs_pk = LLVMAppendBasicBlock(rest_fn, "poison_kept")
+         rs_pd = LLVMAppendBasicBlock(rest_fn, "poison_done")
+         LLVMBuildCondBr(cg.builder, r_do_kept, rs_pk, rs_pd)
+         LLVMPositionBuilderAtEnd(cg.builder, rs_pk)
+         r_chunks_p = LLVMBuildStructGEP2(cg.builder, at, a3, 3, "chunks_p")
+         r_kept_slot = types::gep2(cg, chunks_arr, r_chunks_p, zero, r_chunk_idx, "kept_slot")
+         r_kept_chunk = LLVMBuildLoad2(cg.builder, i8p, r_kept_slot, "kept_chunk")
+         r_kept_ptr = types::gep1(cg, LLVMInt8Type!, r_kept_chunk, r_off_f, "kept_poison_ptr")
+         LLVMBuildMemSet(cg.builder, r_kept_ptr, LLVMConstInt(LLVMInt8Type!, 221, 0), r_poison_len, 1)
+         LLVMBuildBr(cg.builder, rs_pd)
+         LLVMPositionBuilderAtEnd(cg.builder, rs_pd)
+   rs_pre_loop = LLVMGetInsertBlock(cg.builder)
    r_need = LLVMBuildICmp(cg.builder, 40, r_keep, r_nc, "needs_free")
    LLVMBuildCondBr(cg.builder, r_need, rs_l, rs_f)
    LLVMPositionBuilderAtEnd(cg.builder, rs_l)
    free_i = LLVMBuildPhi(cg.builder, i64t, "free_i")
-   stmt::llvm_add_incoming1(cg, free_i, r_keep, rs_b)
+   stmt::llvm_add_incoming1(cg, free_i, r_keep, rs_pre_loop)
    r_chunks = LLVMBuildStructGEP2(cg.builder, at, a3, 3, "chunks_gep")
    r_slot = types::gep2(cg, chunks_arr, r_chunks, zero, free_i, "chunk_slot")
    r_chunk = LLVMBuildLoad2(cg.builder, i8p, r_slot, "chunk_ptr")
+   r_poison_opt
+      | r_poison_en =>
+         r_last_free = LLVMBuildSub(cg.builder, r_nc, one, "free.last_idx")
+         r_is_last = LLVMBuildICmp(cg.builder, 32, free_i, r_last_free, "free.is_last")
+         r_chunk_used = LLVMBuildSelect(cg.builder, r_is_last, r_old_off, r_cap, "free.used")
+         emit_arena_poison_range(cg, r_poison_en, r_chunk, r_chunk_used)
    emit_arena_chunk_free(cg, r_chunk, unlink_chunk, free_t,
       LLVMGetNamedFunction(cg.module, "free"))
    free_next = LLVMBuildAdd(cg.builder, free_i, one, "free_i_next")
    free_more = LLVMBuildICmp(cg.builder, 40, free_next, r_nc, "free_more")
-   stmt::llvm_add_incoming1(cg, free_i, free_next, rs_l)
+   rs_loop_end = LLVMGetInsertBlock(cg.builder)
+   stmt::llvm_add_incoming1(cg, free_i, free_next, rs_loop_end)
    LLVMBuildCondBr(cg.builder, free_more, rs_l, rs_f)
    LLVMPositionBuilderAtEnd(cg.builder, rs_f)
    r_new_nc = LLVMBuildSelect(cg.builder, r_beyond, r_nc, r_keep, "num_chunks_final")
@@ -1194,9 +1307,14 @@ codegen_emit_runtime_full = cg =>
    ds_f = LLVMAppendBasicBlock(dest_fn, "finish")
    LLVMPositionBuilderAtEnd(cg.builder, ds_e)
    a4 = LLVMGetParam(dest_fn, 0)
+   d_cap = LLVMBuildLoad2(cg.builder, i64t, LLVMBuildStructGEP2(cg.builder, at, a4, 0, "cap_gep"), "cap")
    d_nc_gep = LLVMBuildStructGEP2(cg.builder, at, a4, 1, "num_chunks_gep")
    d_nc = LLVMBuildLoad2(cg.builder, i64t, d_nc_gep, "num_chunks")
    d_off_gep = LLVMBuildStructGEP2(cg.builder, at, a4, 2, "off_gep")
+   d_old_off = LLVMBuildLoad2(cg.builder, i64t, d_off_gep, "old_off")
+   d_poison_opt = poison_static
+      | <+ LLVMConstInt(LLVMInt1Type!, 1, 0) +>
+      | poison_probe $+> pf => types::call0(cg, pf.0, pf.1, "poison.en")
    d_emp = LLVMBuildICmp(cg.builder, 32, d_nc, zero, "destroy_empty")
    LLVMBuildCondBr(cg.builder, d_emp, ds_f, ds_l)
    LLVMPositionBuilderAtEnd(cg.builder, ds_l)
@@ -1205,11 +1323,18 @@ codegen_emit_runtime_full = cg =>
    d_chunks = LLVMBuildStructGEP2(cg.builder, at, a4, 3, "chunks_gep")
    d_slot = types::gep2(cg, chunks_arr, d_chunks, zero, d_i, "chunk_slot")
    d_chunk = LLVMBuildLoad2(cg.builder, i8p, d_slot, "chunk_ptr")
+   d_poison_opt
+      | d_poison_en =>
+         d_last_idx = LLVMBuildSub(cg.builder, d_nc, one, "dest.last_idx")
+         d_is_last = LLVMBuildICmp(cg.builder, 32, d_i, d_last_idx, "dest.is_last")
+         d_used = LLVMBuildSelect(cg.builder, d_is_last, d_old_off, d_cap, "dest.used")
+         emit_arena_poison_range(cg, d_poison_en, d_chunk, d_used)
    emit_arena_chunk_free(cg, d_chunk, unlink_chunk, free_t,
       LLVMGetNamedFunction(cg.module, "free"))
    d_next = LLVMBuildAdd(cg.builder, d_i, one, "free_i_next")
    d_more = LLVMBuildICmp(cg.builder, 40, d_next, d_nc, "free_more")
-   stmt::llvm_add_incoming1(cg, d_i, d_next, ds_l)
+   ds_loop_end = LLVMGetInsertBlock(cg.builder)
+   stmt::llvm_add_incoming1(cg, d_i, d_next, ds_loop_end)
    LLVMBuildCondBr(cg.builder, d_more, ds_l, ds_f)
    LLVMPositionBuilderAtEnd(cg.builder, ds_f)
    LLVMBuildStore(cg.builder, zero, d_nc_gep)
@@ -3132,84 +3257,74 @@ write_verified_ir = cg, out_path =>
 
 // LLVM can introduce __multi3 during machine lowering, even without i128 in
 // the input IR. Freestanding wasm32 toolchains may have no compiler-rt archive.
-// Keep the symbol local in its own section so wasm-ld can discard it when unused.
+// Emit a hidden LLVM IR function (rather than module asm, which hits a
+// WasmObjectWriter bug in LLVM 18.1) so wasm-ld can discard it when unused.
 emit_wasm_arithmetic_helpers: types::Cg => ()
 emit_wasm_arithmetic_helpers = cg =>
-   // The ABI passes a result pointer followed by the low and high i64 of each
-   // operand. For the high result word, combine the cross products with
-   // the carry from the low-word multiplication, computed in 32-bit limbs.
-   asm = """
-   .section .text.__multi3,"",@
-   .type __multi3,@function
-   __multi3:
-      .functype __multi3 (i32, i64, i64, i64, i64) -> ()
-      .local i64, i64, i64, i64, i64
-      # Store the low result word.
-      local.get 0
-      local.get 1
-      local.get 3
-      i64.mul
-      i64.store 0
-      # Split the low words into a0, a1, b0, b1 in locals 5 through 8.
-      local.get 1
-      i64.const 4294967295
-      i64.and
-      local.set 5
-      local.get 1
-      i64.const 32
-      i64.shr_u
-      local.set 6
-      local.get 3
-      i64.const 4294967295
-      i64.and
-      local.set 7
-      local.get 3
-      i64.const 32
-      i64.shr_u
-      local.set 8
-      # t = a1 * b0 + ((a0 * b0) >> 32).
-      local.get 6
-      local.get 7
-      i64.mul
-      local.get 5
-      local.get 7
-      i64.mul
-      i64.const 32
-      i64.shr_u
-      i64.add
-      local.set 9
-      # Add a1 * b1, t >> 32 and (a0 * b1 + low32(t)) >> 32.
-      local.get 0
-      local.get 6
-      local.get 8
-      i64.mul
-      local.get 9
-      i64.const 32
-      i64.shr_u
-      i64.add
-      local.get 5
-      local.get 8
-      i64.mul
-      local.get 9
-      i64.const 4294967295
-      i64.and
-      i64.add
-      i64.const 32
-      i64.shr_u
-      i64.add
-      # Add both cross products, then store the high result word.
-      local.get 2
-      local.get 3
-      i64.mul
-      i64.add
-      local.get 1
-      local.get 4
-      i64.mul
-      i64.add
-      i64.store 8
-      end_function
-   """
-   LLVMAppendModuleInlineAsm(cg.module, asm, ?asm)
+   !<>(LLVMGetNamedFunctionNullable(cg.module, "__multi3"))
+      |
+         i64t = LLVMInt64Type!
+         i8p = LLVMPointerType(LLVMInt8Type!, 0)
+         params = types::Addrs()
+         params += i8p
+         params += i64t
+         params += i64t
+         params += i64t
+         params += i64t
+         fty = stmt::fn_type_n(cg, LLVMVoidType!, params, 5)
+         fn = LLVMAddFunction(cg.module, "__multi3", fty)
+         LLVMSetLinkage(fn, 8)
+         mark_nounwind(cg, fn)
+         // Keep internal __multi3 alive across clang -O2 until SelectionDAG lowering.
+         !<>(LLVMGetNamedGlobalNullable(cg.module, "llvm.compiler.used"))
+            |
+               used_ty = LLVMArrayType(i8p, 1)
+               used_g = LLVMAddGlobal(cg.module, used_ty, "llvm.compiler.used")
+               LLVMSetLinkage(used_g, 7)
+               used_elem = fn
+               LLVMSetInitializer(used_g, LLVMConstArray2(i8p, &used_elem, 1))
+               LLVMSetSection(used_g, "llvm.metadata")
+         entry = LLVMAppendBasicBlock(fn, "entry")
+         LLVMPositionBuilderAtEnd(cg.builder, entry)
+         LLVMSetCurrentDebugLocation2(cg.builder, <-->)
+         out_p = LLVMGetParam(fn, 0)
+         a_lo = LLVMGetParam(fn, 1)
+         a_hi = LLVMGetParam(fn, 2)
+         b_lo = LLVMGetParam(fn, 3)
+         b_hi = LLVMGetParam(fn, 4)
+         mask32 = LLVMConstInt(i64t, 4294967295, 0)
+         sh32 = LLVMConstInt(i64t, 32, 0)
+         // Store the low 64-bit word.
+         lo_prod = LLVMBuildMul(cg.builder, a_lo, b_lo, "lo")
+         LLVMBuildStore(cg.builder, lo_prod, out_p)
+         // Split low operands into 32-bit limbs: a0, a1, b0, b1.
+         a0 = LLVMBuildAnd(cg.builder, a_lo, mask32, "a0")
+         a1 = LLVMBuildLShr(cg.builder, a_lo, sh32, "a1")
+         b0 = LLVMBuildAnd(cg.builder, b_lo, mask32, "b0")
+         b1 = LLVMBuildLShr(cg.builder, b_lo, sh32, "b1")
+         // t = a1 * b0 + ((a0 * b0) >> 32).
+         a0b0 = LLVMBuildMul(cg.builder, a0, b0, "a0b0")
+         a0b0_hi = LLVMBuildLShr(cg.builder, a0b0, sh32, "a0b0.hi")
+         a1b0 = LLVMBuildMul(cg.builder, a1, b0, "a1b0")
+         t = LLVMBuildAdd(cg.builder, a1b0, a0b0_hi, "t")
+         t_hi = LLVMBuildLShr(cg.builder, t, sh32, "t.hi")
+         t_lo = LLVMBuildAnd(cg.builder, t, mask32, "t.lo")
+         // carry = (a0 * b1 + low32(t)) >> 32.
+         a0b1 = LLVMBuildMul(cg.builder, a0, b1, "a0b1")
+         mid = LLVMBuildAdd(cg.builder, a0b1, t_lo, "mid")
+         mid_hi = LLVMBuildLShr(cg.builder, mid, sh32, "mid.hi")
+         // hi = a1 * b1 + (t >> 32) + carry + a_hi * b_lo + a_lo * b_hi.
+         a1b1 = LLVMBuildMul(cg.builder, a1, b1, "a1b1")
+         hi0 = LLVMBuildAdd(cg.builder, a1b1, t_hi, "hi0")
+         hi1 = LLVMBuildAdd(cg.builder, hi0, mid_hi, "hi1")
+         cross1 = LLVMBuildMul(cg.builder, a_hi, b_lo, "cross1")
+         hi2 = LLVMBuildAdd(cg.builder, hi1, cross1, "hi2")
+         cross2 = LLVMBuildMul(cg.builder, a_lo, b_hi, "cross2")
+         hi_final = LLVMBuildAdd(cg.builder, hi2, cross2, "hi")
+         idx1 = LLVMConstInt(i64t, 1, 0)
+         hi_ptr = LLVMBuildGEP2(cg.builder, i64t, out_p, &idx1, 1, "hi.ptr")
+         LLVMBuildStore(cg.builder, hi_final, hi_ptr)
+         LLVMBuildRetVoid(cg.builder)
 
 // Finish the entry point, then verify and print the module.
 codegen_finish: types::Cg, String => ()

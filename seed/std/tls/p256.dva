@@ -1,0 +1,1596 @@
+// std/tls/p256.dva — Fast, constant-time NIST P-256 (secp256r1) field, scalar, and point ops.
+// Uses 4 x 64-bit Montgomery arithmetic via %umulh for both prime p and order n,
+// Renes-Costello-Batina (2015) complete projective formulas (a = -3), and a module-cached
+// 64-window precomputed generator table for zero-doubling constant-time k * G.
+
+#use crypto
+#use mem
+
+#public
+   // Computes uncompressed P-256 public key `0x04 || X || Y` (65 bytes) from 32-byte private key.
+   public_key: String => < String | String >
+   public_key = priv =>
+      ?priv != 32 | --| <- "ecdsa: P-256 private key must be 32 bytes" +>
+      d = fe_from_be_bytes(priv)
+      (fe_is_zero(d) == 1 || fe_ge_n(d) == 1) | --| <- "ecdsa: invalid P-256 scalar" +>
+      ws = make_ws!
+      res = pt_inf!
+      scalar_mul_g(res, d, ws)
+      pt_is_inf(res) == 1 | --| <- "ecdsa: point at infinity" +>
+      ax = fe_new!
+      ay = fe_new!
+      to_affine(ax, ay, res, ws)
+      out = {65}
+      out += 0x04
+      out += fe_to_be_bytes(ax)
+      out += fe_to_be_bytes(ay)
+      <+ +out ->
+
+   // Computes 32-byte P-256 ECDHE shared secret from 32-byte `priv` and 65-byte uncompressed peer key.
+   ecdhe: String, String => < String | String >
+   ecdhe = priv, peer_pub =>
+      ?priv != 32 | --| <- "ecdsa: P-256 private key must be 32 bytes" +>
+      d = fe_from_be_bytes(priv)
+      (fe_is_zero(d) == 1 || fe_ge_n(d) == 1) | --| <- "ecdsa: invalid P-256 scalar" +>
+      ws = make_ws!
+      peer = decode_uncompressed(peer_pub, ws) | _ | --| <- "ecdsa: invalid P-256 peer key" +>
+      res = pt_inf!
+      scalar_mul_var(res, peer, d, ws)
+      pt_is_inf(res) == 1 | --| <- "ecdsa: ECDHE resulted in infinity" +>
+      ax = fe_new!
+      ay = fe_new!
+      to_affine(ax, ay, res, ws)
+      <+ fe_to_be_bytes(ax) ->
+
+   // Signs `msg` with 32-byte P-256 private scalar using ECDSA-SHA256, returning `(r_be32, s_be32)`.
+   sign_raw: String, String => < (String, String) | String >
+   sign_raw = priv, msg =>
+      ?priv != 32 | --| <- "ecdsa: P-256 private key must be 32 bytes" +>
+      d = fe_from_be_bytes(priv)
+      (fe_is_zero(d) == 1 || fe_ge_n(d) == 1) | --| <- "ecdsa: invalid P-256 scalar" +>
+      z = fe_from_be_bytes(crypto::sha256_bytes(msg))
+      fn_reduce_once(z)
+      ws = make_ws!
+      k = fe_new!
+      res = pt_inf!
+      ax = fe_new!
+      ay = fe_new!
+      r = fe_new!
+      k_inv = fe_new!
+      rd = fe_new!
+      z_rd = fe_new!
+      s = fe_new!
+      16 @
+         k_bytes = crypto::random_bytes(32) | _ | --| <- "ecdsa: random_bytes failed" +>
+         fe_load_be_bytes(k, k_bytes)
+         fn_reduce_once(k)
+         fe_is_zero(k) == 1 | --^
+         scalar_mul_g(res, k, ws)
+         pt_is_inf(res) == 1 | --^
+         to_affine(ax, ay, res, ws)
+         fe_copy(r, ax)
+         fn_reduce_once(r)
+         fe_is_zero(r) == 1 | --^
+         fn_inv(k_inv, k, ws)
+         fn_mul(rd, r, d, ws)
+         fn_add(z_rd, z, rd)
+         fn_mul(s, k_inv, z_rd, ws)
+         fe_is_zero(s) == 1 | --^
+         --| <+ (fe_to_be_bytes(r), fe_to_be_bytes(s)) ->
+      <- "ecdsa: failed to generate valid P-256 signature" +>
+
+#private
+   // P-256 prime p = 2^256 - 2^224 + 2^192 + 2^96 - 1 (4 x 64-bit limbs)
+   P0: u64
+   P0 = 0xFFFFFFFFFFFFFFFFu64
+   P1: u64
+   P1 = 0x00000000FFFFFFFFu64
+   P2: u64
+   P2 = 0x0000000000000000u64
+   P3: u64
+   P3 = 0xFFFFFFFF00000001u64
+
+   // R = 2^256 mod p, R^2 = 2^512 mod p
+   R_P0: u64
+   R_P0 = 1u64
+   R_P1: u64
+   R_P1 = 18446744069414584320u64
+   R_P2: u64
+   R_P2 = 18446744073709551615u64
+   R_P3: u64
+   R_P3 = 4294967294u64
+
+   R2_P0: u64
+   R2_P0 = 3u64
+   R2_P1: u64
+   R2_P1 = 18446744056529682431u64
+   R2_P2: u64
+   R2_P2 = 18446744073709551614u64
+   R2_P3: u64
+   R2_P3 = 21474836477u64
+
+   // Curve parameter b in Montgomery domain (b * R mod p)
+   BM_P0: u64
+   BM_P0 = 15608596021259845087u64
+   BM_P1: u64
+   BM_P1 = 12461466548982526096u64
+   BM_P2: u64
+   BM_P2 = 16546823903870267094u64
+   BM_P3: u64
+   BM_P3 = 15866188208926050356u64
+
+   // Generator G = (Gx, Gy) in Montgomery domain (G * R mod p)
+   GXM0: u64
+   GXM0 = 8784043285714375740u64
+   GXM1: u64
+   GXM1 = 8483257759279461889u64
+   GXM2: u64
+   GXM2 = 8789745728267363600u64
+   GXM3: u64
+   GXM3 = 1770019616739251654u64
+
+   GYM0: u64
+   GYM0 = 15992936863339206154u64
+   GYM1: u64
+   GYM1 = 10037038012062884956u64
+   GYM2: u64
+   GYM2 = 15197544864945402661u64
+   GYM3: u64
+   GYM3 = 9615747158586711429u64
+
+   // P-256 group order n (4 x 64-bit limbs)
+   N0: u64
+   N0 = 0xF3B9CAC2FC632551u64
+   N1: u64
+   N1 = 0xBCE6FAADA7179E84u64
+   N2: u64
+   N2 = 0xFFFFFFFFFFFFFFFFu64
+   N3: u64
+   N3 = 0xFFFFFFFF00000000u64
+
+   // -n0^{-1} mod 2^64, R mod n, R^2 mod n
+   N0_INV64: u64
+   N0_INV64 = 14758798090332847183u64
+
+   R_N0: u64
+   R_N0 = 884452912994769583u64
+   R_N1: u64
+   R_N1 = 4834901526196019579u64
+   R_N2: u64
+   R_N2 = 0u64
+   R_N3: u64
+   R_N3 = 4294967295u64
+
+   R2_N0: u64
+   R2_N0 = 9449762124159643298u64
+   R2_N1: u64
+   R2_N1 = 5087230966250696614u64
+   R2_N2: u64
+   R2_N2 = 2901921493521525849u64
+   R2_N3: u64
+   R2_N3 = 7413256579398063648u64
+
+   #type Fe (l0: u64, l1: u64, l2: u64, l3: u64)
+   #type AffPt (x: Fe, y: Fe)
+   #type ProjPt (x: Fe, y: Fe, z: Fe)
+
+   #type Ws (
+      b_fe: Fe,
+      t0: Fe, t1: Fe, t2: Fe, t3: Fe, t4: Fe,
+      x3: Fe, y3: Fe, z3: Fe,
+      f2: Fe, f4: Fe, f8: Fe, f16: Fe, f32: Fe,
+      tmp_pt: ProjPt
+   )
+
+   // Module-cached 52-window x 16-entry signed affine generator table:
+   // g_comb[w * 16 + (j - 1)] = j * 2^(5*w) * G (in Montgomery domain, j = 1..16)
+   g_comb = AffPt{}()
+
+   fe_new: () => Fe
+   fe_new = !=>
+      Fe(0u64, 0u64, 0u64, 0u64)
+
+   fe_zero: Fe => ()
+   fe_zero = d =>
+      d.l0 = 0u64
+      d.l1 = 0u64
+      d.l2 = 0u64
+      d.l3 = 0u64
+
+   // Sets `d` to 1 in Montgomery domain (= R mod p)
+   fe_mont_one: Fe => ()
+   fe_mont_one = d =>
+      d.l0 = R_P0
+      d.l1 = R_P1
+      d.l2 = R_P2
+      d.l3 = R_P3
+
+   fe_one: Fe => ()
+   fe_one = d =>
+      d.l0 = 1u64
+      d.l1 = 0u64
+      d.l2 = 0u64
+      d.l3 = 0u64
+
+   fe_copy: Fe, Fe => ()
+   fe_copy = d, s =>
+      d.l0 = s.l0
+      d.l1 = s.l1
+      d.l2 = s.l2
+      d.l3 = s.l3
+
+   ct_mask: Int => u64
+   ct_mask = cond =>
+      0u64 - u64(cond)
+
+   ct_sel: u64, u64, u64 => u64
+   ct_sel = a, b, m =>
+      v = b .^. ((a .^. b) .&. m)
+      v
+
+   fe_cselect: Fe, Fe, Fe, Int => ()
+   fe_cselect = d, a, b, cond =>
+      m = ct_mask(cond)
+      d.l0 = ct_sel(a.l0, b.l0, m)
+      d.l1 = ct_sel(a.l1, b.l1, m)
+      d.l2 = ct_sel(a.l2, b.l2, m)
+      d.l3 = ct_sel(a.l3, b.l3, m)
+
+   fe_is_zero: Fe => Int
+   fe_is_zero = a =>
+      v = a.l0 .|. a.l1 .|. a.l2 .|. a.l3
+      v == 0u64 | 1 | 0
+
+   fe_eq: Fe, Fe => Int
+   fe_eq = a, b =>
+      d = (a.l0 .^. b.l0) .|. (a.l1 .^. b.l1) .|. (a.l2 .^. b.l2) .|. (a.l3 .^. b.l3)
+      d == 0u64 | 1 | 0
+
+   be64: String, Int => u64
+   be64 = s, o =>
+      b0 = u64(s(o) .&. 0xFF) .<. 56u64
+      b1 = u64(s(o + 1) .&. 0xFF) .<. 48u64
+      b2 = u64(s(o + 2) .&. 0xFF) .<. 40u64
+      b3 = u64(s(o + 3) .&. 0xFF) .<. 32u64
+      b4 = u64(s(o + 4) .&. 0xFF) .<. 24u64
+      b5 = u64(s(o + 5) .&. 0xFF) .<. 16u64
+      b6 = u64(s(o + 6) .&. 0xFF) .<. 8u64
+      b7 = u64(s(o + 7) .&. 0xFF)
+      b0 .|. b1 .|. b2 .|. b3 .|. b4 .|. b5 .|. b6 .|. b7
+
+   put_be64: Builder, u64 => ()
+   put_be64 = buf, v =>
+      buf += Int((v .>. 56u64) .&. 0xFFu64)
+      buf += Int((v .>. 48u64) .&. 0xFFu64)
+      buf += Int((v .>. 40u64) .&. 0xFFu64)
+      buf += Int((v .>. 32u64) .&. 0xFFu64)
+      buf += Int((v .>. 24u64) .&. 0xFFu64)
+      buf += Int((v .>. 16u64) .&. 0xFFu64)
+      buf += Int((v .>. 8u64) .&. 0xFFu64)
+      buf += Int(v .&. 0xFFu64)
+
+   fe_load_be_bytes: Fe, String => ()
+   fe_load_be_bytes = d, b =>
+      d.l3 = be64(b, 0)
+      d.l2 = be64(b, 8)
+      d.l1 = be64(b, 16)
+      d.l0 = be64(b, 24)
+
+   fe_from_be_bytes: String => Fe
+   fe_from_be_bytes = b =>
+      d = fe_new!
+      fe_load_be_bytes(d, b)
+      d
+
+   fe_to_be_bytes: Fe => String
+   fe_to_be_bytes = a =>
+      buf = {32}
+      put_be64(buf, a.l3)
+      put_be64(buf, a.l2)
+      put_be64(buf, a.l1)
+      put_be64(buf, a.l0)
+      +buf
+
+   // Constant-time check: returns 1 if a >= p, else 0.
+   fe_ge_p: Fe => Int
+   fe_ge_p = a =>
+      b0 = a.l0 < P0 | 1u64 | 0u64
+      d1 = a.l1 - b0
+      b1 = (a.l1 < b0 | 1u64 | 0u64) + (d1 < P1 | 1u64 | 0u64)
+      d2 = a.l2 - b1
+      b2 = (a.l2 < b1 | 1u64 | 0u64) + (d2 < P2 | 1u64 | 0u64)
+      d3 = a.l3 - b2
+      b3 = (a.l3 < b2 | 1u64 | 0u64) + (d3 < P3 | 1u64 | 0u64)
+      b3 == 0u64 | 1 | 0
+
+   // Constant-time check: returns 1 if a >= n, else 0.
+   fe_ge_n: Fe => Int
+   fe_ge_n = a =>
+      b0 = a.l0 < N0 | 1u64 | 0u64
+      d1 = a.l1 - b0
+      b1 = (a.l1 < b0 | 1u64 | 0u64) + (d1 < N1 | 1u64 | 0u64)
+      d2 = a.l2 - b1
+      b2 = (a.l2 < b1 | 1u64 | 0u64) + (d2 < N2 | 1u64 | 0u64)
+      d3 = a.l3 - b2
+      b3 = (a.l3 < b2 | 1u64 | 0u64) + (d3 < N3 | 1u64 | 0u64)
+      b3 == 0u64 | 1 | 0
+
+   // --- 4 x 64-bit Field Arithmetic mod p (Montgomery domain) ---
+
+   fe_add: Fe, Fe, Fe => ()
+   fe_add = dst, a, b =>
+      r0 = a.l0 + b.l0
+      c0 = r0 < a.l0 | 1u64 | 0u64
+      t1 = a.l1 + b.l1
+      r1 = t1 + c0
+      c1 = (t1 < a.l1 | 1u64 | 0u64) + (r1 < t1 | 1u64 | 0u64)
+      t2 = a.l2 + b.l2
+      r2 = t2 + c1
+      c2 = (t2 < a.l2 | 1u64 | 0u64) + (r2 < t2 | 1u64 | 0u64)
+      t3 = a.l3 + b.l3
+      r3 = t3 + c2
+      carry = (t3 < a.l3 | 1u64 | 0u64) + (r3 < t3 | 1u64 | 0u64)
+
+      // Trial subtract p
+      q0 = r0 - P0
+      bw0 = r0 < P0 | 1u64 | 0u64
+      s1 = r1 - P1
+      q1 = s1 - bw0
+      bw1 = (r1 < P1 | 1u64 | 0u64) + (s1 < bw0 | 1u64 | 0u64)
+      s2 = r2 - P2
+      q2 = s2 - bw1
+      bw2 = (r2 < P2 | 1u64 | 0u64) + (s2 < bw1 | 1u64 | 0u64)
+      s3 = r3 - P3
+      q3 = s3 - bw2
+      bw3 = (r3 < P3 | 1u64 | 0u64) + (s3 < bw2 | 1u64 | 0u64)
+
+      use_sub = (carry !< bw3) | 1 | 0
+      m = ct_mask(use_sub)
+      dst.l0 = ct_sel(q0, r0, m)
+      dst.l1 = ct_sel(q1, r1, m)
+      dst.l2 = ct_sel(q2, r2, m)
+      dst.l3 = ct_sel(q3, r3, m)
+
+   fe_sub: Fe, Fe, Fe => ()
+   fe_sub = dst, a, b =>
+      r0 = a.l0 - b.l0
+      bw0 = a.l0 < b.l0 | 1u64 | 0u64
+      s1 = a.l1 - b.l1
+      r1 = s1 - bw0
+      bw1 = (a.l1 < b.l1 | 1u64 | 0u64) + (s1 < bw0 | 1u64 | 0u64)
+      s2 = a.l2 - b.l2
+      r2 = s2 - bw1
+      bw2 = (a.l2 < b.l2 | 1u64 | 0u64) + (s2 < bw1 | 1u64 | 0u64)
+      s3 = a.l3 - b.l3
+      r3 = s3 - bw2
+      bw3 = (a.l3 < b.l3 | 1u64 | 0u64) + (s3 < bw2 | 1u64 | 0u64)
+
+      m = ct_mask(bw3 != 0u64 | 1 | 0)
+      p0m = P0 .&. m
+      p1m = P1 .&. m
+      p3m = P3 .&. m
+      o0 = r0 + p0m
+      c0 = o0 < r0 | 1u64 | 0u64
+      t1 = r1 + p1m
+      o1 = t1 + c0
+      c1 = (t1 < r1 | 1u64 | 0u64) + (o1 < t1 | 1u64 | 0u64)
+      o2 = r2 + c1
+      c2 = o2 < r2 | 1u64 | 0u64
+      o3 = r3 + p3m + c2
+      dst.l0 = o0
+      dst.l1 = o1
+      dst.l2 = o2
+      dst.l3 = o3
+
+   // Constant-time negation mod p: dst = (a == 0) ? 0 : (p - a).
+   fe_neg: Fe, Fe => ()
+   fe_neg = dst, a =>
+      q0 = P0 - a.l0
+      bw0 = P0 < a.l0 | 1u64 | 0u64
+      s1 = P1 - a.l1
+      q1 = s1 - bw0
+      bw1 = (P1 < a.l1 | 1u64 | 0u64) + (s1 < bw0 | 1u64 | 0u64)
+      s2 = P2 - a.l2
+      q2 = s2 - bw1
+      bw2 = (P2 < a.l2 | 1u64 | 0u64) + (s2 < bw1 | 1u64 | 0u64)
+      s3 = P3 - a.l3
+      q3 = s3 - bw2
+      nz = fe_is_zero(a) == 0 | 1 | 0
+      m = ct_mask(nz)
+      v0 = q0 .&. m
+      v1 = q1 .&. m
+      v2 = q2 .&. m
+      v3 = q3 .&. m
+      dst.l0 = v0
+      dst.l1 = v1
+      dst.l2 = v2
+      dst.l3 = v3
+
+   // Unrolled 4 x 64-bit CIOS Montgomery multiplication mod p: dst = a * b * R^{-1} mod p.
+   // Uses multiplier-free P-256 reduction: u * P1 = (u << 32) - u, u * P3 = (u << 64) - u * P1.
+   fe_mul: Fe, Fe, Fe => ()
+   fe_mul = dst, a, b =>
+      b0 = b.l0
+      b1 = b.l1
+      b2 = b.l2
+      b3 = b.l3
+
+      // --- Iteration 0: a.l0 ---
+      a0 = a.l0
+      t0' = a0 * b0
+      c0 = %umulh(a0, b0)
+      p1 = a0 * b1
+      t1' = p1 + c0
+      c1 = %umulh(a0, b1) + (t1' < p1 | 1u64 | 0u64)
+      p2 = a0 * b2
+      t2' = p2 + c1
+      c2 = %umulh(a0, b2) + (t2' < p2 | 1u64 | 0u64)
+      p3 = a0 * b3
+      t3' = p3 + c2
+      t4' = %umulh(a0, b3) + (t3' < p3 | 1u64 | 0u64)
+
+      u0 = t0'
+      u0_lo = u0 .<. 32u64
+      u0_hi = u0 .>. 32u64
+      rp1_0 = u0_lo - u0
+      rh1_0 = u0_hi - (u0_lo < u0 | 1u64 | 0u64)
+      ru1_0 = t1' + rp1_0
+      rs1_0 = ru1_0 + u0
+      rc1_0 = rh1_0 + (ru1_0 < t1' | 1u64 | 0u64) + (rs1_0 < ru1_0 | 1u64 | 0u64)
+      t0' = rs1_0
+      rs2_0 = t2' + rc1_0
+      rc2_0 = rs2_0 < t2' | 1u64 | 0u64
+      t1' = rs2_0
+      rp3_0 = 0u64 - rp1_0
+      rh3_0 = u0 - rh1_0 - (rp1_0 != 0u64 | 1u64 | 0u64)
+      ru3_0 = t3' + rp3_0
+      rs3_0 = ru3_0 + rc2_0
+      rc3_0 = rh3_0 + (ru3_0 < t3' | 1u64 | 0u64) + (rs3_0 < ru3_0 | 1u64 | 0u64)
+      t2' = rs3_0
+      rs4_0 = t4' + rc3_0
+      t3' = rs4_0
+      t4' = rs4_0 < t4' | 1u64 | 0u64
+
+      // --- Iteration 1: a.l1 ---
+      a1 = a.l1
+      q0_1 = a1 * b0
+      s0_1 = t0' + q0_1
+      c0_1 = %umulh(a1, b0) + (s0_1 < t0' | 1u64 | 0u64)
+      t0' = s0_1
+      q1_1 = a1 * b1
+      w1_1 = t1' + q1_1
+      s1_1 = w1_1 + c0_1
+      c1_1 = %umulh(a1, b1) + (w1_1 < t1' | 1u64 | 0u64) + (s1_1 < w1_1 | 1u64 | 0u64)
+      t1' = s1_1
+      q2_1 = a1 * b2
+      w2_1 = t2' + q2_1
+      s2_1 = w2_1 + c1_1
+      c2_1 = %umulh(a1, b2) + (w2_1 < t2' | 1u64 | 0u64) + (s2_1 < w2_1 | 1u64 | 0u64)
+      t2' = s2_1
+      q3_1 = a1 * b3
+      w3_1 = t3' + q3_1
+      s3_1 = w3_1 + c2_1
+      c3_1 = %umulh(a1, b3) + (w3_1 < t3' | 1u64 | 0u64) + (s3_1 < w3_1 | 1u64 | 0u64)
+      t3' = s3_1
+      s4_1 = t4' + c3_1
+      t5_1 = s4_1 < t4' | 1u64 | 0u64
+      t4' = s4_1
+
+      u1 = t0'
+      u1_lo = u1 .<. 32u64
+      u1_hi = u1 .>. 32u64
+      rp1_1 = u1_lo - u1
+      rh1_1 = u1_hi - (u1_lo < u1 | 1u64 | 0u64)
+      ru1_1 = t1' + rp1_1
+      rs1_1 = ru1_1 + u1
+      rc1_1 = rh1_1 + (ru1_1 < t1' | 1u64 | 0u64) + (rs1_1 < ru1_1 | 1u64 | 0u64)
+      t0' = rs1_1
+      rs2_1 = t2' + rc1_1
+      rc2_1 = rs2_1 < t2' | 1u64 | 0u64
+      t1' = rs2_1
+      rp3_1 = 0u64 - rp1_1
+      rh3_1 = u1 - rh1_1 - (rp1_1 != 0u64 | 1u64 | 0u64)
+      ru3_1 = t3' + rp3_1
+      rs3_1 = ru3_1 + rc2_1
+      rc3_1 = rh3_1 + (ru3_1 < t3' | 1u64 | 0u64) + (rs3_1 < ru3_1 | 1u64 | 0u64)
+      t2' = rs3_1
+      rs4_1 = t4' + rc3_1
+      t3' = rs4_1
+      t4' = t5_1 + (rs4_1 < t4' | 1u64 | 0u64)
+
+      // --- Iteration 2: a.l2 ---
+      a2 = a.l2
+      q0_2 = a2 * b0
+      s0_2 = t0' + q0_2
+      c0_2 = %umulh(a2, b0) + (s0_2 < t0' | 1u64 | 0u64)
+      t0' = s0_2
+      q1_2 = a2 * b1
+      w1_2 = t1' + q1_2
+      s1_2 = w1_2 + c0_2
+      c1_2 = %umulh(a2, b1) + (w1_2 < t1' | 1u64 | 0u64) + (s1_2 < w1_2 | 1u64 | 0u64)
+      t1' = s1_2
+      q2_2 = a2 * b2
+      w2_2 = t2' + q2_2
+      s2_2 = w2_2 + c1_2
+      c2_2 = %umulh(a2, b2) + (w2_2 < t2' | 1u64 | 0u64) + (s2_2 < w2_2 | 1u64 | 0u64)
+      t2' = s2_2
+      q3_2 = a2 * b3
+      w3_2 = t3' + q3_2
+      s3_2 = w3_2 + c2_2
+      c3_2 = %umulh(a2, b3) + (w3_2 < t3' | 1u64 | 0u64) + (s3_2 < w3_2 | 1u64 | 0u64)
+      t3' = s3_2
+      s4_2 = t4' + c3_2
+      t5_2 = s4_2 < t4' | 1u64 | 0u64
+      t4' = s4_2
+
+      u2 = t0'
+      u2_lo = u2 .<. 32u64
+      u2_hi = u2 .>. 32u64
+      rp1_2 = u2_lo - u2
+      rh1_2 = u2_hi - (u2_lo < u2 | 1u64 | 0u64)
+      ru1_2 = t1' + rp1_2
+      rs1_2 = ru1_2 + u2
+      rc1_2 = rh1_2 + (ru1_2 < t1' | 1u64 | 0u64) + (rs1_2 < ru1_2 | 1u64 | 0u64)
+      t0' = rs1_2
+      rs2_2 = t2' + rc1_2
+      rc2_2 = rs2_2 < t2' | 1u64 | 0u64
+      t1' = rs2_2
+      rp3_2 = 0u64 - rp1_2
+      rh3_2 = u2 - rh1_2 - (rp1_2 != 0u64 | 1u64 | 0u64)
+      ru3_2 = t3' + rp3_2
+      rs3_2 = ru3_2 + rc2_2
+      rc3_2 = rh3_2 + (ru3_2 < t3' | 1u64 | 0u64) + (rs3_2 < ru3_2 | 1u64 | 0u64)
+      t2' = rs3_2
+      rs4_2 = t4' + rc3_2
+      t3' = rs4_2
+      t4' = t5_2 + (rs4_2 < t4' | 1u64 | 0u64)
+
+      // --- Iteration 3: a.l3 ---
+      a3 = a.l3
+      q0_3 = a3 * b0
+      s0_3 = t0' + q0_3
+      c0_3 = %umulh(a3, b0) + (s0_3 < t0' | 1u64 | 0u64)
+      t0' = s0_3
+      q1_3 = a3 * b1
+      w1_3 = t1' + q1_3
+      s1_3 = w1_3 + c0_3
+      c1_3 = %umulh(a3, b1) + (w1_3 < t1' | 1u64 | 0u64) + (s1_3 < w1_3 | 1u64 | 0u64)
+      t1' = s1_3
+      q2_3 = a3 * b2
+      w2_3 = t2' + q2_3
+      s2_3 = w2_3 + c1_3
+      c2_3 = %umulh(a3, b2) + (w2_3 < t2' | 1u64 | 0u64) + (s2_3 < w2_3 | 1u64 | 0u64)
+      t2' = s2_3
+      q3_3 = a3 * b3
+      w3_3 = t3' + q3_3
+      s3_3 = w3_3 + c2_3
+      c3_3 = %umulh(a3, b3) + (w3_3 < t3' | 1u64 | 0u64) + (s3_3 < w3_3 | 1u64 | 0u64)
+      t3' = s3_3
+      s4_3 = t4' + c3_3
+      t5_3 = s4_3 < t4' | 1u64 | 0u64
+      t4' = s4_3
+
+      u3 = t0'
+      u3_lo = u3 .<. 32u64
+      u3_hi = u3 .>. 32u64
+      rp1_3 = u3_lo - u3
+      rh1_3 = u3_hi - (u3_lo < u3 | 1u64 | 0u64)
+      ru1_3 = t1' + rp1_3
+      rs1_3 = ru1_3 + u3
+      rc1_3 = rh1_3 + (ru1_3 < t1' | 1u64 | 0u64) + (rs1_3 < ru1_3 | 1u64 | 0u64)
+      t0' = rs1_3
+      rs2_3 = t2' + rc1_3
+      rc2_3 = rs2_3 < t2' | 1u64 | 0u64
+      t1' = rs2_3
+      rp3_3 = 0u64 - rp1_3
+      rh3_3 = u3 - rh1_3 - (rp1_3 != 0u64 | 1u64 | 0u64)
+      ru3_3 = t3' + rp3_3
+      rs3_3 = ru3_3 + rc2_3
+      rc3_3 = rh3_3 + (ru3_3 < t3' | 1u64 | 0u64) + (rs3_3 < ru3_3 | 1u64 | 0u64)
+      t2' = rs3_3
+      rs4_3 = t4' + rc3_3
+      t3' = rs4_3
+      t4' = t5_3 + (rs4_3 < t4' | 1u64 | 0u64)
+
+      // Final conditional subtract p
+      q0 = t0' - P0
+      bw0 = t0' < P0 | 1u64 | 0u64
+      s1 = t1' - P1
+      q1 = s1 - bw0
+      bw1 = (t1' < P1 | 1u64 | 0u64) + (s1 < bw0 | 1u64 | 0u64)
+      s2 = t2' - P2
+      q2 = s2 - bw1
+      bw2 = (t2' < P2 | 1u64 | 0u64) + (s2 < bw1 | 1u64 | 0u64)
+      s3 = t3' - P3
+      q3 = s3 - bw2
+      bw3 = (t3' < P3 | 1u64 | 0u64) + (s3 < bw2 | 1u64 | 0u64)
+
+      use_sub = (t4' !< bw3) | 1 | 0
+      m = ct_mask(use_sub)
+      dst.l0 = ct_sel(q0, t0', m)
+      dst.l1 = ct_sel(q1, t1', m)
+      dst.l2 = ct_sel(q2, t2', m)
+      dst.l3 = ct_sel(q3, t3', m)
+
+   // Dedicated 4 x 64-bit Montgomery squaring mod p (10 muls + multiplier-free reduction).
+   fe_sqr: Fe, Fe => ()
+   fe_sqr = dst, a =>
+      a0 = a.l0
+      a1 = a.l1
+      a2 = a.l2
+      a3 = a.l3
+
+      // Off-diagonal products: a0*a1, a0*a2, a0*a3, a1*a2, a1*a3, a2*a3
+      r1 = a0 * a1
+      c0 = %umulh(a0, a1)
+      p02 = a0 * a2
+      r2a = p02 + c0
+      c1 = %umulh(a0, a2) + (r2a < p02 | 1u64 | 0u64)
+      p03 = a0 * a3
+      r3a = p03 + c1
+      r4a = %umulh(a0, a3) + (r3a < p03 | 1u64 | 0u64)
+
+      p12 = a1 * a2
+      r3b = r3a + p12
+      c2 = %umulh(a1, a2) + (r3b < r3a | 1u64 | 0u64)
+      p13 = a1 * a3
+      u4 = r4a + p13
+      r4b = u4 + c2
+      r5a = %umulh(a1, a3) + (u4 < r4a | 1u64 | 0u64) + (r4b < u4 | 1u64 | 0u64)
+
+      p23 = a2 * a3
+      r5b = r5a + p23
+      r6a = %umulh(a2, a3) + (r5b < r5a | 1u64 | 0u64)
+
+      // Double off-diagonal sum (r1..r6) -> (d1..d7)
+      d7 = r6a .>. 63u64
+      d6 = (r6a .<. 1u64) .|. (r5b .>. 63u64)
+      d5 = (r5b .<. 1u64) .|. (r4b .>. 63u64)
+      d4 = (r4b .<. 1u64) .|. (r3b .>. 63u64)
+      d3 = (r3b .<. 1u64) .|. (r2a .>. 63u64)
+      d2 = (r2a .<. 1u64) .|. (r1 .>. 63u64)
+      d1 = r1 .<. 1u64
+
+      // Add diagonal squares: a0^2, a1^2, a2^2, a3^2
+      sq0_lo = a0 * a0
+      sq0_hi = %umulh(a0, a0)
+      sq1_lo = a1 * a1
+      sq1_hi = %umulh(a1, a1)
+      sq2_lo = a2 * a2
+      sq2_hi = %umulh(a2, a2)
+      sq3_lo = a3 * a3
+      sq3_hi = %umulh(a3, a3)
+
+      w0 = sq0_lo
+      w1 = d1 + sq0_hi
+      k1 = w1 < d1 | 1u64 | 0u64
+      v2 = d2 + sq1_lo
+      w2 = v2 + k1
+      k2 = (v2 < d2 | 1u64 | 0u64) + (w2 < v2 | 1u64 | 0u64)
+      v3 = d3 + sq1_hi
+      w3 = v3 + k2
+      k3 = (v3 < d3 | 1u64 | 0u64) + (w3 < v3 | 1u64 | 0u64)
+      v4 = d4 + sq2_lo
+      w4 = v4 + k3
+      k4 = (v4 < d4 | 1u64 | 0u64) + (w4 < v4 | 1u64 | 0u64)
+      v5 = d5 + sq2_hi
+      w5 = v5 + k4
+      k5 = (v5 < d5 | 1u64 | 0u64) + (w5 < v5 | 1u64 | 0u64)
+      v6 = d6 + sq3_lo
+      w6 = v6 + k5
+      k6 = (v6 < d6 | 1u64 | 0u64) + (w6 < v6 | 1u64 | 0u64)
+      w7 = d7 + sq3_hi + k6
+
+      // 4 multiplier-free Montgomery reduction steps on (w0..w7)
+      // Step 0: eliminate w0
+      u0 = w0
+      u0_lo = u0 .<. 32u64
+      u0_hi = u0 .>. 32u64
+      rp1_0 = u0_lo - u0
+      rh1_0 = u0_hi - (u0_lo < u0 | 1u64 | 0u64)
+      ru1_0 = w1 + rp1_0
+      rs1_0 = ru1_0 + u0
+      rc1_0 = rh1_0 + (ru1_0 < w1 | 1u64 | 0u64) + (rs1_0 < ru1_0 | 1u64 | 0u64)
+      w1b = rs1_0
+      w2b = w2 + rc1_0
+      rc2_0 = w2b < w2 | 1u64 | 0u64
+      rp3_0 = 0u64 - rp1_0
+      rh3_0 = u0 - rh1_0 - (rp1_0 != 0u64 | 1u64 | 0u64)
+      ru3_0 = w3 + rp3_0
+      w3b = ru3_0 + rc2_0
+      rc3_0 = rh3_0 + (ru3_0 < w3 | 1u64 | 0u64) + (w3b < ru3_0 | 1u64 | 0u64)
+      w4b = w4 + rc3_0
+      c4_0 = w4b < w4 | 1u64 | 0u64
+      w5b = w5 + c4_0
+      c5_0 = w5b < w5 | 1u64 | 0u64
+      w6b = w6 + c5_0
+      c6_0 = w6b < w6 | 1u64 | 0u64
+      w7b = w7 + c6_0
+      w8b = w7b < w7 | 1u64 | 0u64
+
+      // Step 1: eliminate w1b
+      u1 = w1b
+      u1_lo = u1 .<. 32u64
+      u1_hi = u1 .>. 32u64
+      rp1_1 = u1_lo - u1
+      rh1_1 = u1_hi - (u1_lo < u1 | 1u64 | 0u64)
+      ru1_1 = w2b + rp1_1
+      w2c = ru1_1 + u1
+      rc1_1 = rh1_1 + (ru1_1 < w2b | 1u64 | 0u64) + (w2c < ru1_1 | 1u64 | 0u64)
+      w3c = w3b + rc1_1
+      rc2_1 = w3c < w3b | 1u64 | 0u64
+      rp3_1 = 0u64 - rp1_1
+      rh3_1 = u1 - rh1_1 - (rp1_1 != 0u64 | 1u64 | 0u64)
+      ru3_1 = w4b + rp3_1
+      w4c = ru3_1 + rc2_1
+      rc3_1 = rh3_1 + (ru3_1 < w4b | 1u64 | 0u64) + (w4c < ru3_1 | 1u64 | 0u64)
+      w5c = w5b + rc3_1
+      c5_1 = w5c < w5b | 1u64 | 0u64
+      w6c = w6b + c5_1
+      c6_1 = w6c < w6b | 1u64 | 0u64
+      w7c = w7b + c6_1
+      w8c = w8b + (w7c < w7b | 1u64 | 0u64)
+
+      // Step 2: eliminate w2c
+      u2 = w2c
+      u2_lo = u2 .<. 32u64
+      u2_hi = u2 .>. 32u64
+      rp1_2 = u2_lo - u2
+      rh1_2 = u2_hi - (u2_lo < u2 | 1u64 | 0u64)
+      ru1_2 = w3c + rp1_2
+      w3d = ru1_2 + u2
+      rc1_2 = rh1_2 + (ru1_2 < w3c | 1u64 | 0u64) + (w3d < ru1_2 | 1u64 | 0u64)
+      w4d = w4c + rc1_2
+      rc2_2 = w4d < w4c | 1u64 | 0u64
+      rp3_2 = 0u64 - rp1_2
+      rh3_2 = u2 - rh1_2 - (rp1_2 != 0u64 | 1u64 | 0u64)
+      ru3_2 = w5c + rp3_2
+      w5d = ru3_2 + rc2_2
+      rc3_2 = rh3_2 + (ru3_2 < w5c | 1u64 | 0u64) + (w5d < ru3_2 | 1u64 | 0u64)
+      w6d = w6c + rc3_2
+      c6_2 = w6d < w6c | 1u64 | 0u64
+      w7d = w7c + c6_2
+      w8d = w8c + (w7d < w7c | 1u64 | 0u64)
+
+      // Step 3: eliminate w3d
+      u3 = w3d
+      u3_lo = u3 .<. 32u64
+      u3_hi = u3 .>. 32u64
+      rp1_3 = u3_lo - u3
+      rh1_3 = u3_hi - (u3_lo < u3 | 1u64 | 0u64)
+      ru1_3 = w4d + rp1_3
+      t0 = ru1_3 + u3
+      rc1_3 = rh1_3 + (ru1_3 < w4d | 1u64 | 0u64) + (t0 < ru1_3 | 1u64 | 0u64)
+      t1 = w5d + rc1_3
+      rc2_3 = t1 < w5d | 1u64 | 0u64
+      rp3_3 = 0u64 - rp1_3
+      rh3_3 = u3 - rh1_3 - (rp1_3 != 0u64 | 1u64 | 0u64)
+      ru3_3 = w6d + rp3_3
+      t2 = ru3_3 + rc2_3
+      rc3_3 = rh3_3 + (ru3_3 < w6d | 1u64 | 0u64) + (t2 < ru3_3 | 1u64 | 0u64)
+      t3 = w7d + rc3_3
+      t4 = w8d + (t3 < w7d | 1u64 | 0u64)
+
+      // Final conditional subtract p
+      q0 = t0 - P0
+      bw0 = t0 < P0 | 1u64 | 0u64
+      s1 = t1 - P1
+      q1 = s1 - bw0
+      bw1 = (t1 < P1 | 1u64 | 0u64) + (s1 < bw0 | 1u64 | 0u64)
+      s2 = t2 - P2
+      q2 = s2 - bw1
+      bw2 = (t2 < P2 | 1u64 | 0u64) + (s2 < bw1 | 1u64 | 0u64)
+      s3 = t3 - P3
+      q3 = s3 - bw2
+      bw3 = (t3 < P3 | 1u64 | 0u64) + (s3 < bw2 | 1u64 | 0u64)
+
+      use_sub = (t4 !< bw3) | 1 | 0
+      m = ct_mask(use_sub)
+      dst.l0 = ct_sel(q0, t0, m)
+      dst.l1 = ct_sel(q1, t1, m)
+      dst.l2 = ct_sel(q2, t2, m)
+      dst.l3 = ct_sel(q3, t3, m)
+
+   fe_to_mont: Fe, Fe => ()
+   fe_to_mont = dst, a =>
+      r2 = Fe(R2_P0, R2_P1, R2_P2, R2_P3)
+      fe_mul(dst, a, r2)
+
+   fe_from_mont: Fe, Fe => ()
+   fe_from_mont = dst, a =>
+      one = Fe(1u64, 0u64, 0u64, 0u64)
+      fe_mul(dst, a, one)
+
+   fe_sqrn: Fe, Int => ()
+   fe_sqrn = x, count =>
+      count @
+         fe_sqr(x, x)
+
+   // Fermat inversion a^(p-2) mod p in Montgomery domain (255 sqr + 12 mul).
+   fe_inv: Fe, Fe, Ws => ()
+   fe_inv = dst, a, ws =>
+      fe_sqr(ws.f2, a)
+      fe_mul(ws.f2, ws.f2, a)
+
+      fe_copy(ws.f4, ws.f2)
+      fe_sqrn(ws.f4, 2)
+      fe_mul(ws.f4, ws.f4, ws.f2)
+
+      fe_copy(ws.f8, ws.f4)
+      fe_sqrn(ws.f8, 4)
+      fe_mul(ws.f8, ws.f8, ws.f4)
+
+      fe_copy(ws.f16, ws.f8)
+      fe_sqrn(ws.f16, 8)
+      fe_mul(ws.f16, ws.f16, ws.f8)
+
+      fe_copy(ws.f32, ws.f16)
+      fe_sqrn(ws.f32, 16)
+      fe_mul(ws.f32, ws.f32, ws.f16)
+
+      fe_copy(dst, ws.f32)
+      fe_sqrn(dst, 32)
+      fe_mul(dst, dst, a)
+      fe_sqrn(dst, 96)
+      fe_sqrn(dst, 32)
+      fe_mul(dst, dst, ws.f32)
+      fe_sqrn(dst, 32)
+      fe_mul(dst, dst, ws.f32)
+      fe_sqrn(dst, 16)
+      fe_mul(dst, dst, ws.f16)
+      fe_sqrn(dst, 8)
+      fe_mul(dst, dst, ws.f8)
+      fe_sqrn(dst, 4)
+      fe_mul(dst, dst, ws.f4)
+      fe_sqrn(dst, 2)
+      fe_mul(dst, dst, ws.f2)
+      fe_sqrn(dst, 2)
+      fe_mul(dst, dst, a)
+
+   // --- 4 x 64-bit Scalar Arithmetic mod n (CIOS Montgomery) ---
+
+   fn_reduce_once: Fe => ()
+   fn_reduce_once = a =>
+      q0 = a.l0 - N0
+      bw0 = a.l0 < N0 | 1u64 | 0u64
+      s1 = a.l1 - N1
+      q1 = s1 - bw0
+      bw1 = (a.l1 < N1 | 1u64 | 0u64) + (s1 < bw0 | 1u64 | 0u64)
+      s2 = a.l2 - N2
+      q2 = s2 - bw1
+      bw2 = (a.l2 < N2 | 1u64 | 0u64) + (s2 < bw1 | 1u64 | 0u64)
+      s3 = a.l3 - N3
+      q3 = s3 - bw2
+      bw3 = (a.l3 < N3 | 1u64 | 0u64) + (s3 < bw2 | 1u64 | 0u64)
+      m = ct_mask(bw3 == 0u64 | 1 | 0)
+      a.l0 = ct_sel(q0, a.l0, m)
+      a.l1 = ct_sel(q1, a.l1, m)
+      a.l2 = ct_sel(q2, a.l2, m)
+      a.l3 = ct_sel(q3, a.l3, m)
+
+   fn_add: Fe, Fe, Fe => ()
+   fn_add = dst, a, b =>
+      r0 = a.l0 + b.l0
+      c0 = r0 < a.l0 | 1u64 | 0u64
+      t1 = a.l1 + b.l1
+      r1 = t1 + c0
+      c1 = (t1 < a.l1 | 1u64 | 0u64) + (r1 < t1 | 1u64 | 0u64)
+      t2 = a.l2 + b.l2
+      r2 = t2 + c1
+      c2 = (t2 < a.l2 | 1u64 | 0u64) + (r2 < t2 | 1u64 | 0u64)
+      t3 = a.l3 + b.l3
+      r3 = t3 + c2
+      carry = (t3 < a.l3 | 1u64 | 0u64) + (r3 < t3 | 1u64 | 0u64)
+
+      q0 = r0 - N0
+      bw0 = r0 < N0 | 1u64 | 0u64
+      s1 = r1 - N1
+      q1 = s1 - bw0
+      bw1 = (r1 < N1 | 1u64 | 0u64) + (s1 < bw0 | 1u64 | 0u64)
+      s2 = r2 - N2
+      q2 = s2 - bw1
+      bw2 = (r2 < N2 | 1u64 | 0u64) + (s2 < bw1 | 1u64 | 0u64)
+      s3 = r3 - N3
+      q3 = s3 - bw2
+      bw3 = (r3 < N3 | 1u64 | 0u64) + (s3 < bw2 | 1u64 | 0u64)
+
+      use_sub = (carry !< bw3) | 1 | 0
+      m = ct_mask(use_sub)
+      dst.l0 = ct_sel(q0, r0, m)
+      dst.l1 = ct_sel(q1, r1, m)
+      dst.l2 = ct_sel(q2, r2, m)
+      dst.l3 = ct_sel(q3, r3, m)
+
+   // 4 x 64-bit CIOS Montgomery multiplication mod n: dst = a * b * R^{-1} mod n
+   fn_mont_mul: Fe, Fe, Fe => ()
+   fn_mont_mul = dst, a, b =>
+      b0 = b.l0
+      b1 = b.l1
+      b2 = b.l2
+      b3 = b.l3
+
+      t0' = 0u64
+      t1' = 0u64
+      t2' = 0u64
+      t3' = 0u64
+      t4' = 0u64
+      t5' = 0u64
+
+      4 @ i =>
+         ai = i
+            [0] a.l0
+            [1] a.l1
+            [2] a.l2
+            | a.l3
+
+         p0 = ai * b0
+         hi0 = %umulh(ai, b0)
+         s0 = t0' + p0
+         c0 = hi0 + (s0 < t0' | 1u64 | 0u64)
+         t0' = s0
+
+         p1 = ai * b1
+         hi1 = %umulh(ai, b1)
+         u1 = t1' + p1
+         s1 = u1 + c0
+         c1 = hi1 + (u1 < t1' | 1u64 | 0u64) + (s1 < u1 | 1u64 | 0u64)
+         t1' = s1
+
+         p2 = ai * b2
+         hi2 = %umulh(ai, b2)
+         u2 = t2' + p2
+         s2 = u2 + c1
+         c2 = hi2 + (u2 < t2' | 1u64 | 0u64) + (s2 < u2 | 1u64 | 0u64)
+         t2' = s2
+
+         p3 = ai * b3
+         hi3 = %umulh(ai, b3)
+         u3 = t3' + p3
+         s3 = u3 + c2
+         c3 = hi3 + (u3 < t3' | 1u64 | 0u64) + (s3 < u3 | 1u64 | 0u64)
+         t3' = s3
+
+         s4 = t4' + c3
+         t5' = s4 < t4' | 1u64 | 0u64
+         t4' = s4
+
+         // Reduction step: u = t0' * N0_INV64 mod 2^64
+         u = t0' * N0_INV64
+         rp0 = u * N0
+         rh0 = %umulh(u, N0)
+         rs0 = t0' + rp0
+         rc0 = rh0 + (rs0 < t0' | 1u64 | 0u64)
+
+         rp1 = u * N1
+         rh1 = %umulh(u, N1)
+         ru1 = t1' + rp1
+         rs1 = ru1 + rc0
+         rc1 = rh1 + (ru1 < t1' | 1u64 | 0u64) + (rs1 < ru1 | 1u64 | 0u64)
+         t0' = rs1
+
+         rp2 = u * N2
+         rh2 = %umulh(u, N2)
+         ru2 = t2' + rp2
+         rs2 = ru2 + rc1
+         rc2 = rh2 + (ru2 < t2' | 1u64 | 0u64) + (rs2 < ru2 | 1u64 | 0u64)
+         t1' = rs2
+
+         rp3 = u * N3
+         rh3 = %umulh(u, N3)
+         ru3 = t3' + rp3
+         rs3 = ru3 + rc2
+         rc3 = rh3 + (ru3 < t3' | 1u64 | 0u64) + (rs3 < ru3 | 1u64 | 0u64)
+         t2' = rs3
+
+         rs4 = t4' + rc3
+         rc4 = rs4 < t4' | 1u64 | 0u64
+         t3' = rs4
+         t4' = t5' + rc4
+         t5' = 0u64
+
+      q0 = t0' - N0
+      bw0 = t0' < N0 | 1u64 | 0u64
+      s1 = t1' - N1
+      q1 = s1 - bw0
+      bw1 = (t1' < N1 | 1u64 | 0u64) + (s1 < bw0 | 1u64 | 0u64)
+      s2 = t2' - N2
+      q2 = s2 - bw1
+      bw2 = (t2' < N2 | 1u64 | 0u64) + (s2 < bw1 | 1u64 | 0u64)
+      s3 = t3' - N3
+      q3 = s3 - bw2
+      bw3 = (t3' < N3 | 1u64 | 0u64) + (s3 < bw2 | 1u64 | 0u64)
+
+      use_sub = (t4' !< bw3) | 1 | 0
+      m = ct_mask(use_sub)
+      dst.l0 = ct_sel(q0, t0', m)
+      dst.l1 = ct_sel(q1, t1', m)
+      dst.l2 = ct_sel(q2, t2', m)
+      dst.l3 = ct_sel(q3, t3', m)
+
+   fn_mul: Fe, Fe, Fe, Ws => ()
+   fn_mul = dst, a, b, ws =>
+      r2 = ws.t0
+      r2.l0 = R2_N0
+      r2.l1 = R2_N1
+      r2.l2 = R2_N2
+      r2.l3 = R2_N3
+      fn_mont_mul(ws.t1, a, r2)
+      fn_mont_mul(dst, ws.t1, b)
+
+   fn_mont_sqrn: Fe, Int => ()
+   fn_mont_sqrn = x, count =>
+      count @
+         fn_mont_mul(x, x, x)
+
+   // Constant-time addition-chain Fermat inversion mod n: dst = a^(n-2) mod n.
+   // n - 2 = 0xFFFFFFFF 00000000 FFFFFFFF FFFFFFFF BCE6FAAD A7179E84 F3B9CAC2 FC63254F
+   // Uses 255 squarings + 46 multiplications (down from 512 multiplications).
+   fn_inv: Fe, Fe, Ws => ()
+   fn_inv = dst, a, ws =>
+      r2 = ws.t0
+      r2.l0 = R2_N0
+      r2.l1 = R2_N1
+      r2.l2 = R2_N2
+      r2.l3 = R2_N3
+      p1 = ws.t1
+      fn_mont_mul(p1, a, r2)
+      // Precompute odd powers p3, p5, p7, p9, p11, p13, p15 in Montgomery domain
+      p2 = ws.t2
+      fn_mont_mul(p2, p1, p1)
+      p3 = ws.t3
+      fn_mont_mul(p3, p2, p1)
+      p5 = ws.t4
+      fn_mont_mul(p5, p3, p2)
+      p7 = ws.x3
+      fn_mont_mul(p7, p5, p2)
+      p9 = ws.y3
+      fn_mont_mul(p9, p7, p2)
+      p11 = ws.z3
+      fn_mont_mul(p11, p9, p2)
+      p13 = ws.f2
+      fn_mont_mul(p13, p11, p2)
+      p15 = ws.f4
+      fn_mont_mul(p15, p13, p2)
+
+      // x32 = a^(2^32 - 1) = 0xFFFFFFFF
+      x8 = ws.f8
+      fe_copy(x8, p15)
+      fn_mont_sqrn(x8, 4)
+      fn_mont_mul(x8, x8, p15)
+      x16 = ws.f16
+      fe_copy(x16, x8)
+      fn_mont_sqrn(x16, 8)
+      fn_mont_mul(x16, x16, x8)
+      x32 = ws.f32
+      fe_copy(x32, x16)
+      fn_mont_sqrn(x32, 16)
+      fn_mont_mul(x32, x32, x16)
+
+      // Top 128 bits: 0xFFFFFFFF 00000000 FFFFFFFF FFFFFFFF
+      acc = ws.t0
+      fe_copy(acc, x32)
+      fn_mont_sqrn(acc, 64)
+      fn_mont_mul(acc, acc, x32)
+      fn_mont_sqrn(acc, 32)
+      fn_mont_mul(acc, acc, x32)
+
+      // Bottom 128 bits: B C E 6 F A A D A 7 1 7 9 E 8 4 F 3 B 9 C A C 2 F C 6 3 2 5 4 F
+      // B (11)
+      fn_mont_sqrn(acc, 4)
+      fn_mont_mul(acc, acc, p11)
+      // C (3 << 2)
+      fn_mont_sqrn(acc, 2)
+      fn_mont_mul(acc, acc, p3)
+      // E (7 << 1): 2 + 3 = 5
+      fn_mont_sqrn(acc, 5)
+      fn_mont_mul(acc, acc, p7)
+      // 6 (3 << 1): 1 + 3 = 4
+      fn_mont_sqrn(acc, 4)
+      fn_mont_mul(acc, acc, p3)
+      // F (15): 1 + 4 = 5
+      fn_mont_sqrn(acc, 5)
+      fn_mont_mul(acc, acc, p15)
+      // A (5 << 1): 0 + 3 = 3
+      fn_mont_sqrn(acc, 3)
+      fn_mont_mul(acc, acc, p5)
+      // A (5 << 1): 1 + 3 = 4
+      fn_mont_sqrn(acc, 4)
+      fn_mont_mul(acc, acc, p5)
+      // D (13): 1 + 4 = 5
+      fn_mont_sqrn(acc, 5)
+      fn_mont_mul(acc, acc, p13)
+      // A (5 << 1): 0 + 3 = 3
+      fn_mont_sqrn(acc, 3)
+      fn_mont_mul(acc, acc, p5)
+      // 7 (7): 1 + 4 = 5
+      fn_mont_sqrn(acc, 5)
+      fn_mont_mul(acc, acc, p7)
+      // 1 (1): 0 + 4 = 4
+      fn_mont_sqrn(acc, 4)
+      fn_mont_mul(acc, acc, p1)
+      // 7 (7): 0 + 4 = 4
+      fn_mont_sqrn(acc, 4)
+      fn_mont_mul(acc, acc, p7)
+      // 9 (9): 0 + 4 = 4
+      fn_mont_sqrn(acc, 4)
+      fn_mont_mul(acc, acc, p9)
+      // E (7 << 1): 0 + 3 = 3
+      fn_mont_sqrn(acc, 3)
+      fn_mont_mul(acc, acc, p7)
+      // 8 (1 << 3): 1 + 1 = 2
+      fn_mont_sqrn(acc, 2)
+      fn_mont_mul(acc, acc, p1)
+      // 4 (1 << 2): 3 + 2 = 5
+      fn_mont_sqrn(acc, 5)
+      fn_mont_mul(acc, acc, p1)
+      // F (15): 2 + 4 = 6
+      fn_mont_sqrn(acc, 6)
+      fn_mont_mul(acc, acc, p15)
+      // 3 (3): 0 + 4 = 4
+      fn_mont_sqrn(acc, 4)
+      fn_mont_mul(acc, acc, p3)
+      // B (11): 0 + 4 = 4
+      fn_mont_sqrn(acc, 4)
+      fn_mont_mul(acc, acc, p11)
+      // 9 (9): 0 + 4 = 4
+      fn_mont_sqrn(acc, 4)
+      fn_mont_mul(acc, acc, p9)
+      // C (3 << 2): 0 + 2 = 2
+      fn_mont_sqrn(acc, 2)
+      fn_mont_mul(acc, acc, p3)
+      // A (5 << 1): 2 + 3 = 5
+      fn_mont_sqrn(acc, 5)
+      fn_mont_mul(acc, acc, p5)
+      // C (3 << 2): 1 + 2 = 3
+      fn_mont_sqrn(acc, 3)
+      fn_mont_mul(acc, acc, p3)
+      // 2 (1 << 1): 2 + 3 = 5
+      fn_mont_sqrn(acc, 5)
+      fn_mont_mul(acc, acc, p1)
+      // F (15): 1 + 4 = 5
+      fn_mont_sqrn(acc, 5)
+      fn_mont_mul(acc, acc, p15)
+      // C (3 << 2): 0 + 2 = 2
+      fn_mont_sqrn(acc, 2)
+      fn_mont_mul(acc, acc, p3)
+      // 6 (3 << 1): 2 + 3 = 5
+      fn_mont_sqrn(acc, 5)
+      fn_mont_mul(acc, acc, p3)
+      // 3 (3): 1 + 4 = 5
+      fn_mont_sqrn(acc, 5)
+      fn_mont_mul(acc, acc, p3)
+      // 2 (1 << 1): 0 + 3 = 3
+      fn_mont_sqrn(acc, 3)
+      fn_mont_mul(acc, acc, p1)
+      // 5 (5): 1 + 4 = 5
+      fn_mont_sqrn(acc, 5)
+      fn_mont_mul(acc, acc, p5)
+      // 4 (1 << 2): 0 + 2 = 2
+      fn_mont_sqrn(acc, 2)
+      fn_mont_mul(acc, acc, p1)
+      // F (15): 2 + 4 = 6
+      fn_mont_sqrn(acc, 6)
+      fn_mont_mul(acc, acc, p15)
+
+      one_fe = ws.t2
+      fe_one(one_fe)
+      fn_mont_mul(dst, acc, one_fe)
+
+   // --- Projective Point Arithmetic (RCB 2015 Complete Formulas, a = -3, Montgomery domain) ---
+
+   pt_inf: () => ProjPt
+   pt_inf = !=>
+      x = fe_new!
+      y = fe_new!
+      fe_mont_one(y)
+      z = fe_new!
+      ProjPt(x, y, z)
+
+   pt_generator: () => ProjPt
+   pt_generator = !=>
+      gx = Fe(GXM0, GXM1, GXM2, GXM3)
+      gy = Fe(GYM0, GYM1, GYM2, GYM3)
+      gz = fe_new!
+      fe_mont_one(gz)
+      ProjPt(gx, gy, gz)
+
+   pt_copy: ProjPt, ProjPt => ()
+   pt_copy = d, s =>
+      fe_copy(d.x, s.x)
+      fe_copy(d.y, s.y)
+      fe_copy(d.z, s.z)
+
+   pt_cselect: ProjPt, ProjPt, ProjPt, Int => ()
+   pt_cselect = d, a, b, cond =>
+      fe_cselect(d.x, a.x, b.x, cond)
+      fe_cselect(d.y, a.y, b.y, cond)
+      fe_cselect(d.z, a.z, b.z, cond)
+
+   pt_is_inf: ProjPt => Int
+   pt_is_inf = p =>
+      fe_is_zero(p.z)
+
+   make_ws: () => Ws
+   make_ws = !=>
+      Ws(
+         Fe(BM_P0, BM_P1, BM_P2, BM_P3),
+         fe_new!, fe_new!, fe_new!, fe_new!, fe_new!,
+         fe_new!, fe_new!, fe_new!,
+         fe_new!, fe_new!, fe_new!, fe_new!, fe_new!,
+         pt_inf!
+      )
+
+   // Complete projective point addition (RCB 2015 Algorithm 4, a = -3).
+   pt_add: ProjPt, ProjPt, ProjPt, Ws => ()
+   pt_add = dst, p, q, ws =>
+      t0 = ws.t0
+      t1 = ws.t1
+      t2 = ws.t2
+      t3 = ws.t3
+      t4 = ws.t4
+      x3 = ws.x3
+      y3 = ws.y3
+      z3 = ws.z3
+      b = ws.b_fe
+
+      fe_mul(t0, p.x, q.x)
+      fe_mul(t1, p.y, q.y)
+      fe_mul(t2, p.z, q.z)
+
+      fe_add(t3, p.x, p.y)
+      fe_add(t4, q.x, q.y)
+      fe_mul(t3, t3, t4)
+      fe_add(t4, t0, t1)
+      fe_sub(t3, t3, t4)
+
+      fe_add(t4, p.y, p.z)
+      fe_add(x3, q.y, q.z)
+      fe_mul(t4, t4, x3)
+      fe_add(x3, t1, t2)
+      fe_sub(t4, t4, x3)
+
+      fe_add(x3, p.x, p.z)
+      fe_add(y3, q.x, q.z)
+      fe_mul(x3, x3, y3)
+      fe_add(y3, t0, t2)
+      fe_sub(y3, x3, y3)
+
+      fe_mul(z3, b, t2)
+      fe_sub(x3, y3, z3)
+      fe_add(z3, x3, x3)
+      fe_add(x3, x3, z3)
+      fe_sub(z3, t1, x3)
+      fe_add(x3, t1, x3)
+
+      fe_mul(y3, b, y3)
+      fe_add(t1, t2, t2)
+      fe_add(t2, t1, t2)
+      fe_sub(y3, y3, t2)
+      fe_sub(y3, y3, t0)
+      fe_add(t1, y3, y3)
+      fe_add(y3, t1, y3)
+
+      fe_add(t1, t0, t0)
+      fe_add(t0, t1, t0)
+      fe_sub(t0, t0, t2)
+
+      fe_mul(t1, t4, y3)
+      fe_mul(t2, t0, y3)
+      fe_mul(y3, x3, z3)
+      fe_add(y3, y3, t2)
+      fe_mul(x3, t3, x3)
+      fe_sub(x3, x3, t1)
+      fe_mul(z3, t4, z3)
+      fe_mul(t1, t3, t0)
+      fe_add(z3, z3, t1)
+
+      fe_copy(dst.x, x3)
+      fe_copy(dst.y, y3)
+      fe_copy(dst.z, z3)
+
+   // Complete projective point doubling (RCB 2015 Algorithm 6, a = -3).
+   pt_double: ProjPt, ProjPt, Ws => ()
+   pt_double = dst, p, ws =>
+      t0 = ws.t0
+      t1 = ws.t1
+      t2 = ws.t2
+      t3 = ws.t3
+      x3 = ws.x3
+      y3 = ws.y3
+      z3 = ws.z3
+      b = ws.b_fe
+
+      fe_sqr(t0, p.x)
+      fe_sqr(t1, p.y)
+      fe_sqr(t2, p.z)
+      fe_mul(t3, p.x, p.y)
+      fe_add(t3, t3, t3)
+      fe_mul(z3, p.x, p.z)
+      fe_add(z3, z3, z3)
+      fe_mul(y3, b, t2)
+      fe_sub(y3, y3, z3)
+      fe_add(x3, y3, y3)
+      fe_add(y3, x3, y3)
+      fe_sub(x3, t1, y3)
+      fe_add(y3, t1, y3)
+      fe_mul(y3, x3, y3)
+      fe_mul(x3, x3, t3)
+      fe_add(t3, t2, t2)
+      fe_add(t2, t2, t3)
+      fe_mul(z3, b, z3)
+      fe_sub(z3, z3, t2)
+      fe_sub(z3, z3, t0)
+      fe_add(t3, z3, z3)
+      fe_add(z3, z3, t3)
+      fe_add(t3, t0, t0)
+      fe_add(t0, t3, t0)
+      fe_sub(t0, t0, t2)
+      fe_mul(t0, t0, z3)
+      fe_add(y3, y3, t0)
+      fe_mul(t0, p.y, p.z)
+      fe_add(t0, t0, t0)
+      fe_mul(z3, t0, z3)
+      fe_sub(x3, x3, z3)
+      fe_mul(z3, t0, t1)
+      fe_add(z3, z3, z3)
+      fe_add(z3, z3, z3)
+
+      fe_copy(dst.x, x3)
+      fe_copy(dst.y, y3)
+      fe_copy(dst.z, z3)
+
+   // Complete mixed projective + affine point addition (RCB 2015 Algorithm 5, a = -3, Z2 = 1).
+   // 11 fe_mul (down from 14 in projective+projective pt_add).
+   pt_add_mixed: ProjPt, ProjPt, AffPt, Ws => ()
+   pt_add_mixed = dst, p, q, ws =>
+      t0 = ws.t0
+      t1 = ws.t1
+      t2 = ws.t2
+      t3 = ws.t3
+      t4 = ws.t4
+      x3 = ws.x3
+      y3 = ws.y3
+      z3 = ws.z3
+      b = ws.b_fe
+
+      fe_mul(t0, p.x, q.x)
+      fe_mul(t1, p.y, q.y)
+      fe_add(t3, q.x, q.y)
+      fe_add(t4, p.x, p.y)
+      fe_mul(t3, t3, t4)
+      fe_add(t4, t0, t1)
+      fe_sub(t3, t3, t4)
+      fe_mul(t4, q.y, p.z)
+      fe_add(t4, t4, p.y)
+      fe_mul(y3, q.x, p.z)
+      fe_add(y3, y3, p.x)
+      fe_mul(z3, b, p.z)
+      fe_sub(x3, y3, z3)
+      fe_add(z3, x3, x3)
+      fe_add(x3, x3, z3)
+      fe_sub(z3, t1, x3)
+      fe_add(x3, t1, x3)
+      fe_mul(y3, b, y3)
+      fe_add(t1, p.z, p.z)
+      fe_add(t2, t1, p.z)
+      fe_sub(y3, y3, t2)
+      fe_sub(y3, y3, t0)
+      fe_add(t1, y3, y3)
+      fe_add(y3, t1, y3)
+      fe_add(t1, t0, t0)
+      fe_add(t0, t1, t0)
+      fe_sub(t0, t0, t2)
+      fe_mul(t1, t4, y3)
+      fe_mul(t2, t0, y3)
+      fe_mul(y3, x3, z3)
+      fe_add(y3, y3, t2)
+      fe_mul(x3, t3, x3)
+      fe_sub(x3, x3, t1)
+      fe_mul(z3, t4, z3)
+      fe_mul(t1, t3, t0)
+      fe_add(z3, z3, t1)
+
+      fe_copy(dst.x, x3)
+      fe_copy(dst.y, y3)
+      fe_copy(dst.z, z3)
+
+   // Lazily builds and caches the 52-window x 16-entry affine generator table in global arena.
+   // Uses Montgomery's batch inversion trick (1 fe_inv total for all 832 points).
+   ensure_g_comb: () => ()
+   ensure_g_comb = !=>
+      ?g_comb > 0 | --|
+      prev = mem::set_global!
+      ws = make_ws!
+      base = pt_generator!
+      pts = ProjPt{}()
+      52 @ w =>
+         p1 = pt_inf!
+         pt_copy(p1, base)
+         pts += p1
+         cur = pt_inf!
+         pt_copy(cur, base)
+         15 @
+            nxt = pt_inf!
+            pt_add(nxt, cur, base, ws)
+            pts += nxt
+            pt_copy(cur, nxt)
+         // Advance base by 2^5 = 32 for the next 5-bit window
+         w < 51
+            |
+               5 @
+                  pt_double(base, base, ws)
+
+      // Batch-invert all 832 Z coordinates in Montgomery domain (1 fe_inv total)
+      npts = ?pts
+      prods = Fe{}()
+      acc = fe_new!
+      fe_mont_one(acc)
+      npts @ i =>
+         pt = pts(i) | _ | --^
+         fe_mul(ws.t0, acc, pt.z)
+         p_i = fe_new!
+         fe_copy(p_i, ws.t0)
+         prods += p_i
+         fe_copy(acc, ws.t0)
+      inv_acc = fe_new!
+      fe_inv(inv_acc, acc, ws)
+      z_invs = Fe{}()
+      npts @
+         z_invs += fe_new!
+      npts @ rev =>
+         i = npts - 1 - rev
+         pt = pts(i) | _ | --^
+         zi = z_invs(i) | _ | --^
+         i == 0
+            | fe_copy(zi, inv_acc)
+            |
+               prev_p = prods(i - 1) | _ | --^
+               fe_mul(zi, inv_acc, prev_p)
+               fe_mul(ws.t0, inv_acc, pt.z)
+               fe_copy(inv_acc, ws.t0)
+
+      npts @ i =>
+         pt = pts(i) | _ | --^
+         zi = z_invs(i) | _ | --^
+         ax = fe_new!
+         ay = fe_new!
+         fe_mul(ax, pt.x, zi)
+         fe_mul(ay, pt.y, zi)
+         g_comb += AffPt(ax, ay)
+      mem::set_current(prev)
+
+   // Extract 5-bit unsigned slice at bit offset `bit_pos` from 4 x 64-bit scalar `k`.
+   scalar_bits5: Fe, Int => Int
+   scalar_bits5 = k, bit_pos =>
+      limb = bit_pos / 64
+      sh = bit_pos % 64
+      lo_w = limb
+         [0] k.l0
+         [1] k.l1
+         [2] k.l2
+         [3] k.l3
+         | 0u64
+      hi_w = limb
+         [0] k.l1
+         [1] k.l2
+         [2] k.l3
+         | 0u64
+      v = sh !> 59
+         | (lo_w .>. u64(sh))
+         | ((lo_w .>. u64(sh)) .|. (hi_w .<. u64(64 - sh)))
+      Int(v .&. 31u64)
+
+   // Zero-doubling constant-time fixed-base scalar multiplication: dst = k * G.
+   // Uses 52 signed 5-bit windows with affine table lookup and complete mixed addition.
+   scalar_mul_g: ProjPt, Fe, Ws => ()
+   scalar_mul_g = dst, k, ws =>
+      ensure_g_comb!
+      fe_zero(dst.x)
+      fe_mont_one(dst.y)
+      fe_zero(dst.z)
+      sel = AffPt(fe_new!, fe_new!)
+      neg_y = ws.f2
+      sum = ws.tmp_pt
+      carry' = 0
+      52 @ w =>
+         raw = scalar_bits5(k, w * 5)
+         v = raw + carry'
+         carry' = (v + 16) .>. 5
+         d = v - (carry' .<. 5)
+         is_neg = d < 0 | 1 | 0
+         abs_d = is_neg == 1 | (0 - d) | d
+         is_zero = abs_d == 0 | 1 | 0
+         fe_zero(sel.x)
+         fe_zero(sel.y)
+         base_idx = w * 16
+         16 @ j =>
+            entry = g_comb(base_idx + j) | _ | --^
+            eq = (j + 1) == abs_d | 1 | 0
+            fe_cselect(sel.x, entry.x, sel.x, eq)
+            fe_cselect(sel.y, entry.y, sel.y, eq)
+         fe_neg(neg_y, sel.y)
+         fe_cselect(sel.y, neg_y, sel.y, is_neg)
+         pt_add_mixed(sum, dst, sel, ws)
+         pt_cselect(dst, dst, sum, is_zero)
+
+   // Constant-time 4-bit fixed-window variable-base scalar multiplication: dst = k * base.
+   scalar_mul_var: ProjPt, ProjPt, Fe, Ws => ()
+   scalar_mul_var = dst, base, k, ws =>
+      tbl = ProjPt{}()
+      tbl += pt_inf!
+      p1 = pt_inf!
+      pt_copy(p1, base)
+      tbl += p1
+      2..16 @ i =>
+         prev_pt = tbl(i - 1) | _ | --|
+         nxt = pt_inf!
+         pt_add(nxt, prev_pt, base, ws)
+         tbl += nxt
+
+      fe_zero(dst.x)
+      fe_mont_one(dst.y)
+      fe_zero(dst.z)
+      sel = ws.tmp_pt
+
+      64 @ iter =>
+         nib_idx = 63 - iter
+         limb_i = nib_idx / 16
+         sh = u64((nib_idx % 16) * 4)
+         kw = limb_i
+            [0] k.l0
+            [1] k.l1
+            [2] k.l2
+            | k.l3
+         nib = Int((kw .>. sh) .&. 0xFu64)
+         iter > 0
+            |
+               pt_double(dst, dst, ws)
+               pt_double(dst, dst, ws)
+               pt_double(dst, dst, ws)
+               pt_double(dst, dst, ws)
+         fe_zero(sel.x)
+         fe_mont_one(sel.y)
+         fe_zero(sel.z)
+         16 @ j =>
+            entry = tbl(j) | _ | --^
+            eq = j == nib | 1 | 0
+            pt_cselect(sel, entry, sel, eq)
+         pt_add(dst, dst, sel, ws)
+
+   // Converts Montgomery projective point to standard affine (ax, ay).
+   to_affine: Fe, Fe, ProjPt, Ws => ()
+   to_affine = ax, ay, pt, ws =>
+      zinv = ws.x3
+      fe_inv(zinv, pt.z, ws)
+      fe_mul(ws.t0, pt.x, zinv)
+      fe_mul(ws.t1, pt.y, zinv)
+      fe_from_mont(ax, ws.t0)
+      fe_from_mont(ay, ws.t1)
+
+   decode_uncompressed: String, Ws => < ProjPt | >
+   decode_uncompressed = raw, ws =>
+      (?raw != 65 || (raw(0) .&. 0xFF) != 0x04) |-->
+      x_std = fe_from_be_bytes(raw(1..33))
+      y_std = fe_from_be_bytes(raw(33..65))
+      (fe_ge_p(x_std) == 1 || fe_ge_p(y_std) == 1) |-->
+      x = fe_new!
+      y = fe_new!
+      fe_to_mont(x, x_std)
+      fe_to_mont(y, y_std)
+      // Check curve equation in Montgomery domain: y^2 == x^3 - 3x + b (mod p)
+      y2 = ws.t0
+      x2 = ws.t1
+      x3 = ws.t2
+      three_x = ws.t3
+      rhs = ws.t4
+      fe_sqr(y2, y)
+      fe_sqr(x2, x)
+      fe_mul(x3, x2, x)
+      fe_add(three_x, x, x)
+      fe_add(three_x, three_x, x)
+      fe_sub(rhs, x3, three_x)
+      fe_add(rhs, rhs, ws.b_fe)
+      fe_eq(y2, rhs) == 0 |-->
+      z = fe_new!
+      fe_mont_one(z)
+      <+ ProjPt(x, y, z) +>

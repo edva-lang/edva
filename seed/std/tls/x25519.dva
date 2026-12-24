@@ -1,0 +1,1220 @@
+// src/x25519.dva — X25519 key exchange (RFC 7748) & Ed25519 signature verification (RFC 8032).
+// Field arithmetic over GF(2^255 - 19) using 16 x 16-bit signed limbs (TweetNaCl representation).
+
+#use crypto
+#use mem
+#use ./bigint
+
+#public
+   // X25519 scalar multiplication: returns 32-byte shared secret `k * u`.
+   scalarmult: String, String => < String | String >
+   scalarmult = scalar, u_bytes =>
+      (?scalar != 32 || ?u_bytes != 32) | --| <- "x25519: inputs must be 32 bytes" +>
+      x1 = fe5_from_bytes(u_bytes)
+      x2 = fe5_one!
+      z2 = fe5_zero!
+      x3 = fe5_new!
+      fe5_copy(x3, x1)
+      z3 = fe5_one!
+
+      // Reusable ladder temporaries (zero per-step heap allocations)
+      a = fe5_new!
+      aa = fe5_new!
+      b = fe5_new!
+      bb = fe5_new!
+      e = fe5_new!
+      c = fe5_new!
+      d = fe5_new!
+      da = fe5_new!
+      cb = fe5_new!
+      t0 = fe5_new!
+      t1 = fe5_new!
+
+      swap' = 0
+      255 @ iter =>
+         t = 254 - iter
+         byte_idx = t / 8
+         raw_b = scalar(byte_idx) .&. 0xFF
+         kb = byte_idx == 0
+            | (raw_b .&. 248)
+            | (byte_idx == 31 | ((raw_b .&. 127) .|. 64) | raw_b)
+         kt = (kb .>. (t % 8)) .&. 1
+         swap' = swap' .^. kt
+         fe5_cswap(x2, x3, swap')
+         fe5_cswap(z2, z3, swap')
+         swap' = kt
+
+         fe5_add(a, x2, z2)
+         fe5_sq(aa, a)
+         fe5_sub(b, x2, z2)
+         fe5_sq(bb, b)
+         fe5_sub(e, aa, bb)
+         fe5_add(c, x3, z3)
+         fe5_sub(d, x3, z3)
+         fe5_mul(da, d, a)
+         fe5_mul(cb, c, b)
+         fe5_add(t0, da, cb)
+         fe5_sq(x3, t0)
+         fe5_sub(t0, da, cb)
+         fe5_sq(t1, t0)
+         fe5_mul(z3, x1, t1)
+         fe5_mul(x2, aa, bb)
+         fe5_mul_a24(t0, e)
+         fe5_add(t1, aa, t0)
+         fe5_mul(z2, e, t1)
+
+      fe5_cswap(x2, x3, swap')
+      fe5_cswap(z2, z3, swap')
+      fe5_inv(t0, z2, a, aa, b, bb)
+      fe5_mul(t1, x2, t0)
+      out = fe5_to_bytes(t1)
+      // Reject all-zero output (low-order point)
+      all_zero' = 0
+      32 @ i =>
+         all_zero' = all_zero' .|. (out(i) .&. 0xFF)
+      all_zero' == 0 | --| <- "x25519: low-order point rejected" +>
+      <+ out ->
+
+   // Computes the 32-byte X25519 public key from a 32-byte private scalar using a
+   // lazy-cached Ed25519 fixed-base Niels table (32 windows x 8 signed entries)
+   // and the birational map u = (Z + Y) / (Z - Y) mod (2^255 - 19).
+   public_key: String => < String | String >
+   public_key = priv =>
+      ?priv != 32 | --| <- "x25519: inputs must be 32 bytes" +>
+      ensure_x25519_base!
+
+      // Clamp scalar per RFC 7748 and recode into 64 signed radix-16 digits in [-8, 8].
+      e = Int{}()
+      32 @ i =>
+         raw = priv(i) .&. 0xFF
+         kb = i == 0
+            | (raw .&. 248)
+            | (i == 31 | ((raw .&. 127) .|. 64) | raw)
+         e += (kb .&. 15)
+         e += ((kb .>. 4) .&. 15)
+      carry' = 0
+      63 @ i =>
+         ei = (e(i) |_| 0) + carry'
+         carry' = (ei + 8) .>. 4
+         e(i) = ei - (carry' .<. 4) !| _
+      e(63) = (e(63) |_| 0) + carry' !| _
+
+      h = Ext5(fe5_zero!, fe5_one!, fe5_one!, fe5_zero!)
+      sel = Niels5(fe5_one!, fe5_one!, fe5_zero!)
+      neg_xy = fe5_new!
+      t0 = fe5_new!
+      t1 = fe5_new!
+      t2 = fe5_new!
+      t3 = fe5_new!
+      t4 = fe5_new!
+      t5 = fe5_new!
+      t6 = fe5_new!
+      t7 = fe5_new!
+
+      // Pass 1: odd nibbles (weight 16 * 256^i)
+      32 @ i =>
+         d = e(2 * i + 1) |_| 0
+         niels5_select(sel, i, d, neg_xy)
+         ext5_madd(h, h, sel, t0, t1, t2, t3, t4, t5, t6, t7)
+
+      // Multiply accumulated odd nibbles by 16 via 4 doublings
+      ext5_dbl(h, h, t0, t1, t2, t3, t4, t5, t6, t7)
+      ext5_dbl(h, h, t0, t1, t2, t3, t4, t5, t6, t7)
+      ext5_dbl(h, h, t0, t1, t2, t3, t4, t5, t6, t7)
+      ext5_dbl(h, h, t0, t1, t2, t3, t4, t5, t6, t7)
+
+      // Pass 2: even nibbles (weight 256^i)
+      32 @ i =>
+         d = e(2 * i) |_| 0
+         niels5_select(sel, i, d, neg_xy)
+         ext5_madd(h, h, sel, t0, t1, t2, t3, t4, t5, t6, t7)
+
+      // Birational map from Edwards (Y, Z) to Montgomery u = (Z + Y) / (Z - Y)
+      fe5_add(t0, h.z, h.y)
+      fe5_sub(t1, h.z, h.y)
+      fe5_inv(t2, t1, t3, t4, t5, t6)
+      fe5_mul(t3, t0, t2)
+      out = fe5_to_bytes(t3)
+      all_zero' = 0
+      32 @ i =>
+         all_zero' = all_zero' .|. (out(i) .&. 0xFF)
+      all_zero' == 0 | --| <- "x25519: low-order point rejected" +>
+      <+ out ->
+
+   // Ed25519 signature verification (RFC 8032 Section 5.1.7).
+   // `pub_key`: 32 bytes, `msg`: arbitrary bytes, `sig`: 64 bytes.
+   ed25519_verify: String, String, String => <>
+   ed25519_verify = pub_key, msg, sig =>
+      (?pub_key != 32 || ?sig != 64) |->
+      r_bytes = sig(0..32)
+      s_bytes = sig(32..64)
+
+      // Check s < L
+      s_int = le_to_bigint(s_bytes)
+      l_int = ed25519_order!
+      bigint::ge(s_int, l_int) |->
+
+      // Decode public key A and R
+      a_pt = ed_decode_point(pub_key) | _ |->
+      r_pt = ed_decode_point(r_bytes) | _ |->
+
+      // h = SHA-512(R || A || M) mod L
+      h_in = {64 + ?msg}
+      h_in += r_bytes
+      h_in += pub_key
+      h_in += msg
+      h_digest = crypto::sha512_bytes(+h_in)
+      h_int = bigint::mod(le_to_bigint(h_digest), l_int)
+
+      // Check [s]B == R + [h]A
+      lhs = ed_scalar_mul(ed_base_point!, s_int)
+      rhs = ed_point_add(r_pt, ed_scalar_mul(a_pt, h_int))
+      crypto::ct_eq(ed_encode_point(lhs), ed_encode_point(rhs))
+
+#private
+
+   // --- Fast Fixed-Width GF(2^255 - 19) (5 x 51-bit limbs using %umulh, zero-alloc in-place ops) ---
+
+   #type Fe5 (f0: u64, f1: u64, f2: u64, f3: u64, f4: u64)
+
+   M51: u64
+   M51 = 0x7FFFFFFFFFFFFu64
+
+   // 2 * (2^255 - 19) and 4 * (2^255 - 19) in 5 x 51-bit limbs
+   P0_2_51: u64
+   P0_2_51 = 0xFFFFFFFFFFFDAu64
+   P1_2_51: u64
+   P1_2_51 = 0xFFFFFFFFFFFFEu64
+   P0_4_51: u64
+   P0_4_51 = 0x1FFFFFFFFFFFB4u64
+   P1_4_51: u64
+   P1_4_51 = 0x1FFFFFFFFFFFFCu64
+
+   #type Niels5 (ypx: Fe5, ymx: Fe5, xy2d: Fe5)
+   #type Ext5 (x: Fe5, y: Fe5, z: Fe5, t: Fe5)
+
+   // Module-cached Ed25519 basepoint table: 32 windows x 8 signed Niels points (j * 256^i * B).
+   g_x25519_base = Niels5{}()
+
+   fe5_new: () => Fe5
+   fe5_new = !=>
+      Fe5(0u64, 0u64, 0u64, 0u64, 0u64)
+
+   fe5_zero: () => Fe5
+   fe5_zero = !=>
+      Fe5(0u64, 0u64, 0u64, 0u64, 0u64)
+
+   fe5_one: () => Fe5
+   fe5_one = !=>
+      Fe5(1u64, 0u64, 0u64, 0u64, 0u64)
+
+   fe5_copy: Fe5, Fe5 => ()
+   fe5_copy = d, s =>
+      d.f0 = s.f0
+      d.f1 = s.f1
+      d.f2 = s.f2
+      d.f3 = s.f3
+      d.f4 = s.f4
+
+   cswap_u64: u64, u64, u64 => (u64, u64)
+   cswap_u64 = a, b, mask =>
+      t = mask .&. (a .^. b)
+      (a .^. t, b .^. t)
+
+   fe5_cswap: Fe5, Fe5, Int => ()
+   fe5_cswap = p, q, b =>
+      m = 0u64 - u64(b)
+      (p0, q0) = cswap_u64(p.f0, q.f0, m)
+      p.f0 = p0
+      q.f0 = q0
+      (p1, q1) = cswap_u64(p.f1, q.f1, m)
+      p.f1 = p1
+      q.f1 = q1
+      (p2, q2) = cswap_u64(p.f2, q.f2, m)
+      p.f2 = p2
+      q.f2 = q2
+      (p3, q3) = cswap_u64(p.f3, q.f3, m)
+      p.f3 = p3
+      q.f3 = q3
+      (p4, q4) = cswap_u64(p.f4, q.f4, m)
+      p.f4 = p4
+      q.f4 = q4
+
+   fe5_add: Fe5, Fe5, Fe5 => ()
+   fe5_add = dst, a, b =>
+      dst.f0 = a.f0 + b.f0
+      dst.f1 = a.f1 + b.f1
+      dst.f2 = a.f2 + b.f2
+      dst.f3 = a.f3 + b.f3
+      dst.f4 = a.f4 + b.f4
+
+   fe5_sub: Fe5, Fe5, Fe5 => ()
+   fe5_sub = dst, a, b =>
+      dst.f0 = a.f0 + P0_2_51 - b.f0
+      dst.f1 = a.f1 + P1_2_51 - b.f1
+      dst.f2 = a.f2 + P1_2_51 - b.f2
+      dst.f3 = a.f3 + P1_2_51 - b.f3
+      dst.f4 = a.f4 + P1_2_51 - b.f4
+
+   fe5_sub4: Fe5, Fe5, Fe5 => ()
+   fe5_sub4 = dst, a, b =>
+      dst.f0 = a.f0 + P0_4_51 - b.f0
+      dst.f1 = a.f1 + P1_4_51 - b.f1
+      dst.f2 = a.f2 + P1_4_51 - b.f2
+      dst.f3 = a.f3 + P1_4_51 - b.f3
+      dst.f4 = a.f4 + P1_4_51 - b.f4
+
+   fe5_neg: Fe5, Fe5 => ()
+   fe5_neg = dst, a =>
+      dst.f0 = P0_2_51 - a.f0
+      dst.f1 = P1_2_51 - a.f1
+      dst.f2 = P1_2_51 - a.f2
+      dst.f3 = P1_2_51 - a.f3
+      dst.f4 = P1_2_51 - a.f4
+
+   ct_sel_u64: u64, u64, u64 => u64
+   ct_sel_u64 = a, b, m =>
+      t = (a .^. b) .&. m
+      b .^. t
+
+   fe5_cselect: Fe5, Fe5, Fe5, Int => ()
+   fe5_cselect = dst, a, b, cond =>
+      m = 0u64 - u64(cond)
+      dst.f0 = ct_sel_u64(a.f0, b.f0, m)
+      dst.f1 = ct_sel_u64(a.f1, b.f1, m)
+      dst.f2 = ct_sel_u64(a.f2, b.f2, m)
+      dst.f3 = ct_sel_u64(a.f3, b.f3, m)
+      dst.f4 = ct_sel_u64(a.f4, b.f4, m)
+
+   // Complete extended twisted Edwards mixed addition (Ref10 ge_madd, 7 fe5_mul).
+   ext5_madd: Ext5, Ext5, Niels5, Fe5, Fe5, Fe5, Fe5, Fe5, Fe5, Fe5, Fe5 => ()
+   ext5_madd = dst, p, q, a, b, c, d, e, f, g, h =>
+      fe5_sub(e, p.y, p.x)
+      fe5_mul(a, e, q.ymx)
+      fe5_add(f, p.y, p.x)
+      fe5_mul(b, f, q.ypx)
+      fe5_mul(c, p.t, q.xy2d)
+      fe5_add(d, p.z, p.z)
+      fe5_sub(e, b, a)
+      fe5_sub(f, d, c)
+      fe5_add(g, d, c)
+      fe5_add(h, b, a)
+      fe5_mul(dst.x, e, f)
+      fe5_mul(dst.y, g, h)
+      fe5_mul(dst.t, e, h)
+      fe5_mul(dst.z, f, g)
+
+   // Extended twisted Edwards doubling (Ref10 ge_p2_dbl + p1p1_to_p3, 4 fe5_sq + 4 fe5_mul).
+   ext5_dbl: Ext5, Ext5, Fe5, Fe5, Fe5, Fe5, Fe5, Fe5, Fe5, Fe5 => ()
+   ext5_dbl = dst, p, xx, yy, b2, aa, g, h, e, f =>
+      fe5_sq(xx, p.x)
+      fe5_sq(yy, p.y)
+      fe5_sq(b2, p.z)
+      fe5_add(b2, b2, b2)
+      fe5_add(aa, p.x, p.y)
+      fe5_sq(aa, aa)
+      fe5_add(g, yy, xx)
+      fe5_sub(h, yy, xx)
+      fe5_sub4(e, aa, g)
+      fe5_sub4(f, b2, h)
+      fe5_mul(dst.x, e, f)
+      fe5_mul(dst.y, g, h)
+      fe5_mul(dst.z, h, f)
+      fe5_mul(dst.t, e, g)
+
+   // General extended twisted Edwards addition (used only for one-time table init).
+   ext5_add: Ext5, Ext5, Ext5, Fe5, Fe5, Fe5, Fe5, Fe5, Fe5, Fe5, Fe5, Fe5 => ()
+   ext5_add = dst, p, q, k2d, a, b, c, d, e, f, g, h =>
+      fe5_sub(e, p.y, p.x)
+      fe5_sub(f, q.y, q.x)
+      fe5_mul(a, e, f)
+      fe5_add(e, p.y, p.x)
+      fe5_add(f, q.y, q.x)
+      fe5_mul(b, e, f)
+      fe5_mul(e, p.t, q.t)
+      fe5_mul(c, e, k2d)
+      fe5_mul(e, p.z, q.z)
+      fe5_add(d, e, e)
+      fe5_sub(e, b, a)
+      fe5_sub(f, d, c)
+      fe5_add(g, d, c)
+      fe5_add(h, b, a)
+      fe5_mul(dst.x, e, f)
+      fe5_mul(dst.y, g, h)
+      fe5_mul(dst.t, e, h)
+      fe5_mul(dst.z, f, g)
+
+   // Constant-time lookup of signed digit `d` in [-8, 8] from window `win` (0..31).
+   niels5_select: Niels5, Int, Int, Fe5 => ()
+   niels5_select = dst, win, d, neg_xy =>
+      is_neg = d < 0 | 1 | 0
+      abs_d = is_neg == 1 | (0 - d) | d
+      // Start with identity Niels5(1, 1, 0)
+      dst.ypx.f0 = 1u64
+      dst.ypx.f1 = 0u64
+      dst.ypx.f2 = 0u64
+      dst.ypx.f3 = 0u64
+      dst.ypx.f4 = 0u64
+      dst.ymx.f0 = 1u64
+      dst.ymx.f1 = 0u64
+      dst.ymx.f2 = 0u64
+      dst.ymx.f3 = 0u64
+      dst.ymx.f4 = 0u64
+      dst.xy2d.f0 = 0u64
+      dst.xy2d.f1 = 0u64
+      dst.xy2d.f2 = 0u64
+      dst.xy2d.f3 = 0u64
+      dst.xy2d.f4 = 0u64
+      base_idx = win * 8
+      8 @ j =>
+         entry = g_x25519_base(base_idx + j) | _ | --^
+         eq = (j + 1) == abs_d | 1 | 0
+         fe5_cselect(dst.ypx, entry.ypx, dst.ypx, eq)
+         fe5_cselect(dst.ymx, entry.ymx, dst.ymx, eq)
+         fe5_cselect(dst.xy2d, entry.xy2d, dst.xy2d, eq)
+      // Negate Niels point if is_neg == 1: swap(ypx, ymx), xy2d = -xy2d
+      fe5_cswap(dst.ypx, dst.ymx, is_neg)
+      fe5_neg(neg_xy, dst.xy2d)
+      fe5_cselect(dst.xy2d, neg_xy, dst.xy2d, is_neg)
+
+   // Lazily builds and caches the 32 x 8 Ed25519 Niels basepoint table in global arena.
+   ensure_x25519_base: () => ()
+   ensure_x25519_base = !=>
+      ?g_x25519_base > 0 | --|
+      prev = mem::set_global!
+      // 2 * d mod p
+      d_b = {32}
+      d_b += (0xa3, 0x78, 0x59, 0x13, 0xca, 0x4d, 0xeb, 0x75)
+      d_b += (0xab, 0xd8, 0x41, 0x41, 0x4d, 0x0a, 0x70, 0x00)
+      d_b += (0x98, 0xe8, 0x79, 0x77, 0x79, 0x40, 0xc7, 0x8c)
+      d_b += (0x73, 0xfe, 0x6f, 0x2b, 0xee, 0x6c, 0x03, 0x52)
+      d_fe = fe5_from_bytes(+d_b)
+      k2d = fe5_new!
+      fe5_add(k2d, d_fe, d_fe)
+
+      bx_b = {32}
+      bx_b += (0x1a, 0xd5, 0x25, 0x8f, 0x60, 0x2d, 0x56, 0xc9)
+      bx_b += (0xb2, 0xa7, 0x25, 0x95, 0x60, 0xc7, 0x2c, 0x69)
+      bx_b += (0x5c, 0xdc, 0xd6, 0xfd, 0x31, 0xe2, 0xa4, 0xc0)
+      bx_b += (0xfe, 0x53, 0x6e, 0xcd, 0xd3, 0x36, 0x69, 0x21)
+      by_b = {32}
+      by_b += (0x58, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66)
+      by_b += (0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66)
+      by_b += (0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66)
+      by_b += (0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66)
+      bx = fe5_from_bytes(+bx_b)
+      by = fe5_from_bytes(+by_b)
+      bt = fe5_new!
+      fe5_mul(bt, bx, by)
+      base = Ext5(bx, by, fe5_one!, bt)
+
+      t0 = fe5_new!
+      t1 = fe5_new!
+      t2 = fe5_new!
+      t3 = fe5_new!
+      t4 = fe5_new!
+      t5 = fe5_new!
+      t6 = fe5_new!
+      t7 = fe5_new!
+
+      // Build all 256 extended points j * 256^i * B
+      pts = Ext5{}()
+      32 @ w =>
+         p1 = Ext5(fe5_new!, fe5_new!, fe5_new!, fe5_new!)
+         fe5_copy(p1.x, base.x)
+         fe5_copy(p1.y, base.y)
+         fe5_copy(p1.z, base.z)
+         fe5_copy(p1.t, base.t)
+         pts += p1
+         cur = Ext5(fe5_new!, fe5_new!, fe5_new!, fe5_new!)
+         fe5_copy(cur.x, base.x)
+         fe5_copy(cur.y, base.y)
+         fe5_copy(cur.z, base.z)
+         fe5_copy(cur.t, base.t)
+         7 @
+            nxt = Ext5(fe5_new!, fe5_new!, fe5_new!, fe5_new!)
+            ext5_add(nxt, cur, base, k2d, t0, t1, t2, t3, t4, t5, t6, t7)
+            pts += nxt
+            fe5_copy(cur.x, nxt.x)
+            fe5_copy(cur.y, nxt.y)
+            fe5_copy(cur.z, nxt.z)
+            fe5_copy(cur.t, nxt.t)
+         // Advance base by 256 = 2^8
+         w < 31
+            |
+               8 @
+                  ext5_dbl(base, base, t0, t1, t2, t3, t4, t5, t6, t7)
+
+      // Batch-invert all 256 Z coordinates via Montgomery's trick (1 fe5_inv total)
+      npts = ?pts
+      prods = Fe5{}()
+      acc = fe5_one!
+      npts @ i =>
+         pt = pts(i) | _ | --^
+         fe5_mul(t0, acc, pt.z)
+         p_i = fe5_new!
+         fe5_copy(p_i, t0)
+         prods += p_i
+         fe5_copy(acc, t0)
+      inv_acc = fe5_new!
+      fe5_inv(inv_acc, acc, t0, t1, t2, t3)
+      z_invs = Fe5{}()
+      npts @
+         z_invs += fe5_new!
+      npts @ rev =>
+         i = npts - 1 - rev
+         pt = pts(i) | _ | --^
+         zi = z_invs(i) | _ | --^
+         i == 0
+            | fe5_copy(zi, inv_acc)
+            |
+               prev_p = prods(i - 1) | _ | --^
+               fe5_mul(zi, inv_acc, prev_p)
+               fe5_mul(t0, inv_acc, pt.z)
+               fe5_copy(inv_acc, t0)
+
+      // Convert each affine (x, y) to Niels5(y + x, y - x, 2*d*x*y)
+      npts @ i =>
+         pt = pts(i) | _ | --^
+         zi = z_invs(i) | _ | --^
+         ax = fe5_new!
+         ay = fe5_new!
+         fe5_mul(ax, pt.x, zi)
+         fe5_mul(ay, pt.y, zi)
+         ypx = fe5_new!
+         ymx = fe5_new!
+         xy = fe5_new!
+         xy2d = fe5_new!
+         fe5_add(ypx, ay, ax)
+         fe5_sub(ymx, ay, ax)
+         fe5_mul(xy, ax, ay)
+         fe5_mul(xy2d, xy, k2d)
+         g_x25519_base += Niels5(ypx, ymx, xy2d)
+      mem::set_current(prev)
+
+   // 5 x 51-bit widening multiplication (25 %umulh calls) + carry pass.
+   fe5_mul: Fe5, Fe5, Fe5 => ()
+   fe5_mul = dst, f, g =>
+      f0 = f.f0
+      f1 = f.f1
+      f2 = f.f2
+      f3 = f.f3
+      f4 = f.f4
+
+      g0 = g.f0
+      g1 = g.f1
+      g2 = g.f2
+      g3 = g.f3
+      g4 = g.f4
+
+      g1_19 = g1 * 19u64
+      g2_19 = g2 * 19u64
+      g3_19 = g3 * 19u64
+      g4_19 = g4 * 19u64
+
+      // Column 0
+      l0' = f0 * g0
+      h0' = %umulh(f0, g0)
+      p = f1 * g4_19
+      s = l0' + p
+      h0' = h0' + %umulh(f1, g4_19) + (s < l0' | 1u64 | 0u64)
+      l0' = s
+      p1 = f2 * g3_19
+      s1 = l0' + p1
+      h0' = h0' + %umulh(f2, g3_19) + (s1 < l0' | 1u64 | 0u64)
+      l0' = s1
+      p2 = f3 * g2_19
+      s2 = l0' + p2
+      h0' = h0' + %umulh(f3, g2_19) + (s2 < l0' | 1u64 | 0u64)
+      l0' = s2
+      p3 = f4 * g1_19
+      s3 = l0' + p3
+      h0' = h0' + %umulh(f4, g1_19) + (s3 < l0' | 1u64 | 0u64)
+      l0' = s3
+
+      // Column 1
+      l1' = f0 * g1
+      h1' = %umulh(f0, g1)
+      q0 = f1 * g0
+      u0 = l1' + q0
+      h1' = h1' + %umulh(f1, g0) + (u0 < l1' | 1u64 | 0u64)
+      l1' = u0
+      q1 = f2 * g4_19
+      u1 = l1' + q1
+      h1' = h1' + %umulh(f2, g4_19) + (u1 < l1' | 1u64 | 0u64)
+      l1' = u1
+      q2 = f3 * g3_19
+      u2 = l1' + q2
+      h1' = h1' + %umulh(f3, g3_19) + (u2 < l1' | 1u64 | 0u64)
+      l1' = u2
+      q3 = f4 * g2_19
+      u3 = l1' + q3
+      h1' = h1' + %umulh(f4, g2_19) + (u3 < l1' | 1u64 | 0u64)
+      l1' = u3
+
+      // Column 2
+      l2' = f0 * g2
+      h2' = %umulh(f0, g2)
+      v0 = f1 * g1
+      w0 = l2' + v0
+      h2' = h2' + %umulh(f1, g1) + (w0 < l2' | 1u64 | 0u64)
+      l2' = w0
+      v1 = f2 * g0
+      w1 = l2' + v1
+      h2' = h2' + %umulh(f2, g0) + (w1 < l2' | 1u64 | 0u64)
+      l2' = w1
+      v2 = f3 * g4_19
+      w2 = l2' + v2
+      h2' = h2' + %umulh(f3, g4_19) + (w2 < l2' | 1u64 | 0u64)
+      l2' = w2
+      v3 = f4 * g3_19
+      w3 = l2' + v3
+      h2' = h2' + %umulh(f4, g3_19) + (w3 < l2' | 1u64 | 0u64)
+      l2' = w3
+
+      // Column 3
+      l3' = f0 * g3
+      h3' = %umulh(f0, g3)
+      x0 = f1 * g2
+      y0 = l3' + x0
+      h3' = h3' + %umulh(f1, g2) + (y0 < l3' | 1u64 | 0u64)
+      l3' = y0
+      x1 = f2 * g1
+      y1 = l3' + x1
+      h3' = h3' + %umulh(f2, g1) + (y1 < l3' | 1u64 | 0u64)
+      l3' = y1
+      x2 = f3 * g0
+      y2 = l3' + x2
+      h3' = h3' + %umulh(f3, g0) + (y2 < l3' | 1u64 | 0u64)
+      l3' = y2
+      x3 = f4 * g4_19
+      y3 = l3' + x3
+      h3' = h3' + %umulh(f4, g4_19) + (y3 < l3' | 1u64 | 0u64)
+      l3' = y3
+
+      // Column 4
+      l4' = f0 * g4
+      h4' = %umulh(f0, g4)
+      z0 = f1 * g3
+      a0 = l4' + z0
+      h4' = h4' + %umulh(f1, g3) + (a0 < l4' | 1u64 | 0u64)
+      l4' = a0
+      z1 = f2 * g2
+      a1 = l4' + z1
+      h4' = h4' + %umulh(f2, g2) + (a1 < l4' | 1u64 | 0u64)
+      l4' = a1
+      z2 = f3 * g1
+      a2 = l4' + z2
+      h4' = h4' + %umulh(f3, g1) + (a2 < l4' | 1u64 | 0u64)
+      l4' = a2
+      z3 = f4 * g0
+      a3 = l4' + z3
+      h4' = h4' + %umulh(f4, g0) + (a3 < l4' | 1u64 | 0u64)
+      l4' = a3
+
+      // Carry propagation
+      c0 = (l0' .>. 51u64) .|. (h0' .<. 13u64)
+      r0 = l0' .&. M51
+
+      nl1 = l1' + c0
+      nh1 = h1' + (nl1 < l1' | 1u64 | 0u64)
+      c1 = (nl1 .>. 51u64) .|. (nh1 .<. 13u64)
+      r1 = nl1 .&. M51
+
+      nl2 = l2' + c1
+      nh2 = h2' + (nl2 < l2' | 1u64 | 0u64)
+      c2 = (nl2 .>. 51u64) .|. (nh2 .<. 13u64)
+      r2 = nl2 .&. M51
+
+      nl3 = l3' + c2
+      nh3 = h3' + (nl3 < l3' | 1u64 | 0u64)
+      c3 = (nl3 .>. 51u64) .|. (nh3 .<. 13u64)
+      r3 = nl3 .&. M51
+
+      nl4 = l4' + c3
+      nh4 = h4' + (nl4 < l4' | 1u64 | 0u64)
+      c4 = (nl4 .>. 51u64) .|. (nh4 .<. 13u64)
+      r4 = nl4 .&. M51
+
+      r0b = r0 + c4 * 19u64
+      c0b = r0b .>. 51u64
+      f0_v = r0b .&. M51
+      dst.f0 = f0_v
+      dst.f1 = r1 + c0b
+      dst.f2 = r2
+      dst.f3 = r3
+      dst.f4 = r4
+
+   // Dedicated 5 x 51-bit squaring (15 %umulh calls) + carry pass.
+   fe5_sq: Fe5, Fe5 => ()
+   fe5_sq = dst, f =>
+      f0 = f.f0
+      f1 = f.f1
+      f2 = f.f2
+      f3 = f.f3
+      f4 = f.f4
+
+      f0_2 = f0 * 2u64
+      f1_2 = f1 * 2u64
+      f2_2 = f2 * 2u64
+      f3_2 = f3 * 2u64
+
+      f3_19 = f3 * 19u64
+      f4_19 = f4 * 19u64
+
+      // Column 0: f0^2 + 2*f1*f4*19 + 2*f2*f3*19
+      l0' = f0 * f0
+      h0' = %umulh(f0, f0)
+      p0 = f1_2 * f4_19
+      s0 = l0' + p0
+      h0' = h0' + %umulh(f1_2, f4_19) + (s0 < l0' | 1u64 | 0u64)
+      l0' = s0
+      p1 = f2_2 * f3_19
+      s1 = l0' + p1
+      h0' = h0' + %umulh(f2_2, f3_19) + (s1 < l0' | 1u64 | 0u64)
+      l0' = s1
+
+      // Column 1: 2*f0*f1 + 2*f2*f4*19 + f3^2*19
+      l1' = f0_2 * f1
+      h1' = %umulh(f0_2, f1)
+      q0 = f2_2 * f4_19
+      u0 = l1' + q0
+      h1' = h1' + %umulh(f2_2, f4_19) + (u0 < l1' | 1u64 | 0u64)
+      l1' = u0
+      q1 = f3 * f3_19
+      u1 = l1' + q1
+      h1' = h1' + %umulh(f3, f3_19) + (u1 < l1' | 1u64 | 0u64)
+      l1' = u1
+
+      // Column 2: 2*f0*f2 + f1^2 + 2*f3*f4*19
+      l2' = f0_2 * f2
+      h2' = %umulh(f0_2, f2)
+      v0 = f1 * f1
+      w0 = l2' + v0
+      h2' = h2' + %umulh(f1, f1) + (w0 < l2' | 1u64 | 0u64)
+      l2' = w0
+      v1 = f3_2 * f4_19
+      w1 = l2' + v1
+      h2' = h2' + %umulh(f3_2, f4_19) + (w1 < l2' | 1u64 | 0u64)
+      l2' = w1
+
+      // Column 3: 2*f0*f3 + 2*f1*f2 + f4^2*19
+      l3' = f0_2 * f3
+      h3' = %umulh(f0_2, f3)
+      x0 = f1_2 * f2
+      y0 = l3' + x0
+      h3' = h3' + %umulh(f1_2, f2) + (y0 < l3' | 1u64 | 0u64)
+      l3' = y0
+      x1 = f4 * f4_19
+      y1 = l3' + x1
+      h3' = h3' + %umulh(f4, f4_19) + (y1 < l3' | 1u64 | 0u64)
+      l3' = y1
+
+      // Column 4: 2*f0*f4 + 2*f1*f3 + f2^2
+      l4' = f0_2 * f4
+      h4' = %umulh(f0_2, f4)
+      z0 = f1_2 * f3
+      a0 = l4' + z0
+      h4' = h4' + %umulh(f1_2, f3) + (a0 < l4' | 1u64 | 0u64)
+      l4' = a0
+      z1 = f2 * f2
+      a1 = l4' + z1
+      h4' = h4' + %umulh(f2, f2) + (a1 < l4' | 1u64 | 0u64)
+      l4' = a1
+
+      // Carry propagation
+      c0 = (l0' .>. 51u64) .|. (h0' .<. 13u64)
+      r0 = l0' .&. M51
+
+      nl1 = l1' + c0
+      nh1 = h1' + (nl1 < l1' | 1u64 | 0u64)
+      c1 = (nl1 .>. 51u64) .|. (nh1 .<. 13u64)
+      r1 = nl1 .&. M51
+
+      nl2 = l2' + c1
+      nh2 = h2' + (nl2 < l2' | 1u64 | 0u64)
+      c2 = (nl2 .>. 51u64) .|. (nh2 .<. 13u64)
+      r2 = nl2 .&. M51
+
+      nl3 = l3' + c2
+      nh3 = h3' + (nl3 < l3' | 1u64 | 0u64)
+      c3 = (nl3 .>. 51u64) .|. (nh3 .<. 13u64)
+      r3 = nl3 .&. M51
+
+      nl4 = l4' + c3
+      nh4 = h4' + (nl4 < l4' | 1u64 | 0u64)
+      c4 = (nl4 .>. 51u64) .|. (nh4 .<. 13u64)
+      r4 = nl4 .&. M51
+
+      r0b = r0 + c4 * 19u64
+      c0b = r0b .>. 51u64
+      f0_v = r0b .&. M51
+      dst.f0 = f0_v
+      dst.f1 = r1 + c0b
+      dst.f2 = r2
+      dst.f3 = r3
+      dst.f4 = r4
+
+   // Multiply by a24 = 121665 (5 widening multiplies + carry pass)
+   fe5_mul_a24: Fe5, Fe5 => ()
+   fe5_mul_a24 = dst, a =>
+      k = 121665u64
+      l0 = a.f0 * k
+      h0 = %umulh(a.f0, k)
+      c0 = (l0 .>. 51u64) .|. (h0 .<. 13u64)
+      r0 = l0 .&. M51
+
+      l1a = a.f1 * k
+      h1a = %umulh(a.f1, k)
+      l1 = l1a + c0
+      h1 = h1a + (l1 < l1a | 1u64 | 0u64)
+      c1 = (l1 .>. 51u64) .|. (h1 .<. 13u64)
+      r1 = l1 .&. M51
+
+      l2a = a.f2 * k
+      h2a = %umulh(a.f2, k)
+      l2 = l2a + c1
+      h2 = h2a + (l2 < l2a | 1u64 | 0u64)
+      c2 = (l2 .>. 51u64) .|. (h2 .<. 13u64)
+      r2 = l2 .&. M51
+
+      l3a = a.f3 * k
+      h3a = %umulh(a.f3, k)
+      l3 = l3a + c2
+      h3 = h3a + (l3 < l3a | 1u64 | 0u64)
+      c3 = (l3 .>. 51u64) .|. (h3 .<. 13u64)
+      r3 = l3 .&. M51
+
+      l4a = a.f4 * k
+      h4a = %umulh(a.f4, k)
+      l4 = l4a + c3
+      h4 = h4a + (l4 < l4a | 1u64 | 0u64)
+      c4 = (l4 .>. 51u64) .|. (h4 .<. 13u64)
+      r4 = l4 .&. M51
+
+      r0b = r0 + c4 * 19u64
+      c0b = r0b .>. 51u64
+      f0_v = r0b .&. M51
+      dst.f0 = f0_v
+      dst.f1 = r1 + c0b
+      dst.f2 = r2
+      dst.f3 = r3
+      dst.f4 = r4
+
+   fe5_sqrn: Fe5, Int => ()
+   fe5_sqrn = x, count =>
+      count @
+         fe5_sq(x, x)
+
+   // Curve25519 Fermat inversion z^(2^255 - 21) mod p (254 sqr + 11 mul, zero alloc).
+   fe5_inv: Fe5, Fe5, Fe5, Fe5, Fe5, Fe5 => ()
+   fe5_inv = dst, z, t0, t1, t2, t3 =>
+      fe5_sq(t0, z)
+      fe5_sq(t1, t0)
+      fe5_sq(t1, t1)
+      fe5_mul(t1, t1, z)
+      fe5_mul(t0, t1, t0)
+      fe5_sq(t2, t0)
+      fe5_mul(t1, t2, t1)
+      fe5_copy(t2, t1)
+      fe5_sqrn(t2, 5)
+      fe5_mul(t1, t2, t1)
+      fe5_copy(t2, t1)
+      fe5_sqrn(t2, 10)
+      fe5_mul(t2, t2, t1)
+      fe5_copy(t3, t2)
+      fe5_sqrn(t3, 20)
+      fe5_mul(t3, t3, t2)
+      fe5_sqrn(t3, 10)
+      fe5_mul(t1, t3, t1)
+      fe5_copy(t2, t1)
+      fe5_sqrn(t2, 50)
+      fe5_mul(t2, t2, t1)
+      fe5_copy(t3, t2)
+      fe5_sqrn(t3, 100)
+      fe5_mul(t3, t3, t2)
+      fe5_sqrn(t3, 50)
+      fe5_mul(t3, t3, t1)
+      fe5_sqrn(t3, 5)
+      fe5_mul(dst, t3, t0)
+
+   load_le64: String, Int => u64
+   load_le64 = s, o =>
+      b0 = u64(s(o) .&. 0xFF)
+      b1 = u64(s(o + 1) .&. 0xFF) .<. 8u64
+      b2 = u64(s(o + 2) .&. 0xFF) .<. 16u64
+      b3 = u64(s(o + 3) .&. 0xFF) .<. 24u64
+      b4 = u64(s(o + 4) .&. 0xFF) .<. 32u64
+      b5 = u64(s(o + 5) .&. 0xFF) .<. 40u64
+      b6 = u64(s(o + 6) .&. 0xFF) .<. 48u64
+      b7 = u64(s(o + 7) .&. 0xFF) .<. 56u64
+      b0 .|. b1 .|. b2 .|. b3 .|. b4 .|. b5 .|. b6 .|. b7
+
+   fe5_from_bytes: String => Fe5
+   fe5_from_bytes = s =>
+      f0 = load_le64(s, 0) .&. M51
+      f1 = (load_le64(s, 6) .>. 3u64) .&. M51
+      f2 = (load_le64(s, 12) .>. 6u64) .&. M51
+      f3 = (load_le64(s, 19) .>. 1u64) .&. M51
+      f4 = (load_le64(s, 24) .>. 12u64) .&. M51
+      Fe5(f0, f1, f2, f3, f4)
+
+   put_le64: Builder, u64 => ()
+   put_le64 = b, v =>
+      b += Int(v .&. 0xFFu64)
+      b += Int((v .>. 8u64) .&. 0xFFu64)
+      b += Int((v .>. 16u64) .&. 0xFFu64)
+      b += Int((v .>. 24u64) .&. 0xFFu64)
+      b += Int((v .>. 32u64) .&. 0xFFu64)
+      b += Int((v .>. 40u64) .&. 0xFFu64)
+      b += Int((v .>. 48u64) .&. 0xFFu64)
+      b += Int((v .>. 56u64) .&. 0xFFu64)
+
+   // Canonicalize Fe5 mod (2^255 - 19) and encode as 32 little-endian bytes.
+   fe5_to_bytes: Fe5 => String
+   fe5_to_bytes = a =>
+      c0 = a.f0 .>. 51u64
+      h0' = a.f0 .&. M51
+      h1a = a.f1 + c0
+      c1 = h1a .>. 51u64
+      h1' = h1a .&. M51
+      h2a = a.f2 + c1
+      c2 = h2a .>. 51u64
+      h2' = h2a .&. M51
+      h3a = a.f3 + c2
+      c3 = h3a .>. 51u64
+      h3' = h3a .&. M51
+      h4a = a.f4 + c3
+      c4 = h4a .>. 51u64
+      h4' = h4a .&. M51
+      h0b = h0' + c4 * 19u64
+      c0b = h0b .>. 51u64
+      h0' = h0b .&. M51
+      h1' = h1' + c0b
+
+      // Constant-time conditional subtract p = 2^255 - 19: q = (h + 19) >> 255
+      q0 = (h0' + 19u64) .>. 51u64
+      q1 = (h1' + q0) .>. 51u64
+      q2 = (h2' + q1) .>. 51u64
+      q3 = (h3' + q2) .>. 51u64
+      q = (h4' + q3) .>. 51u64
+
+      s0 = h0' + q * 19u64
+      r0 = s0 .&. M51
+      s1 = h1' + (s0 .>. 51u64)
+      r1 = s1 .&. M51
+      s2 = h2' + (s1 .>. 51u64)
+      r2 = s2 .&. M51
+      s3 = h3' + (s2 .>. 51u64)
+      r3 = s3 .&. M51
+      s4 = h4' + (s3 .>. 51u64)
+      r4 = s4 .&. M51
+
+      // Pack 5 x 51-bit limbs into 4 x 64-bit little-endian words
+      w0 = r0 .|. (r1 .<. 51u64)
+      w1 = (r1 .>. 13u64) .|. (r2 .<. 38u64)
+      w2 = (r2 .>. 26u64) .|. (r3 .<. 25u64)
+      w3 = (r3 .>. 39u64) .|. (r4 .<. 12u64)
+      out = {32}
+      put_le64(out, w0)
+      put_le64(out, w1)
+      put_le64(out, w2)
+      put_le64(out, w3)
+      +out
+
+   get_i: Int{}, Int => Int
+   get_i = xs, i =>
+      xs(i) |_| 0
+
+   set_i: Int{}, Int, Int => ()
+   set_i = xs, i, v =>
+      xs(i) = v !| _
+
+   // --- GF(2^255 - 19) Field Elements (16 x 16-bit limbs) ---
+
+   fe_zero: () => Int{}
+   fe_zero = !=>
+      r = Int{}()
+      16 @
+         r += 0
+      r
+
+   fe_one: () => Int{}
+   fe_one = !=>
+      r = fe_zero!
+      set_i(r, 0, 1)
+      r
+
+   fe_copy: Int{} => Int{}
+   fe_copy = a =>
+      r = Int{}()
+      16 @ i =>
+         r += get_i(a, i)
+      r
+
+   fe_from_bytes: String => Int{}
+   fe_from_bytes = s =>
+      r = Int{}()
+      16 @ i =>
+         lo = s(2 * i) .&. 0xFF
+         hi = s(2 * i + 1) .&. 0xFF
+         r += lo .|. (hi .<. 8)
+      set_i(r, 15, get_i(r, 15) .&. 0x7FFF)
+      r
+
+   asr16: Int => Int
+   asr16 = x =>
+      x < 0 | (0 - ((0 - x + 65535) / 65536)) | (x / 65536)
+
+   fe_carry: Int{} => ()
+   fe_carry = o =>
+      16 @ i =>
+         v = get_i(o, i) + 65536
+         set_i(o, i, v)
+         c = asr16(v)
+         next_i = i < 15 | (i + 1) | 0
+         add_val = i < 15 | (c - 1) | ((c - 1) * 38)
+         set_i(o, next_i, get_i(o, next_i) + add_val)
+         set_i(o, i, v - c * 65536)
+
+   fe_cswap: Int{}, Int{}, Int => ()
+   fe_cswap = p, q, b =>
+      mask = 0 - b
+      16 @ i =>
+         vp = get_i(p, i)
+         vq = get_i(q, i)
+         t = mask .&. (vp .^. vq)
+         set_i(p, i, vp .^. t)
+         set_i(q, i, vq .^. t)
+
+   fe_add: Int{}, Int{} => Int{}
+   fe_add = a, b =>
+      r = Int{}()
+      16 @ i =>
+         r += get_i(a, i) + get_i(b, i)
+      r
+
+   fe_sub: Int{}, Int{} => Int{}
+   fe_sub = a, b =>
+      r = Int{}()
+      16 @ i =>
+         r += get_i(a, i) - get_i(b, i)
+      r
+
+   fe_mul: Int{}, Int{} => Int{}
+   fe_mul = a, b =>
+      t = Int{}()
+      31 @
+         t += 0
+      16 @ i =>
+         ai = get_i(a, i)
+         16 @ j =>
+            set_i(t, i + j, get_i(t, i + j) + ai * get_i(b, j))
+      15 @ i =>
+         set_i(t, i, get_i(t, i) + 38 * get_i(t, i + 16))
+      r = Int{}()
+      16 @ i =>
+         r += get_i(t, i)
+      fe_carry(r)
+      fe_carry(r)
+      r
+
+   fe_sq: Int{} => Int{}
+   fe_sq = a =>
+      fe_mul(a, a)
+
+   // Multiply by a24 = 121665
+   fe_mul_a24: Int{} => Int{}
+   fe_mul_a24 = a =>
+      c = fe_zero!
+      set_i(c, 0, 0xDB41)
+      set_i(c, 1, 1)
+      fe_mul(a, c)
+
+   fe_inv: Int{} => Int{}
+   fe_inv = z =>
+      c' = fe_copy(z)
+      254 @ iter =>
+         a = 253 - iter
+         c' = fe_sq(c')
+         (a != 2 && a != 4) | c' = fe_mul(c', z)
+      c'
+
+   fe_to_bytes: Int{} => String
+   fe_to_bytes = n =>
+      t = fe_copy(n)
+      fe_carry(t)
+      fe_carry(t)
+      fe_carry(t)
+      m = fe_zero!
+      2 @
+         set_i(m, 0, get_i(t, 0) - 0xFFED)
+         1..15 @ i =>
+            set_i(m, i, get_i(t, i) - 0xFFFF - ((get_i(m, i - 1) .>. 16) .&. 1))
+            set_i(m, i - 1, get_i(m, i - 1) .&. 0xFFFF)
+         set_i(m, 15, get_i(t, 15) - 0x7FFF - ((get_i(m, 14) .>. 16) .&. 1))
+         b = (get_i(m, 15) .>. 16) .&. 1
+         set_i(m, 14, get_i(m, 14) .&. 0xFFFF)
+         fe_cswap(t, m, 1 - b)
+      out = {32}
+      16 @ i =>
+         v = get_i(t, i)
+         out += v .&. 0xFF
+         out += (v .>. 8) .&. 0xFF
+      +out
+
+   // --- Ed25519 Extended Twisted Edwards Coordinates (X, Y, Z, T) ---
+
+   #type EdPoint (
+      x: Int{},
+      y: Int{},
+      z: Int{},
+      t: Int{}
+   )
+
+   ed25519_order: () => bigint::BigInt
+   ed25519_order = !=>
+      // L = 2^252 + 27742317777372353535851937790883648493
+      // Big-endian hex: 1000000000000000000000000000000014def9dea2f79cd65812631a5cf5d3ed
+      b = {32}
+      b += (0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00)
+      b += (0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00)
+      b += (0x14, 0xde, 0xf9, 0xde, 0xa2, 0xf7, 0x9c, 0xd6)
+      b += (0x58, 0x12, 0x63, 0x1a, 0x5c, 0xf5, 0xd3, 0xed)
+      bigint::from_be_bytes(+b)
+
+   le_to_bigint: String => bigint::BigInt
+   le_to_bigint = s =>
+      n = ?s
+      rev = {n}
+      n @ i =>
+         rev += s(n - 1 - i) .&. 0xFF
+      bigint::from_be_bytes(+rev)
+
+   fe_d: () => Int{}
+   fe_d = !=>
+      // d = -121665 / 121666 mod p
+      b = {32}
+      b += (0xa3, 0x78, 0x59, 0x13, 0xca, 0x4d, 0xeb, 0x75)
+      b += (0xab, 0xd8, 0x41, 0x41, 0x4d, 0x0a, 0x70, 0x00)
+      b += (0x98, 0xe8, 0x79, 0x77, 0x79, 0x40, 0xc7, 0x8c)
+      b += (0x73, 0xfe, 0x6f, 0x2b, 0xee, 0x6c, 0x03, 0x52)
+      fe_from_bytes(+b)
+
+   fe_2d: () => Int{}
+   fe_2d = !=>
+      d = fe_d!
+      fe_add(d, d)
+
+   fe_sqrtm1: () => Int{}
+   fe_sqrtm1 = !=>
+      // sqrt(-1) mod p = 2^((p-1)/4) mod p
+      b = {32}
+      b += (0xb0, 0xa0, 0x0e, 0x4a, 0x27, 0x1b, 0xee, 0xc4)
+      b += (0x78, 0xe4, 0x2f, 0xad, 0x06, 0x18, 0x43, 0x2f)
+      b += (0xa7, 0xd7, 0xfb, 0x3d, 0x99, 0x00, 0x4d, 0x2b)
+      b += (0x0b, 0xdf, 0xc1, 0x4f, 0x80, 0x24, 0x83, 0x2b)
+      fe_from_bytes(+b)
+
+   // Computes z^((p-5)/8) mod p = z^(2^252 - 3)
+   fe_pow22523: Int{} => Int{}
+   fe_pow22523 = z =>
+      c' = fe_copy(z)
+      251 @ iter =>
+         a = 250 - iter
+         c' = fe_sq(c')
+         a != 1 | c' = fe_mul(c', z)
+      c'
+
+   fe_neg: Int{} => Int{}
+   fe_neg = a =>
+      fe_sub(fe_zero!, a)
+
+   ed_neutral: () => EdPoint
+   ed_neutral = !=>
+      EdPoint(fe_zero!, fe_one!, fe_one!, fe_zero!)
+
+   ed_base_point: () => EdPoint
+   ed_base_point = !=>
+      bx_b = {32}
+      bx_b += (0x1a, 0xd5, 0x25, 0x8f, 0x60, 0x2d, 0x56, 0xc9)
+      bx_b += (0xb2, 0xa7, 0x25, 0x95, 0x60, 0xc7, 0x2c, 0x69)
+      bx_b += (0x5c, 0xdc, 0xd6, 0xfd, 0x31, 0xe2, 0xa4, 0xc0)
+      bx_b += (0xfe, 0x53, 0x6e, 0xcd, 0xd3, 0x36, 0x69, 0x21)
+      by_b = {32}
+      by_b += (0x58, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66)
+      by_b += (0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66)
+      by_b += (0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66)
+      by_b += (0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66)
+      bx = fe_from_bytes(+bx_b)
+      by = fe_from_bytes(+by_b)
+      EdPoint(bx, by, fe_one!, fe_mul(bx, by))
+
+   ed_decode_point: String => < EdPoint | >
+   ed_decode_point = s =>
+      ?s != 32 |-->
+      sign = (s(31) .>. 7) .&. 1
+      y = fe_from_bytes(s)
+      // Verify y < p (canonical encoding check)
+      y_canon = fe_to_bytes(y)
+      s_masked = {32}
+      31 @ i =>
+         s_masked += s(i) .&. 0xFF
+      s_masked += s(31) .&. 0x7F
+      !crypto::ct_eq(y_canon, +s_masked) |-->
+
+      // x^2 = (y^2 - 1) / (d*y^2 + 1)
+      y2 = fe_sq(y)
+      u = fe_sub(y2, fe_one!)
+      v = fe_add(fe_mul(fe_d!, y2), fe_one!)
+      v3 = fe_mul(fe_sq(v), v)
+      v7 = fe_mul(fe_sq(v3), v)
+      // x = u * v^3 * (u * v^7)^((p-5)/8)
+      x' = fe_mul(fe_mul(u, v3), fe_pow22523(fe_mul(u, v7)))
+      vx2 = fe_mul(v, fe_sq(x'))
+      zero_b = fe_to_bytes(fe_zero!)
+      check1 = fe_to_bytes(fe_sub(vx2, u))
+      !crypto::ct_eq(check1, zero_b)
+         |
+            check2 = fe_to_bytes(fe_add(vx2, u))
+            !crypto::ct_eq(check2, zero_b) |-->
+            x' = fe_mul(x', fe_sqrtm1!)
+      xb = fe_to_bytes(x')
+      (crypto::ct_eq(xb, zero_b) && sign == 1) |-->
+      ((xb(0) .&. 1) != sign) | x' = fe_neg(x')
+      <+ EdPoint(x', y, fe_one!, fe_mul(x', y)) +>
+
+   ed_encode_point: EdPoint => String
+   ed_encode_point = p =>
+      zi = fe_inv(p.z)
+      x = fe_mul(p.x, zi)
+      y = fe_mul(p.y, zi)
+      xb = fe_to_bytes(x)
+      yb = fe_to_bytes(y)
+      out = {32}
+      31 @ i =>
+         out += yb(i) .&. 0xFF
+      out += (yb(31) .&. 0x7F) .|. ((xb(0) .&. 1) .<. 7)
+      +out
+
+   ed_point_add: EdPoint, EdPoint => EdPoint
+   ed_point_add = p, q =>
+      a = fe_mul(fe_sub(p.y, p.x), fe_sub(q.y, q.x))
+      b = fe_mul(fe_add(p.y, p.x), fe_add(q.y, q.x))
+      c = fe_mul(fe_mul(fe_2d!, p.t), q.t)
+      d = fe_mul(fe_add(p.z, p.z), q.z)
+      e = fe_sub(b, a)
+      f = fe_sub(d, c)
+      g = fe_add(d, c)
+      h = fe_add(b, a)
+      EdPoint(fe_mul(e, f), fe_mul(g, h), fe_mul(f, g), fe_mul(e, h))
+
+   ed_scalar_mul: EdPoint, bigint::BigInt => EdPoint
+   ed_scalar_mul = base, scalar =>
+      acc' = ed_neutral!
+      addend' = base
+      bits = bigint::bit_len(scalar)
+      bits @ i =>
+         bigint::get_bit(scalar, i) == 1 | acc' = ed_point_add(acc', addend')
+         (i + 1) < bits | addend' = ed_point_add(addend', addend')
+      acc'

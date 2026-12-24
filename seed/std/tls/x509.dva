@@ -1,0 +1,427 @@
+// src/x509.dva — X.509v3 certificate parser, system CA store loader, hostname matching,
+// and full certificate chain verification (RSA PKCS#1 v1.5 / PSS, ECDSA P-256 / P-384, Ed25519).
+
+#use fs
+#use os
+#use str
+#use ./asn1
+#use ./bigint
+#use ./ecdsa
+#use ./rsa
+#use ./x25519
+
+#public
+   #type RsaKey (
+      n: bigint::BigInt,
+      e: bigint::BigInt
+   )
+
+   #type PubKey <
+      Rsa(RsaKey)
+      EcP256(String)
+      EcP384(String)
+      Ed25519(String)
+      Unsupported(String)
+   >
+
+   #type Cert (
+      tbs_raw: String,
+      sig_oid: String,
+      sig_pss_hash: rsa::HashAlg,
+      sig_bytes: String,
+      issuer_raw: String,
+      subject_raw: String,
+      cn: String,
+      not_before: Int,
+      not_after: Int,
+      pub_key: PubKey,
+      san_dns: String{},
+      san_ips: String{},
+      is_ca: <>,
+      has_basic_constraints: <>,
+      path_len: Int,
+      has_key_usage: <>,
+      key_cert_sign: <>
+   )
+
+   // Parses a DER-encoded X.509 certificate.
+   parse_cert: String => < Cert | String >
+   parse_cert = der =>
+      outer = asn1::expect_tag(der, 0, asn1::TAG_SEQ)--!
+      tbs = asn1::expect_tag(outer.content, 0, asn1::TAG_SEQ)--!
+      sig_alg_elem = asn1::expect_tag(outer.content, tbs.next, asn1::TAG_SEQ)--!
+      sig_bs_elem = asn1::expect_tag(outer.content, sig_alg_elem.next, asn1::TAG_BITSTR)--!
+      (sig_unused, sig_bytes) = asn1::parse_bit_string(sig_bs_elem.content)--!
+      sig_unused != 0 | --| <- "x509: non-zero unused bits in signature" +>
+      (sig_oid, pss_hash) = parse_sig_alg(sig_alg_elem.content)--!
+
+      // Parse TBSCertificate fields
+      c = tbs.content
+      pos' = 0
+      // Optional [0] EXPLICIT version (tag 0xA0)
+      first = asn1::read_tlv(c, pos')--!
+      first.tag == 0xA0 | pos' = first.next
+      // serialNumber (INTEGER)
+      serial_e = asn1::expect_tag(c, pos', asn1::TAG_INT)--!
+      // signature (AlgorithmIdentifier SEQUENCE)
+      tbs_sig_e = asn1::expect_tag(c, serial_e.next, asn1::TAG_SEQ)--!
+      // issuer (Name SEQUENCE)
+      issuer_e = asn1::expect_tag(c, tbs_sig_e.next, asn1::TAG_SEQ)--!
+      // validity (SEQUENCE { notBefore, notAfter })
+      validity_e = asn1::expect_tag(c, issuer_e.next, asn1::TAG_SEQ)--!
+      nb_e = asn1::read_tlv(validity_e.content, 0)--!
+      na_e = asn1::read_tlv(validity_e.content, nb_e.next)--!
+      not_before = asn1::parse_time(nb_e)--!
+      not_after = asn1::parse_time(na_e)--!
+      // subject (Name SEQUENCE)
+      subject_e = asn1::expect_tag(c, validity_e.next, asn1::TAG_SEQ)--!
+      cn = extract_cn(subject_e.content)
+      // subjectPublicKeyInfo (SEQUENCE)
+      spki_e = asn1::expect_tag(c, subject_e.next, asn1::TAG_SEQ)--!
+      pub_key = parse_spki(spki_e.content)--!
+
+      // Optional extensions ([3] EXPLICIT tag 0xA3)
+      san_dns = String{}()
+      san_ips = String{}()
+      is_ca' = <->
+      has_bc' = <->
+      path_len' = -1
+      has_ku' = <->
+      key_cert_sign' = <->
+
+      ext_pos' = spki_e.next
+      0.. @
+         ext_pos' !< ?c | -->
+         e = asn1::read_tlv(c, ext_pos')--!
+         ext_pos' = e.next
+         e.tag == 0xA3
+            |
+               ext_seq = asn1::expect_tag(e.content, 0, asn1::TAG_SEQ)--!
+               ep' = 0
+               0.. @
+                  ep' !< ?ext_seq.content | -->
+                  ext = asn1::expect_tag(ext_seq.content, ep', asn1::TAG_SEQ)--!
+                  ep' = ext.next
+                  oid_e = asn1::expect_tag(ext.content, 0, asn1::TAG_OID)--!
+                  oid = asn1::parse_oid(oid_e.content)--!
+                  // Optional critical BOOLEAN before OCTET STRING value
+                  v_elem' = asn1::read_tlv(ext.content, oid_e.next)--!
+                  v_elem'.tag == asn1::TAG_BOOL | v_elem' = asn1::read_tlv(ext.content, v_elem'.next)--!
+                  v_elem'.tag == asn1::TAG_OCTETSTR
+                     |
+                        oid == "2.5.29.17"
+                           | parse_san(v_elem'.content, san_dns, san_ips)
+                           | oid == "2.5.29.19"
+                              |
+                                 (bc_ca, bc_pl) = parse_basic_constraints(v_elem'.content)
+                                 has_bc' = <+>
+                                 is_ca' = bc_ca
+                                 path_len' = bc_pl
+                              | oid == "2.5.29.15"
+                                 |
+                                    has_ku' = <+>
+                                    key_cert_sign' = parse_key_usage_cert_sign(v_elem'.content)
+
+      <+ Cert(
+         tbs.raw,
+         sig_oid,
+         pss_hash,
+         sig_bytes,
+         issuer_e.raw,
+         subject_e.raw,
+         cn,
+         not_before,
+         not_after,
+         pub_key,
+         san_dns,
+         san_ips,
+         is_ca',
+         has_bc',
+         path_len',
+         has_ku',
+         key_cert_sign'
+      ) ->
+
+   // Loads all certificates from a PEM CA bundle file.
+   load_ca_bundle: String => < Cert{} | String >
+   load_ca_bundle = path =>
+      pem = fs::read_to_string(path)
+         | _
+         | --| <- "x509: failed to read CA bundle ${path}" +>
+      ders = asn1::decode_pem_blocks(pem, "CERTIFICATE")
+      certs = Cert{}()
+      ders @ der =>
+         parse_cert(der)
+            | cert => certs += cert
+            | _err => _
+      ?certs == 0 | --| <- "x509: no valid certificates found in ${path}" +>
+      <+ certs ->
+
+   // Auto-discovers and loads the system CA trust bundle.
+   load_system_cas: () => < Cert{} | String >
+   load_system_cas = !=>
+      env_file = os::env("SSL_CERT_FILE") |_| ""
+      ?env_file > 0 && fs::exists(env_file) | --| load_ca_bundle(env_file)
+      candidates = (
+         "/etc/ssl/certs/ca-certificates.crt",
+         "/etc/pki/tls/certs/ca-bundle.crt",
+         "/etc/ssl/cert.pem",
+         "/etc/ssl/ca-bundle.pem"
+      )
+      4 @ i =>
+         p = candidates(i)
+         fs::exists(p) | --| load_ca_bundle(p)
+      <- "x509: could not find system CA bundle" +>
+
+   // Verifies `child` certificate's signature using `issuer`'s public key.
+   verify_cert_sig: Cert, Cert => < <> | String >
+   verify_cert_sig = child, issuer =>
+      verify_signature(issuer.pub_key, child.sig_oid, child.sig_pss_hash, child.tbs_raw, child.sig_bytes)
+
+   // Verifies a raw signature over `msg` using `pub_key` and signature algorithm OID.
+   verify_signature: PubKey, String, rsa::HashAlg, String, String => < <> | String >
+   verify_signature = pub_key, sig_oid, pss_hash, msg, sig_bytes =>
+      pub_key
+         [Rsa k]
+            sig_oid == "1.2.840.113549.1.1.11"
+               | --| (rsa::verify_pkcs1_v15(k.n, k.e, rsa::HashAlg(Sha256), msg, sig_bytes) | <+ <+> -> | <- "x509: RSA-SHA256 sig invalid" +>)
+            sig_oid == "1.2.840.113549.1.1.12"
+               | --| (rsa::verify_pkcs1_v15(k.n, k.e, rsa::HashAlg(Sha384), msg, sig_bytes) | <+ <+> -> | <- "x509: RSA-SHA384 sig invalid" +>)
+            sig_oid == "1.2.840.113549.1.1.13"
+               | --| (rsa::verify_pkcs1_v15(k.n, k.e, rsa::HashAlg(Sha512), msg, sig_bytes) | <+ <+> -> | <- "x509: RSA-SHA512 sig invalid" +>)
+            sig_oid == "1.2.840.113549.1.1.10"
+               | --| (rsa::verify_pss(k.n, k.e, pss_hash, msg, sig_bytes) | <+ <+> -> | <- "x509: RSA-PSS sig invalid" +>)
+            --| <- "x509: unsupported RSA sig OID ${sig_oid}" +>
+         [EcP256 pt]
+            sig_oid != "1.2.840.10045.4.3.2" | --| <- "x509: expected ecdsa-with-SHA256, got ${sig_oid}" +>
+            (r, s) = parse_ecdsa_sig_der(sig_bytes)--!
+            --| (ecdsa::verify(ecdsa::Curve(P256), pt, msg, r, s) | <+ <+> -> | <- "x509: ECDSA P-256 sig invalid" +>)
+         [EcP384 pt]
+            sig_oid != "1.2.840.10045.4.3.3" | --| <- "x509: expected ecdsa-with-SHA384, got ${sig_oid}" +>
+            (r, s) = parse_ecdsa_sig_der(sig_bytes)--!
+            --| (ecdsa::verify(ecdsa::Curve(P384), pt, msg, r, s) | <+ <+> -> | <- "x509: ECDSA P-384 sig invalid" +>)
+         [Ed25519 k]
+            sig_oid != "1.3.101.112" | --| <- "x509: expected Ed25519 sig OID, got ${sig_oid}" +>
+            --| (x25519::ed25519_verify(k, msg, sig_bytes) | <+ <+> -> | <- "x509: Ed25519 sig invalid" +>)
+         [Unsupported oid]
+            <- "x509: unsupported public key OID ${oid}" +>
+
+   // Parses a DER-encoded ECDSA signature `SEQUENCE { r INTEGER, s INTEGER }`.
+   parse_ecdsa_sig_der: String => < (bigint::BigInt, bigint::BigInt) | String >
+   parse_ecdsa_sig_der = der =>
+      seq = asn1::expect_tag(der, 0, asn1::TAG_SEQ)--!
+      r_e = asn1::expect_tag(seq.content, 0, asn1::TAG_INT)--!
+      s_e = asn1::expect_tag(seq.content, r_e.next, asn1::TAG_INT)--!
+      r_b = asn1::parse_uint_bytes(r_e.content)--!
+      s_b = asn1::parse_uint_bytes(s_e.content)--!
+      <+ (bigint::from_be_bytes(r_b), bigint::from_be_bytes(s_b)) ->
+
+   // Checks whether `cert` matches `host` (RFC 6125: SAN DNS/IP, fallback to CN if no SANs).
+   match_hostname: Cert, String => <>
+   match_hostname = cert, host =>
+      h = str::lower(host)
+      ?cert.san_dns > 0 || ?cert.san_ips > 0
+         |
+            cert.san_dns @ pat =>
+               dns_match(str::lower(pat), h) |+>
+            cert.san_ips @ ip =>
+               ip == host |+>
+            --| <->
+      ?cert.cn > 0 && dns_match(str::lower(cert.cn), h)
+
+   // Verifies a DER certificate chain `[leaf, intermediate1, ...]` against `roots` for `host` at `now_sec`.
+   // Returns the verified leaf `Cert`.
+   verify_chain: String{}, String, Cert{}, Int => < Cert | String >
+   verify_chain = chain_der, host, roots, now_sec =>
+      ?chain_der == 0 | --| <- "x509: empty certificate chain" +>
+      chain = Cert{}()
+      chain_der @ der =>
+         c = parse_cert(der)--!
+         chain += c
+      leaf = chain(0) | _ | --| <- "x509: missing leaf certificate" +>
+
+      // Check leaf hostname and validity window
+      ?host > 0 && !match_hostname(leaf, host)
+         | --| <- "x509: certificate hostname mismatch for ${host}" +>
+      (now_sec < leaf.not_before || now_sec > leaf.not_after)
+         | --| <- "x509: leaf certificate expired or not yet valid" +>
+
+      // Walk from leaf up to a trusted root (max depth 10)
+      cur' = leaf
+      depth' = 0
+      0..10 @
+         // First, check if any trusted root directly signs `cur'`
+         trusted' = <->
+         roots @ root =>
+            root.subject_raw == cur'.issuer_raw
+               |
+                  (now_sec !< root.not_before && now_sec !> root.not_after)
+                     |
+                        verify_cert_sig(cur', root)
+                           |
+                              trusted' = <+>
+                              -->
+                           | _err => _
+         trusted' | --| <+ leaf ->
+
+         // Otherwise, find an intermediate in `chain` that signs `cur'`
+         found_parent' = <->
+         1..?chain @ idx =>
+            cand = chain(idx) | _ | --| <- "x509: chain index error" +>
+            cand.subject_raw == cur'.issuer_raw && cand.subject_raw != cur'.subject_raw
+               |
+                  // Verify CA constraints & validity on intermediate
+                  ku_ok = !cand.has_key_usage || cand.key_cert_sign
+                  pl_ok = cand.path_len < 0 || depth' !> cand.path_len
+                  time_ok = now_sec !< cand.not_before && now_sec !> cand.not_after
+                  cand_ok = cand.is_ca && ku_ok && pl_ok && time_ok
+                  cand_ok
+                     |
+                        verify_cert_sig(cur', cand)
+                           |
+                              cur' = cand
+                              depth' = depth' + 1
+                              found_parent' = <+>
+                              -->
+                           | _err => _
+         !found_parent' | --| <- "x509: certificate chain not trusted by any root CA" +>
+
+      <- "x509: certificate chain exceeded maximum depth" +>
+
+#private
+
+   parse_sig_alg: String => < (String, rsa::HashAlg) | String >
+   parse_sig_alg = content =>
+      oid_e = asn1::expect_tag(content, 0, asn1::TAG_OID)--!
+      oid = asn1::parse_oid(oid_e.content)--!
+      oid != "1.2.840.113549.1.1.10" | --| <+ (oid, rsa::HashAlg(Sha256)) ->
+      // Parse optional RSASSA-PSS-params SEQUENCE { [0] hashAlgorithm ... }
+      oid_e.next !< ?content | --| <+ (oid, rsa::HashAlg(Sha256)) ->
+      params_e = asn1::read_tlv(content, oid_e.next)--!
+      params_e.tag != asn1::TAG_SEQ | --| <+ (oid, rsa::HashAlg(Sha256)) ->
+      ?params_e.content == 0 | --| <+ (oid, rsa::HashAlg(Sha256)) ->
+      first = asn1::read_tlv(params_e.content, 0)--!
+      first.tag != 0xA0 | --| <+ (oid, rsa::HashAlg(Sha256)) ->
+      alg_seq = asn1::expect_tag(first.content, 0, asn1::TAG_SEQ)--!
+      h_oid_e = asn1::expect_tag(alg_seq.content, 0, asn1::TAG_OID)--!
+      h_oid = asn1::parse_oid(h_oid_e.content)--!
+      h_alg = h_oid == "2.16.840.1.101.3.4.2.2"
+         | rsa::HashAlg(Sha384)
+         | (h_oid == "2.16.840.1.101.3.4.2.3" | rsa::HashAlg(Sha512) | rsa::HashAlg(Sha256))
+      <+ (oid, h_alg) ->
+
+   parse_spki: String => < PubKey | String >
+   parse_spki = content =>
+      alg_e = asn1::expect_tag(content, 0, asn1::TAG_SEQ)--!
+      key_bs_e = asn1::expect_tag(content, alg_e.next, asn1::TAG_BITSTR)--!
+      (unused, key_bytes) = asn1::parse_bit_string(key_bs_e.content)--!
+      unused != 0 | --| <- "x509: non-zero unused bits in SPKI" +>
+
+      oid_e = asn1::expect_tag(alg_e.content, 0, asn1::TAG_OID)--!
+      alg_oid = asn1::parse_oid(oid_e.content)--!
+
+      alg_oid == "1.2.840.113549.1.1.1"
+         |
+            // rsaEncryption: key_bytes is SEQUENCE { modulus INTEGER, publicExponent INTEGER }
+            rsa_seq = asn1::expect_tag(key_bytes, 0, asn1::TAG_SEQ)--!
+            n_e = asn1::expect_tag(rsa_seq.content, 0, asn1::TAG_INT)--!
+            e_e = asn1::expect_tag(rsa_seq.content, n_e.next, asn1::TAG_INT)--!
+            n_b = asn1::parse_uint_bytes(n_e.content)--!
+            e_b = asn1::parse_uint_bytes(e_e.content)--!
+            --| <+ PubKey(Rsa, RsaKey(bigint::from_be_bytes(n_b), bigint::from_be_bytes(e_b))) ->
+
+      alg_oid == "1.2.840.10045.2.1"
+         |
+            // id-ecPublicKey: curve OID in algorithm parameters
+            curve_e = asn1::expect_tag(alg_e.content, oid_e.next, asn1::TAG_OID)--!
+            curve_oid = asn1::parse_oid(curve_e.content)--!
+            curve_oid == "1.2.840.10045.3.1.7" | --| <+ PubKey(EcP256, key_bytes) ->
+            curve_oid == "1.3.132.0.34" | --| <+ PubKey(EcP384, key_bytes) ->
+            --| <+ PubKey(Unsupported, curve_oid) ->
+
+      alg_oid == "1.3.101.112" | --| <+ PubKey(Ed25519, key_bytes) ->
+
+      <+ PubKey(Unsupported, alg_oid) ->
+
+   extract_cn: String => String
+   extract_cn = name_content =>
+      pos' = 0
+      cn' = ++""
+      0.. @
+         pos' !< ?name_content | -->
+         rdn = asn1::read_tlv(name_content, pos') | _ | -->
+         pos' = rdn.next
+         rdn.tag == asn1::TAG_SET
+            |
+               rp' = 0
+               0.. @
+                  rp' !< ?rdn.content | -->
+                  atv = asn1::read_tlv(rdn.content, rp') | _ | -->
+                  rp' = atv.next
+                  atv.tag == asn1::TAG_SEQ
+                     |
+                        oid_e = asn1::read_tlv(atv.content, 0) | _ | -->
+                        oid = asn1::parse_oid(oid_e.content) | _ | ""
+                        oid == "2.5.4.3"
+                           |
+                              val_e = asn1::read_tlv(atv.content, oid_e.next) | _ | -->
+                              cn' = val_e.content
+      cn'
+
+   parse_san: String, String{}, String{} => ()
+   parse_san = raw, dns_out, ip_out =>
+      asn1::expect_tag(raw, 0, asn1::TAG_SEQ)
+         | seq =>
+            pos' = 0
+            0.. @
+               pos' !< ?seq.content | -->
+               e = asn1::read_tlv(seq.content, pos') | _ | -->
+               pos' = e.next
+               // dNSName [2] IMPLICIT IA5String (tag 0x82)
+               e.tag == 0x82 | dns_out += e.content
+               // iPAddress [7] IMPLICIT OCTET STRING (tag 0x87)
+               e.tag == 0x87 && ?e.content == 4
+                  |
+                     b0 = str::from_int(e.content(0) .&. 0xFF)
+                     b1 = str::from_int(e.content(1) .&. 0xFF)
+                     b2 = str::from_int(e.content(2) .&. 0xFF)
+                     b3 = str::from_int(e.content(3) .&. 0xFF)
+                     ip_out += "${b0}.${b1}.${b2}.${b3}"
+         | _err => _
+
+   parse_basic_constraints: String => (<>, Int)
+   parse_basic_constraints = raw =>
+      seq = asn1::expect_tag(raw, 0, asn1::TAG_SEQ) | _ | --| (<->, -1)
+      ?seq.content == 0 | --| (<->, -1)
+      e0 = asn1::read_tlv(seq.content, 0) | _ | --| (<->, -1)
+      is_ca = e0.tag == asn1::TAG_BOOL && ?e0.content > 0 && (e0.content(0) .&. 0xFF) != 0
+      !is_ca | --| (<->, -1)
+      e0.next !< ?seq.content | --| (<+>, -1)
+      e1 = asn1::read_tlv(seq.content, e0.next) | _ | --| (<+>, -1)
+      e1.tag != asn1::TAG_INT | --| (<+>, -1)
+      ub = asn1::parse_uint_bytes(e1.content) | _ | --| (<+>, -1)
+      ?ub == 0 | --| (<+>, 0)
+      pl' = 0
+      ub @ c =>
+         pl' = (pl' .<. 8) .|. (c .&. 0xFF)
+      (<+>, pl')
+
+   parse_key_usage_cert_sign: String => <>
+   parse_key_usage_cert_sign = raw =>
+      bs = asn1::expect_tag(raw, 0, asn1::TAG_BITSTR) | _ |->
+      (_unused, bytes) = asn1::parse_bit_string(bs.content) | _ |->
+      // keyCertSign is bit 5 (MSB-first in byte 0 => 0x04)
+      ?bytes > 0 && ((bytes(0) .&. 0x04) != 0)
+
+   dns_match: String, String => <>
+   dns_match = pattern, host =>
+      pattern == host |+>
+      // Single-label wildcard: "*.example.com" matches "foo.example.com" but not "example.com" or "a.b.example.com"
+      (?pattern > 2 && str::starts_with(pattern, "*."))
+         |
+            suffix = pattern(1..?pattern) // ".example.com"
+            (?host > ?suffix && str::ends_with(host, suffix))
+               |
+                  prefix = host(0..?host - ?suffix)
+                  --| (?prefix > 0 && !str::contains(prefix, "."))
+      <->

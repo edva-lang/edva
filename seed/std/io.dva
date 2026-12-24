@@ -289,6 +289,16 @@
       nl = "\n"
       writev_all(io::STDOUT, s, nl)
 
+   // Generic newline-free output to stdout (mirrors io::out without trailing '\n').
+   put: #param T: Type, T => ()
+   put = x =>
+      _w = write(io::STDOUT, show(x))
+
+   // Monomorphic string output without trailing newline to stdout.
+   puts: String => ()
+   puts = s =>
+      _w = write(io::STDOUT, s)
+
    // console.log-style to stderr.
    err: #param T: Type, T => ()
    err = x =>
@@ -299,6 +309,16 @@
    errs = s =>
       nl = "\n"
       writev_all(io::STDERR, s, nl)
+
+   // Generic newline-free output to stderr (mirrors io::err without trailing '\n').
+   eput: #param T: Type, T => ()
+   eput = x =>
+      _w = write(io::STDERR, show(x))
+
+   // Monomorphic string output without trailing newline to stderr.
+   eputs: String => ()
+   eputs = s =>
+      _w = write(io::STDERR, s)
 
    // Formatted ('{}' placeholders) to stdout.
    outf: #param T: Type, T, String => ()

@@ -14,12 +14,12 @@ target triple = "x86_64-unknown-linux-gnu"
 @"var.lsp::SYM_STRUCT" = global i64 23
 @"var.lsp::SYM_ENUM" = global i64 10
 @"var.lsp::open_docs" = global ptr null
-@str.0 = internal unnamed_addr constant [1 x i8] zeroinitializer
-@str.0.struct = internal unnamed_addr constant { i64, ptr } { i64 0, ptr @str.0 }
 @"var.lsp::stdlib_dir_path" = global ptr null
 @"var.lsp::active_doc_text" = global ptr null
 @"var.lsp::pending_syms" = global ptr null
 @"var.lsp::pending_diags" = global ptr null
+@str.0 = internal unnamed_addr constant [1 x i8] zeroinitializer
+@str.0.struct = internal unnamed_addr constant { i64, ptr } { i64 0, ptr @str.0 }
 @clo.const = internal constant { ptr, ptr } { ptr @"lsp::set_stdlib_dir", ptr null }
 @"var.lsp::set_stdlib_dir" = global ptr null
 @clo.const.1 = internal constant { ptr, ptr } { ptr @"lsp::has_override", ptr null }
@@ -31,7 +31,7 @@ target triple = "x86_64-unknown-linux-gnu"
 @str.3.struct = internal unnamed_addr constant { i64, ptr } { i64 7, ptr @str.3 }
 @str.4 = internal unnamed_addr constant [26 x i8] c"array index out of bounds\00"
 @str.4.struct = internal unnamed_addr constant { i64, ptr } { i64 25, ptr @str.4 }
-@expect.reason.845 = internal unnamed_addr constant [22 x i8] c"expect: missing syms\0A\00"
+@expect.reason.874 = internal unnamed_addr constant [22 x i8] c"expect: missing syms\0A\00"
 @dva_thread_rec = external thread_local global ptr
 @str.5 = internal unnamed_addr constant [4 x i8] c"...\00"
 @str.6 = internal unnamed_addr constant [3 x i8] c": \00"
@@ -140,8 +140,8 @@ target triple = "x86_64-unknown-linux-gnu"
 @str.44 = internal unnamed_addr constant [2 x i8] c"{\00"
 @str.45 = internal unnamed_addr constant [2 x i8] c"}\00"
 @str.46 = internal unnamed_addr constant [4 x i8] c" ^ \00"
-@expect.reason.923 = internal unnamed_addr constant [23 x i8] c"expect: missing p tis\0A\00"
-@expect.reason.925 = internal unnamed_addr constant [23 x i8] c"expect: missing p vts\0A\00"
+@expect.reason.952 = internal unnamed_addr constant [23 x i8] c"expect: missing p tis\0A\00"
+@expect.reason.954 = internal unnamed_addr constant [23 x i8] c"expect: missing p vts\0A\00"
 @str.47 = internal unnamed_addr constant [5 x i8] c" => \00"
 @str.48 = internal unnamed_addr constant [15 x i8] c"#type(align = \00"
 @str.49 = internal unnamed_addr constant [3 x i8] c") \00"
@@ -155,7 +155,7 @@ target triple = "x86_64-unknown-linux-gnu"
 @str.53 = internal unnamed_addr constant [10 x i8] c"#foreign \00"
 @str.54 = internal unnamed_addr constant [4 x i8] c" = \00"
 @str.55 = internal unnamed_addr constant [8 x i8] c" => ...\00"
-@expect.reason.934 = internal unnamed_addr constant [22 x i8] c"expect: missing syms\0A\00"
+@expect.reason.962 = internal unnamed_addr constant [22 x i8] c"expect: missing syms\0A\00"
 @clo.const.30 = internal constant { ptr, ptr } { ptr @"lsp::extract_symbols", ptr null }
 @"var.lsp::extract_symbols" = global ptr null
 @"var.lsp::sym_has_loc" = global ptr null
@@ -191,7 +191,7 @@ target triple = "x86_64-unknown-linux-gnu"
 @"var.lsp::publish_diagnostics" = global ptr null
 @clo.const.35 = internal constant { ptr, ptr } { ptr @"lsp::copy_sym_entries", ptr null }
 @"var.lsp::copy_sym_entries" = global ptr null
-@expect.reason.943 = internal unnamed_addr constant [22 x i8] c"expect: missing docs\0A\00"
+@expect.reason.971 = internal unnamed_addr constant [22 x i8] c"expect: missing docs\0A\00"
 @clo.const.36 = internal constant { ptr, ptr } { ptr @"lsp::upsert_doc", ptr null }
 @"var.lsp::upsert_doc" = global ptr null
 @clo.const.37 = internal constant { ptr, ptr } { ptr @"lsp::get_doc", ptr null }
@@ -569,22 +569,24 @@ target triple = "x86_64-unknown-linux-gnu"
 @str.291 = internal unnamed_addr constant [24 x i8] c"textDocument/completion\00"
 @str.292 = internal unnamed_addr constant [23 x i8] c"textDocument/inlayHint\00"
 @str.293 = internal unnamed_addr constant [55 x i8] c",\22error\22:{\22code\22:-32601,\22message\22:\22Method not found\22}}\00"
-@clo.const.63 = internal constant { ptr, ptr } { ptr @"lsp::main", ptr null }
+@clo.const.62 = internal constant { ptr, ptr } { ptr @"lsp::main", ptr null }
 @"var.lsp::main" = global ptr null
 @llvm.global_ctors = appending global [1 x { i32, ptr, ptr }] [{ i32, ptr, ptr } { i32 65535, ptr @__dva_global_init_lsp, ptr null }]
 
+declare ptr @dva_arena_set_current(ptr) #0
+
 ; Function Attrs: nocallback nofree nosync nounwind speculatable willreturn memory(none)
-declare { i64, i1 } @llvm.uadd.with.overflow.i64(i64, i64) #0
+declare { i64, i1 } @llvm.uadd.with.overflow.i64(i64, i64) #1
 
 ; Function Attrs: alwaysinline
-define internal noalias ptr @dva_arena_alloc(ptr %0, i64 %1) #1 {
+define internal noalias ptr @dva_arena_alloc(ptr %0, i64 %1) #2 {
 entry:
   %align.add = add i64 %1, 15
   %aligned = and i64 %align.add, -16
   %cap = load i64, ptr %0, align 8
-  %nc.ptr = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 1
+  %nc.ptr = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 1
   %nc = load i64, ptr %nc.ptr, align 8
-  %off.ptr = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 2
+  %off.ptr = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 2
   %off = load i64, ptr %off.ptr, align 8
   %has.chunk = icmp ne i64 %nc, 0
   %remaining = sub i64 %cap, %off
@@ -599,7 +601,7 @@ common.ret:                                       ; preds = %slow, %bump
   ret ptr %common.ret.op
 
 bump:                                             ; preds = %entry
-  %chunks = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 3
+  %chunks = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 3
   %last = sub nuw i64 %nc, 1
   %slot = getelementptr [16384 x ptr], ptr %chunks, i64 0, i64 %last
   %chunk = load ptr, ptr %slot, align 8
@@ -614,12 +616,12 @@ slow:                                             ; preds = %entry
 }
 
 ; Function Attrs: noinline
-declare noalias ptr @dva_arena_alloc_slow(ptr, i64) #2
+declare noalias ptr @dva_arena_alloc_slow(ptr, i64) #3
 
 ; Function Attrs: noinline
-declare i1 @dva_arena_validate_tag(ptr, i64) #2
+declare i1 @dva_arena_validate_tag(ptr, i64) #3
 
-define internal void @__dva_global_init_lsp() #3 {
+define internal void @__dva_global_init_lsp() #0 {
 entry:
   store i64 12, ptr @"var.lsp::SYM_FUNCTION", align 8
   store i64 13, ptr @"var.lsp::SYM_VARIABLE", align 8
@@ -631,9 +633,9 @@ entry:
   %arena.cur1 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur1, i64 128)
   store i64 0, ptr %a.new, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.new, i32 0, i32 1
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.new, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.new, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.new, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
   store ptr %a.new, ptr @"var.lsp::open_docs", align 8
   store ptr @str.0.struct, ptr @"var.lsp::stdlib_dir_path", align 8
@@ -643,9 +645,9 @@ entry:
   %arena.cur4 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf5 = call ptr @dva_arena_alloc(ptr %arena.cur4, i64 128)
   store i64 0, ptr %a.new3, align 8
-  %a.data.gep7 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.new3, i32 0, i32 1
+  %a.data.gep7 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.new3, i32 0, i32 1
   store ptr %a.buf5, ptr %a.data.gep7, align 8
-  %a.cap.gep8 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.new3, i32 0, i32 2
+  %a.cap.gep8 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.new3, i32 0, i32 2
   store i64 16, ptr %a.cap.gep8, align 8
   store ptr %a.new3, ptr @"var.lsp::pending_syms", align 8
   %arena.cur9 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -653,9 +655,9 @@ entry:
   %arena.cur11 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf12 = call ptr @dva_arena_alloc(ptr %arena.cur11, i64 128)
   store i64 0, ptr %a.new10, align 8
-  %a.data.gep14 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.new10, i32 0, i32 1
+  %a.data.gep14 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.new10, i32 0, i32 1
   store ptr %a.buf12, ptr %a.data.gep14, align 8
-  %a.cap.gep15 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.new10, i32 0, i32 2
+  %a.cap.gep15 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.new10, i32 0, i32 2
   store i64 16, ptr %a.cap.gep15, align 8
   store ptr %a.new10, ptr @"var.lsp::pending_diags", align 8
   store ptr @clo.const, ptr @"var.lsp::set_stdlib_dir", align 8
@@ -719,7 +721,7 @@ entry:
   store ptr @clo.const.59, ptr @"var.lsp::handle_did_change", align 8
   store ptr @clo.const.60, ptr @"var.lsp::handle_did_save", align 8
   store ptr @clo.const.61, ptr @"var.lsp::handle_did_close", align 8
-  store ptr @clo.const.63, ptr @"var.lsp::main", align 8
+  store ptr @clo.const.62, ptr @"var.lsp::main", align 8
   ret void
 }
 
@@ -730,13 +732,13 @@ declare i64 @write(i32, ptr, i64)
 ; Function Attrs: cold noreturn
 declare void @exit(i32) #4
 
-define void @"lsp::set_stdlib_dir"(ptr %0) #3 {
+define void @"lsp::set_stdlib_dir"(ptr %0) #0 {
 entry:
   store ptr %0, ptr @"var.lsp::stdlib_dir_path", align 8
   ret void
 }
 
-define i1 @"lsp::has_override"(ptr %0) #3 {
+define i1 @"lsp::has_override"(ptr %0) #0 {
 entry:
   %a.load = load ptr, ptr @"var.lsp::open_docs", align 8
   %a.null = icmp eq ptr %a.load, null
@@ -748,9 +750,9 @@ a.create:                                         ; preds = %entry
   %arena.cur2 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur2, i64 128)
   store i64 0, ptr %a.create1, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 1
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
   store ptr %a.create1, ptr @"var.lsp::open_docs", align 8
   br label %a.after
@@ -766,29 +768,29 @@ a.create6:                                        ; preds = %a.after
   %arena.cur10 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf11 = call ptr @dva_arena_alloc(ptr %arena.cur10, i64 128)
   store i64 0, ptr %a.create9, align 8
-  %a.data.gep13 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create9, i32 0, i32 1
+  %a.data.gep13 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create9, i32 0, i32 1
   store ptr %a.buf11, ptr %a.data.gep13, align 8
-  %a.cap.gep14 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create9, i32 0, i32 2
+  %a.cap.gep14 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create9, i32 0, i32 2
   store i64 16, ptr %a.cap.gep14, align 8
   br label %a.after7
 
 a.after7:                                         ; preds = %a.create6, %a.after
   %var.docs.0 = phi ptr [ %a.create9, %a.create6 ], [ %a.load2, %a.after ]
   %arr.cycle.len16 = load i64, ptr %var.docs.0, align 8
-  %arr.cycle.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.docs.0, i32 0, i32 1
+  %arr.cycle.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.docs.0, i32 0, i32 1
   %arr.cycle.data17 = load ptr, ptr %arr.cycle.data, align 8
-  br label %loop.header.837
+  br label %loop.header.866
 
-loop.header.837:                                  ; preds = %choice.exit, %a.after7
-  %loop.idx.837.0 = phi i64 [ 0, %a.after7 ], [ %loop.next, %choice.exit ]
-  %loop.cond = icmp slt i64 %loop.idx.837.0, %arr.cycle.len16
-  br i1 %loop.cond, label %loop.body.837, label %loop.exit.837
+loop.header.866:                                  ; preds = %choice.exit, %a.after7
+  %loop.idx.866.0 = phi i64 [ 0, %a.after7 ], [ %loop.next, %choice.exit ]
+  %loop.cond = icmp slt i64 %loop.idx.866.0, %arr.cycle.len16
+  br i1 %loop.cond, label %loop.body.866, label %loop.exit.866
 
-loop.body.837:                                    ; preds = %loop.header.837
-  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data17, i64 %loop.idx.837.0
+loop.body.866:                                    ; preds = %loop.header.866
+  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data17, i64 %loop.idx.866.0
   %arr.elem.raw = load i64, ptr %arr.elem.gep, align 8
   %slot.i2p = inttoptr i64 %arr.elem.raw to ptr
-  %fld.gep = getelementptr inbounds { ptr, ptr, ptr, ptr }, ptr %slot.i2p, i32 0, i32 1
+  %fld.gep = getelementptr inbounds nuw { ptr, ptr, ptr, ptr }, ptr %slot.i2p, i32 0, i32 1
   %fld.load = load ptr, ptr %fld.gep, align 8
   %eq.lhs.len20 = load i64, ptr %fld.load, align 8
   %eq.lhs.len21 = and i64 %eq.lhs.len20, 281474976710655
@@ -797,27 +799,27 @@ loop.body.837:                                    ; preds = %loop.header.837
   %eq.len = icmp eq i64 %eq.lhs.len21, %eq.rhs.len23
   br i1 %eq.len, label %str.eq.then, label %choice.exit
 
-loop.exit.837:                                    ; preds = %str.eq.then, %loop.header.837
-  %"var.found'.0" = phi i1 [ false, %loop.header.837 ], [ true, %str.eq.then ]
+loop.exit.866:                                    ; preds = %str.eq.then, %loop.header.866
+  %"var.found'.0" = phi i1 [ false, %loop.header.866 ], [ true, %str.eq.then ]
   ret i1 %"var.found'.0"
 
-str.eq.then:                                      ; preds = %loop.body.837
-  %eq.lhs.data = getelementptr inbounds { i64, ptr }, ptr %fld.load, i32 0, i32 1
+str.eq.then:                                      ; preds = %loop.body.866
+  %eq.lhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load, i32 0, i32 1
   %eq.lhs.data24 = load ptr, ptr %eq.lhs.data, align 8
-  %eq.rhs.data = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.rhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.rhs.data25 = load ptr, ptr %eq.rhs.data, align 8
   %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data24, ptr %eq.rhs.data25, i64 %eq.lhs.len21)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
-  br i1 %eq.cmp.zero, label %loop.exit.837, label %choice.exit
+  br i1 %eq.cmp.zero, label %loop.exit.866, label %choice.exit
 
-choice.exit:                                      ; preds = %loop.body.837, %str.eq.then
-  %loop.next = add i64 %loop.idx.837.0, 1
-  br label %loop.header.837
+choice.exit:                                      ; preds = %loop.body.866, %str.eq.then
+  %loop.next = add i64 %loop.idx.866.0, 1
+  br label %loop.header.866
 }
 
-declare i32 @memcmp(ptr, ptr, i64) #3
+declare i32 @memcmp(ptr, ptr, i64) #0
 
-define { i64, ptr } @"lsp::get_override_text"(ptr %0) #3 {
+define { i64, ptr } @"lsp::get_override_text"(ptr %0) #0 {
 entry:
   %a.load = load ptr, ptr @"var.lsp::open_docs", align 8
   %a.null = icmp eq ptr %a.load, null
@@ -829,9 +831,9 @@ a.create:                                         ; preds = %entry
   %arena.cur2 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur2, i64 128)
   store i64 0, ptr %a.create1, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 1
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
   store ptr %a.create1, ptr @"var.lsp::open_docs", align 8
   br label %a.after
@@ -847,29 +849,29 @@ a.create6:                                        ; preds = %a.after
   %arena.cur10 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf11 = call ptr @dva_arena_alloc(ptr %arena.cur10, i64 128)
   store i64 0, ptr %a.create9, align 8
-  %a.data.gep13 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create9, i32 0, i32 1
+  %a.data.gep13 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create9, i32 0, i32 1
   store ptr %a.buf11, ptr %a.data.gep13, align 8
-  %a.cap.gep14 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create9, i32 0, i32 2
+  %a.cap.gep14 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create9, i32 0, i32 2
   store i64 16, ptr %a.cap.gep14, align 8
   br label %a.after7
 
 a.after7:                                         ; preds = %a.create6, %a.after
   %var.docs.0 = phi ptr [ %a.create9, %a.create6 ], [ %a.load2, %a.after ]
   %arr.cycle.len16 = load i64, ptr %var.docs.0, align 8
-  %arr.cycle.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.docs.0, i32 0, i32 1
+  %arr.cycle.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.docs.0, i32 0, i32 1
   %arr.cycle.data17 = load ptr, ptr %arr.cycle.data, align 8
-  br label %loop.header.839
+  br label %loop.header.868
 
-loop.header.839:                                  ; preds = %choice.exit, %a.after7
-  %loop.idx.839.0 = phi i64 [ 0, %a.after7 ], [ %loop.next, %choice.exit ]
-  %loop.cond = icmp slt i64 %loop.idx.839.0, %arr.cycle.len16
-  br i1 %loop.cond, label %loop.body.839, label %loop.exit.839
+loop.header.868:                                  ; preds = %choice.exit, %a.after7
+  %loop.idx.868.0 = phi i64 [ 0, %a.after7 ], [ %loop.next, %choice.exit ]
+  %loop.cond = icmp slt i64 %loop.idx.868.0, %arr.cycle.len16
+  br i1 %loop.cond, label %loop.body.868, label %loop.exit.868
 
-loop.body.839:                                    ; preds = %loop.header.839
-  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data17, i64 %loop.idx.839.0
+loop.body.868:                                    ; preds = %loop.header.868
+  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data17, i64 %loop.idx.868.0
   %arr.elem.raw = load i64, ptr %arr.elem.gep, align 8
   %slot.i2p = inttoptr i64 %arr.elem.raw to ptr
-  %fld.gep = getelementptr inbounds { ptr, ptr, ptr, ptr }, ptr %slot.i2p, i32 0, i32 1
+  %fld.gep = getelementptr inbounds nuw { ptr, ptr, ptr, ptr }, ptr %slot.i2p, i32 0, i32 1
   %fld.load = load ptr, ptr %fld.gep, align 8
   %eq.lhs.len20 = load i64, ptr %fld.load, align 8
   %eq.lhs.len21 = and i64 %eq.lhs.len20, 281474976710655
@@ -878,39 +880,39 @@ loop.body.839:                                    ; preds = %loop.header.839
   %eq.len = icmp eq i64 %eq.lhs.len21, %eq.rhs.len23
   br i1 %eq.len, label %str.eq.then, label %choice.exit
 
-loop.exit.839:                                    ; preds = %loop.header.839, %choice.then
-  %"var.res'.0" = phi ptr [ %fld.load28, %choice.then ], [ null, %loop.header.839 ]
+loop.exit.868:                                    ; preds = %loop.header.868, %choice.then
+  %"var.res'.0" = phi ptr [ %fld.load28, %choice.then ], [ null, %loop.header.868 ]
   %ret.niche.nn = icmp ne ptr %"var.res'.0", null
   br i1 %ret.niche.nn, label %ret.niche.load, label %ret.niche.merge
 
-str.eq.then:                                      ; preds = %loop.body.839
-  %eq.lhs.data = getelementptr inbounds { i64, ptr }, ptr %fld.load, i32 0, i32 1
+str.eq.then:                                      ; preds = %loop.body.868
+  %eq.lhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load, i32 0, i32 1
   %eq.lhs.data24 = load ptr, ptr %eq.lhs.data, align 8
-  %eq.rhs.data = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.rhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.rhs.data25 = load ptr, ptr %eq.rhs.data, align 8
   %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data24, ptr %eq.rhs.data25, i64 %eq.lhs.len21)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
   br i1 %eq.cmp.zero, label %choice.then, label %choice.exit
 
 choice.then:                                      ; preds = %str.eq.then
-  %fld.gep27 = getelementptr inbounds { ptr, ptr, ptr, ptr }, ptr %slot.i2p, i32 0, i32 2
+  %fld.gep27 = getelementptr inbounds nuw { ptr, ptr, ptr, ptr }, ptr %slot.i2p, i32 0, i32 2
   %fld.load28 = load ptr, ptr %fld.gep27, align 8
-  br label %loop.exit.839
+  br label %loop.exit.868
 
-choice.exit:                                      ; preds = %loop.body.839, %str.eq.then
-  %loop.next = add i64 %loop.idx.839.0, 1
-  br label %loop.header.839
+choice.exit:                                      ; preds = %loop.body.868, %str.eq.then
+  %loop.next = add i64 %loop.idx.868.0, 1
+  br label %loop.header.868
 
-ret.niche.load:                                   ; preds = %loop.exit.839
+ret.niche.load:                                   ; preds = %loop.exit.868
   %ret.niche.val = load { i64, ptr }, ptr %"var.res'.0", align 8
   br label %ret.niche.merge
 
-ret.niche.merge:                                  ; preds = %ret.niche.load, %loop.exit.839
-  %ret.niche.pack = phi { i64, ptr } [ %ret.niche.val, %ret.niche.load ], [ zeroinitializer, %loop.exit.839 ]
+ret.niche.merge:                                  ; preds = %ret.niche.load, %loop.exit.868
+  %ret.niche.pack = phi { i64, ptr } [ %ret.niche.val, %ret.niche.load ], [ zeroinitializer, %loop.exit.868 ]
   ret { i64, ptr } %ret.niche.pack
 }
 
-define void @"lsp::record_typecheck_ok"(ptr %0, ptr %1) #3 {
+define void @"lsp::record_typecheck_ok"(ptr %0, ptr %1) #0 {
 entry:
   %a.load = load ptr, ptr @"var.lsp::pending_syms", align 8
   %a.null = icmp eq ptr %a.load, null
@@ -922,9 +924,9 @@ a.create:                                         ; preds = %entry
   %arena.cur2 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur2, i64 128)
   store i64 0, ptr %a.create1, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 1
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
   store ptr %a.create1, ptr @"var.lsp::pending_syms", align 8
   br label %a.after
@@ -940,9 +942,9 @@ a.create7:                                        ; preds = %a.after
   %arena.cur11 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf12 = call ptr @dva_arena_alloc(ptr %arena.cur11, i64 128)
   store i64 0, ptr %a.create10, align 8
-  %a.data.gep14 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create10, i32 0, i32 1
+  %a.data.gep14 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create10, i32 0, i32 1
   store ptr %a.buf12, ptr %a.data.gep14, align 8
-  %a.cap.gep15 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create10, i32 0, i32 2
+  %a.cap.gep15 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create10, i32 0, i32 2
   store i64 16, ptr %a.cap.gep15, align 8
   br label %a.after8
 
@@ -953,7 +955,7 @@ a.after8:                                         ; preds = %a.create7, %a.after
   ret void
 }
 
-define void @"lsp::enrich_symbols_with_tast"(ptr %0, ptr %1, ptr %2, ptr %3) #3 {
+define void @"lsp::enrich_symbols_with_tast"(ptr %0, ptr %1, ptr %2, ptr %3) #0 {
 entry:
   %a.null = icmp eq ptr %2, null
   br i1 %a.null, label %a.create, label %a.after
@@ -964,27 +966,27 @@ a.create:                                         ; preds = %entry
   %arena.cur2 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur2, i64 128)
   store i64 0, ptr %a.create1, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 1
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
   br label %a.after
 
 a.after:                                          ; preds = %a.create, %entry
   %var.tprog.0 = phi ptr [ %a.create1, %a.create ], [ %2, %entry ]
   %arr.cycle.len3 = load i64, ptr %var.tprog.0, align 8
-  %arr.cycle.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.tprog.0, i32 0, i32 1
+  %arr.cycle.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.tprog.0, i32 0, i32 1
   %arr.cycle.data4 = load ptr, ptr %arr.cycle.data, align 8
-  br label %loop.header.841
+  br label %loop.header.870
 
-loop.header.841:                                  ; preds = %choice.exit, %a.after
-  %loop.idx.841.0 = phi i64 [ 0, %a.after ], [ %loop.next, %choice.exit ]
+loop.header.870:                                  ; preds = %choice.exit, %a.after
+  %loop.idx.870.0 = phi i64 [ 0, %a.after ], [ %loop.next, %choice.exit ]
   %var.syms.0 = phi ptr [ %0, %a.after ], [ %var.syms.1, %choice.exit ]
-  %loop.cond = icmp slt i64 %loop.idx.841.0, %arr.cycle.len3
-  br i1 %loop.cond, label %loop.body.841, label %loop.exit.841
+  %loop.cond = icmp slt i64 %loop.idx.870.0, %arr.cycle.len3
+  br i1 %loop.cond, label %loop.body.870, label %loop.exit.870
 
-loop.body.841:                                    ; preds = %loop.header.841
-  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data4, i64 %loop.idx.841.0
+loop.body.870:                                    ; preds = %loop.header.870
+  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data4, i64 %loop.idx.870.0
   %arr.elem.raw = load i64, ptr %arr.elem.gep, align 8
   %slot.i2p = inttoptr i64 %arr.elem.raw to ptr
   %tag.id = load i64, ptr %slot.i2p, align 8
@@ -994,16 +996,16 @@ loop.body.841:                                    ; preds = %loop.header.841
     i64 2, label %choice.case187
   ]
 
-loop.exit.841:                                    ; preds = %loop.header.841
+loop.exit.870:                                    ; preds = %loop.header.870
   ret void
 
-choice.exit:                                      ; preds = %loop.body.841, %choice.case, %a.after31, %a.after212, %a.after118
-  %var.syms.1 = phi ptr [ %var.syms.7, %a.after118 ], [ %var.syms.11, %a.after212 ], [ %var.syms.3, %a.after31 ], [ %var.syms.0, %choice.case ], [ %var.syms.0, %loop.body.841 ]
-  %loop.next = add i64 %loop.idx.841.0, 1
-  br label %loop.header.841
+choice.exit:                                      ; preds = %loop.body.870, %choice.case, %a.after31, %a.after212, %a.after118
+  %var.syms.1 = phi ptr [ %var.syms.7, %a.after118 ], [ %var.syms.11, %a.after212 ], [ %var.syms.3, %a.after31 ], [ %var.syms.0, %choice.case ], [ %var.syms.0, %loop.body.870 ]
+  %loop.next = add i64 %loop.idx.870.0, 1
+  br label %loop.header.870
 
-choice.case:                                      ; preds = %loop.body.841
-  %pay.gep = getelementptr inbounds { i64, ptr }, ptr %slot.i2p, i32 0, i32 1
+choice.case:                                      ; preds = %loop.body.870
+  %pay.gep = getelementptr inbounds nuw { i64, ptr }, ptr %slot.i2p, i32 0, i32 1
   %payload.ptr = load ptr, ptr %pay.gep, align 8
   %fld.load = load ptr, ptr %payload.ptr, align 8
   %tag.id12 = load i64, ptr %fld.load, align 8
@@ -1011,11 +1013,11 @@ choice.case:                                      ; preds = %loop.body.841
   br i1 %tag.match13, label %choice.case9, label %choice.exit
 
 choice.case9:                                     ; preds = %choice.case
-  %pay.gep14 = getelementptr inbounds { i64, ptr }, ptr %fld.load, i32 0, i32 1
+  %pay.gep14 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load, i32 0, i32 1
   %payload.ptr15 = load ptr, ptr %pay.gep14, align 8
   %fld.load19 = load ptr, ptr %payload.ptr15, align 8
-  %fld.gep21 = getelementptr inbounds { ptr, i1, i1, i1, i1, { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, i1 }, ptr %payload.ptr15, i32 0, i32 5
-  %fld.gep24 = getelementptr inbounds { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, ptr %fld.gep21, i32 0, i32 1
+  %fld.gep21 = getelementptr inbounds nuw { ptr, i1, i1, i1, i1, { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, i1 }, ptr %payload.ptr15, i32 0, i32 5
+  %fld.gep24 = getelementptr inbounds nuw { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, ptr %fld.gep21, i32 0, i32 1
   %fld.load25 = load ptr, ptr %fld.gep24, align 8
   %call.res = call { i64, ptr } @"unify::show_utype"(ptr %1, ptr %fld.load25)
   %arena.cur26 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -1030,9 +1032,9 @@ a.create30:                                       ; preds = %choice.case9
   %arena.cur34 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf35 = call ptr @dva_arena_alloc(ptr %arena.cur34, i64 128)
   store i64 0, ptr %a.create33, align 8
-  %a.data.gep37 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create33, i32 0, i32 1
+  %a.data.gep37 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create33, i32 0, i32 1
   store ptr %a.buf35, ptr %a.data.gep37, align 8
-  %a.cap.gep38 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create33, i32 0, i32 2
+  %a.cap.gep38 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create33, i32 0, i32 2
   store i64 16, ptr %a.cap.gep38, align 8
   br label %a.after31
 
@@ -1046,12 +1048,12 @@ a.after31:                                        ; preds = %a.create30, %choice
   call void @"lsp::collect_local_typed_exprs"(ptr %var.syms.3, ptr %1, ptr %fld.gep21, ptr %3, i64 %choice.res, i64 %call.res74)
   br label %choice.exit
 
-choice.case93:                                    ; preds = %loop.body.841
-  %pay.gep98 = getelementptr inbounds { i64, ptr }, ptr %slot.i2p, i32 0, i32 1
+choice.case93:                                    ; preds = %loop.body.870
+  %pay.gep98 = getelementptr inbounds nuw { i64, ptr }, ptr %slot.i2p, i32 0, i32 1
   %payload.ptr99 = load ptr, ptr %pay.gep98, align 8
   %fld.load103 = load ptr, ptr %payload.ptr99, align 8
-  %fld.gep105 = getelementptr inbounds { ptr, ptr, { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, i1 }, ptr %payload.ptr99, i32 0, i32 2
-  %fld.gep108 = getelementptr inbounds { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, ptr %fld.gep105, i32 0, i32 1
+  %fld.gep105 = getelementptr inbounds nuw { ptr, ptr, { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, i1 }, ptr %payload.ptr99, i32 0, i32 2
+  %fld.gep108 = getelementptr inbounds nuw { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, ptr %fld.gep105, i32 0, i32 1
   %fld.load109 = load ptr, ptr %fld.gep108, align 8
   %call.res110 = call { i64, ptr } @"unify::show_utype"(ptr %1, ptr %fld.load109)
   %arena.cur111 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -1066,9 +1068,9 @@ a.create117:                                      ; preds = %choice.case93
   %arena.cur121 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf122 = call ptr @dva_arena_alloc(ptr %arena.cur121, i64 128)
   store i64 0, ptr %a.create120, align 8
-  %a.data.gep124 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create120, i32 0, i32 1
+  %a.data.gep124 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create120, i32 0, i32 1
   store ptr %a.buf122, ptr %a.data.gep124, align 8
-  %a.cap.gep125 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create120, i32 0, i32 2
+  %a.cap.gep125 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create120, i32 0, i32 2
   store i64 16, ptr %a.cap.gep125, align 8
   br label %a.after118
 
@@ -1082,12 +1084,12 @@ a.after118:                                       ; preds = %a.create117, %choic
   call void @"lsp::collect_local_typed_exprs"(ptr %var.syms.7, ptr %1, ptr %fld.gep105, ptr %3, i64 %choice.res151, i64 %call.res167)
   br label %choice.exit
 
-choice.case187:                                   ; preds = %loop.body.841
-  %pay.gep192 = getelementptr inbounds { i64, ptr }, ptr %slot.i2p, i32 0, i32 1
+choice.case187:                                   ; preds = %loop.body.870
+  %pay.gep192 = getelementptr inbounds nuw { i64, ptr }, ptr %slot.i2p, i32 0, i32 1
   %payload.ptr193 = load ptr, ptr %pay.gep192, align 8
   %fld.load197 = load ptr, ptr %payload.ptr193, align 8
-  %fld.gep199 = getelementptr inbounds { ptr, ptr, { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 } }, ptr %payload.ptr193, i32 0, i32 2
-  %fld.gep202 = getelementptr inbounds { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, ptr %fld.gep199, i32 0, i32 1
+  %fld.gep199 = getelementptr inbounds nuw { ptr, ptr, { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 } }, ptr %payload.ptr193, i32 0, i32 2
+  %fld.gep202 = getelementptr inbounds nuw { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, ptr %fld.gep199, i32 0, i32 1
   %fld.load203 = load ptr, ptr %fld.gep202, align 8
   %call.res204 = call { i64, ptr } @"unify::show_utype"(ptr %1, ptr %fld.load203)
   %arena.cur205 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -1102,9 +1104,9 @@ a.create211:                                      ; preds = %choice.case187
   %arena.cur215 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf216 = call ptr @dva_arena_alloc(ptr %arena.cur215, i64 128)
   store i64 0, ptr %a.create214, align 8
-  %a.data.gep218 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create214, i32 0, i32 1
+  %a.data.gep218 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create214, i32 0, i32 1
   store ptr %a.buf216, ptr %a.data.gep218, align 8
-  %a.cap.gep219 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create214, i32 0, i32 2
+  %a.cap.gep219 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create214, i32 0, i32 2
   store i64 16, ptr %a.cap.gep219, align 8
   br label %a.after212
 
@@ -1119,9 +1121,9 @@ a.after212:                                       ; preds = %a.create211, %choic
   br label %choice.exit
 }
 
-declare { i64, ptr } @"unify::show_utype"(ptr, ptr) #3
+declare { i64, ptr } @"unify::show_utype"(ptr, ptr) #0
 
-define void @"lsp::update_sym_type"(ptr %0, ptr %1, ptr %2) #3 {
+define void @"lsp::update_sym_type"(ptr %0, ptr %1, ptr %2) #0 {
 entry:
   %eq.lhs.len1 = load i64, ptr %2, align 8
   %eq.lhs.len2 = and i64 %eq.lhs.len1, 281474976710655
@@ -1129,7 +1131,7 @@ entry:
   br i1 %eq.len, label %str.eq.then, label %str.eq.merge
 
 str.eq.then:                                      ; preds = %entry
-  %eq.lhs.data = getelementptr inbounds { i64, ptr }, ptr %2, i32 0, i32 1
+  %eq.lhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %2, i32 0, i32 1
   %eq.lhs.data4 = load ptr, ptr %eq.lhs.data, align 8
   %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data4, ptr @str.0, i64 0)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
@@ -1138,23 +1140,23 @@ str.eq.then:                                      ; preds = %entry
 str.eq.merge:                                     ; preds = %entry, %str.eq.then
   %str.eq.result = phi i1 [ %eq.cmp.zero, %str.eq.then ], [ false, %entry ]
   %str.neq = xor i1 %str.eq.result, true
-  br i1 %str.neq, label %and.842.then, label %choice.exit
+  br i1 %str.neq, label %and.871.then, label %choice.exit
 
-and.842.then:                                     ; preds = %str.eq.merge
+and.871.then:                                     ; preds = %str.eq.merge
   %eq.lhs.len7 = load i64, ptr %2, align 8
   %eq.lhs.len8 = and i64 %eq.lhs.len7, 281474976710655
   %eq.len11 = icmp eq i64 %eq.lhs.len8, 1
   br i1 %eq.len11, label %str.eq.then12, label %str.eq.merge14
 
-str.eq.then12:                                    ; preds = %and.842.then
-  %eq.lhs.data15 = getelementptr inbounds { i64, ptr }, ptr %2, i32 0, i32 1
+str.eq.then12:                                    ; preds = %and.871.then
+  %eq.lhs.data15 = getelementptr inbounds nuw { i64, ptr }, ptr %2, i32 0, i32 1
   %eq.lhs.data16 = load ptr, ptr %eq.lhs.data15, align 8
   %eq.memcmp18 = call i32 @memcmp(ptr %eq.lhs.data16, ptr @str.1, i64 1)
   %eq.cmp.zero19 = icmp eq i32 %eq.memcmp18, 0
   br label %str.eq.merge14
 
-str.eq.merge14:                                   ; preds = %and.842.then, %str.eq.then12
-  %str.eq.result20 = phi i1 [ %eq.cmp.zero19, %str.eq.then12 ], [ false, %and.842.then ]
+str.eq.merge14:                                   ; preds = %and.871.then, %str.eq.then12
+  %str.eq.result20 = phi i1 [ %eq.cmp.zero19, %str.eq.then12 ], [ false, %and.871.then ]
   %str.neq21 = xor i1 %str.eq.result20, true
   br i1 %str.neq21, label %choice.then, label %choice.exit
 
@@ -1162,7 +1164,7 @@ choice.then:                                      ; preds = %str.eq.merge14
   %a.null = icmp eq ptr %0, null
   br i1 %a.null, label %a.create, label %a.after
 
-choice.exit:                                      ; preds = %loop.header.843, %str.eq.merge, %str.eq.merge14
+choice.exit:                                      ; preds = %loop.header.872, %str.eq.merge, %str.eq.merge14
   ret void
 
 a.create:                                         ; preds = %choice.then
@@ -1171,34 +1173,34 @@ a.create:                                         ; preds = %choice.then
   %arena.cur24 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur24, i64 128)
   store i64 0, ptr %a.create23, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create23, i32 0, i32 1
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create23, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create23, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create23, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
   br label %a.after
 
 a.after:                                          ; preds = %a.create, %choice.then
   %var.syms.0 = phi ptr [ %a.create23, %a.create ], [ %0, %choice.then ]
   %a.len.query25 = load i64, ptr %var.syms.0, align 8
-  br label %loop.header.843
+  br label %loop.header.872
 
-loop.header.843:                                  ; preds = %choice.exit135, %a.after
-  %loop.idx.843.0 = phi i64 [ 0, %a.after ], [ %loop.next, %choice.exit135 ]
+loop.header.872:                                  ; preds = %choice.exit135, %a.after
+  %loop.idx.872.0 = phi i64 [ 0, %a.after ], [ %loop.next, %choice.exit135 ]
   %var.syms.1 = phi ptr [ %var.syms.0, %a.after ], [ %var.syms.1, %choice.exit135 ]
-  %loop.cond = icmp slt i64 %loop.idx.843.0, %a.len.query25
+  %loop.cond = icmp slt i64 %loop.idx.872.0, %a.len.query25
   br i1 %loop.cond, label %a.rd.check, label %choice.exit
 
-a.rd.check:                                       ; preds = %loop.header.843
+a.rd.check:                                       ; preds = %loop.header.872
   %a.rd.len40 = load i64, ptr %var.syms.1, align 8
-  %a.rd.ge0 = icmp sge i64 %loop.idx.843.0, 0
-  %a.rd.lt = icmp slt i64 %loop.idx.843.0, %a.rd.len40
+  %a.rd.ge0 = icmp sge i64 %loop.idx.872.0, 0
+  %a.rd.lt = icmp slt i64 %loop.idx.872.0, %a.rd.len40
   %a.rd.bounds = and i1 %a.rd.ge0, %a.rd.lt
   br i1 %a.rd.bounds, label %a.rd.ok, label %a.rd.err.oob
 
 a.rd.ok:                                          ; preds = %a.rd.check
-  %a.rd.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.syms.1, i32 0, i32 1
+  %a.rd.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.syms.1, i32 0, i32 1
   %a.rd.data41 = load ptr, ptr %a.rd.data, align 8
-  %a.rd.elem.gep = getelementptr i64, ptr %a.rd.data41, i64 %loop.idx.843.0
+  %a.rd.elem.gep = getelementptr i64, ptr %a.rd.data41, i64 %loop.idx.872.0
   %a.rd.elem = load i64, ptr %a.rd.elem.gep, align 8
   br label %a.rd.done
 
@@ -1206,17 +1208,17 @@ a.rd.err.oob:                                     ; preds = %a.rd.check
   %arena.cur43 = load ptr, ptr @dva_active_arena_tls, align 8
   %err.alloc44 = call ptr @dva_arena_alloc(ptr %arena.cur43, i64 56)
   store i64 4011, ptr %err.alloc44, align 8
-  %err.msg.gep46 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc44, i32 0, i32 1
+  %err.msg.gep46 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc44, i32 0, i32 1
   store ptr @str.4.struct, ptr %err.msg.gep46, align 8
-  %err.file.gep47 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc44, i32 0, i32 2
+  %err.file.gep47 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc44, i32 0, i32 2
   store ptr @str.3.struct, ptr %err.file.gep47, align 8
-  %err.line.gep48 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc44, i32 0, i32 3
+  %err.line.gep48 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc44, i32 0, i32 3
   store i64 538, ptr %err.line.gep48, align 8
-  %err.col.gep49 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc44, i32 0, i32 4
+  %err.col.gep49 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc44, i32 0, i32 4
   store i64 24, ptr %err.col.gep49, align 8
-  %err.ctx.gep50 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc44, i32 0, i32 5
-  store i64 %loop.idx.843.0, ptr %err.ctx.gep50, align 8
-  %err.ctx1.gep52 = getelementptr inbounds { i64, i64 }, ptr %err.ctx.gep50, i32 0, i32 1
+  %err.ctx.gep50 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc44, i32 0, i32 5
+  store i64 %loop.idx.872.0, ptr %err.ctx.gep50, align 8
+  %err.ctx1.gep52 = getelementptr inbounds nuw { i64, i64 }, ptr %err.ctx.gep50, i32 0, i32 1
   store i64 %a.rd.len40, ptr %err.ctx1.gep52, align 8
   %err.p2i53 = ptrtoint ptr %err.alloc44 to i64
   br label %a.rd.done
@@ -1224,55 +1226,55 @@ a.rd.err.oob:                                     ; preds = %a.rd.check
 a.rd.done:                                        ; preds = %a.rd.err.oob, %a.rd.ok
   %a.rd.tag = phi i1 [ true, %a.rd.ok ], [ false, %a.rd.err.oob ]
   %a.rd.pay = phi i64 [ %a.rd.elem, %a.rd.ok ], [ %err.p2i53, %a.rd.err.oob ]
-  br i1 %a.rd.tag, label %unwrap.pos.844, label %unwrap.abort.844
+  br i1 %a.rd.tag, label %unwrap.pos.873, label %unwrap.abort.873
 
-unwrap.pos.844:                                   ; preds = %a.rd.done
+unwrap.pos.873:                                   ; preds = %a.rd.done
   %pay.ptr = inttoptr i64 %a.rd.pay to ptr
-  %fld.gep = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %pay.ptr, i32 0, i32 8
+  %fld.gep = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %pay.ptr, i32 0, i32 8
   %fld.load = load i1, ptr %fld.gep, align 1
   %nottmp = xor i1 %fld.load, true
-  br i1 %nottmp, label %and.846.then, label %choice.exit135
+  br i1 %nottmp, label %and.875.then, label %choice.exit135
 
-unwrap.abort.844:                                 ; preds = %a.rd.done
-  %3 = call i64 @write(i32 2, ptr @expect.reason.845, i64 21)
+unwrap.abort.873:                                 ; preds = %a.rd.done
+  %3 = call i64 @write(i32 2, ptr @expect.reason.874, i64 21)
   %err.ptr = inttoptr i64 %a.rd.pay to ptr
   %err.code = load i64, ptr %err.ptr, align 8
-  %err.msg.gep55 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr, i32 0, i32 1
+  %err.msg.gep55 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr, i32 0, i32 1
   %err.msg.struct = load ptr, ptr %err.msg.gep55, align 8
-  %err.file.gep56 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr, i32 0, i32 2
+  %err.file.gep56 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr, i32 0, i32 2
   %err.file.struct = load ptr, ptr %err.file.gep56, align 8
-  %err.line.gep57 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr, i32 0, i32 3
+  %err.line.gep57 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr, i32 0, i32 3
   %err.line = load i64, ptr %err.line.gep57, align 8
-  %err.col.gep58 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr, i32 0, i32 4
+  %err.col.gep58 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr, i32 0, i32 4
   %err.col = load i64, ptr %err.col.gep58, align 8
   %err.msg.len59 = load i64, ptr %err.msg.struct, align 8
   %err.msg.len60 = and i64 %err.msg.len59, 281474976710655
   %err.msg.len32 = trunc i64 %err.msg.len60 to i32
-  %err.msg.data = getelementptr inbounds { i64, ptr }, ptr %err.msg.struct, i32 0, i32 1
+  %err.msg.data = getelementptr inbounds nuw { i64, ptr }, ptr %err.msg.struct, i32 0, i32 1
   %err.msg.data61 = load ptr, ptr %err.msg.data, align 8
   %err.file.len62 = load i64, ptr %err.file.struct, align 8
   %err.file.len63 = and i64 %err.file.len62, 281474976710655
   %err.file.len32 = trunc i64 %err.file.len63 to i32
-  %err.file.data = getelementptr inbounds { i64, ptr }, ptr %err.file.struct, i32 0, i32 1
+  %err.file.data = getelementptr inbounds nuw { i64, ptr }, ptr %err.file.struct, i32 0, i32 1
   %err.file.data64 = load ptr, ptr %err.file.data, align 8
   %err.thread.rec = load ptr, ptr @dva_thread_rec, align 8
   %err.is.thread = icmp ne ptr %err.thread.rec, null
   br i1 %err.is.thread, label %err.thread, label %err.normal
 
-err.thread:                                       ; preds = %unwrap.abort.844
-  %err.haserr.gep = getelementptr inbounds { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec, i32 0, i32 6
+err.thread:                                       ; preds = %unwrap.abort.873
+  %err.haserr.gep = getelementptr inbounds nuw { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec, i32 0, i32 6
   store i64 1, ptr %err.haserr.gep, align 8
-  %err.err.gep = getelementptr inbounds { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec, i32 0, i32 7
+  %err.err.gep = getelementptr inbounds nuw { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec, i32 0, i32 7
   store ptr %err.ptr, ptr %err.err.gep, align 8
   call void @pthread_exit(ptr null)
   unreachable
 
-err.normal:                                       ; preds = %unwrap.abort.844
+err.normal:                                       ; preds = %unwrap.abort.873
   %err.panic.printf = call i32 (ptr, ...) @printf(ptr @fmt_error, i64 %err.code, i32 %err.msg.len32, ptr %err.msg.data61, i32 %err.file.len32, ptr %err.file.data64, i64 %err.line, i64 %err.col)
   call void @exit(i32 1)
   unreachable
 
-and.846.then:                                     ; preds = %unwrap.pos.844
+and.875.then:                                     ; preds = %unwrap.pos.873
   %fld.load68 = load ptr, ptr %pay.ptr, align 8
   %eq.lhs.len71 = load i64, ptr %fld.load68, align 8
   %eq.lhs.len72 = and i64 %eq.lhs.len71, 281474976710655
@@ -1281,43 +1283,43 @@ and.846.then:                                     ; preds = %unwrap.pos.844
   %eq.len76 = icmp eq i64 %eq.lhs.len72, %eq.rhs.len75
   br i1 %eq.len76, label %str.eq.then77, label %choice.exit135
 
-str.eq.then77:                                    ; preds = %and.846.then
-  %eq.lhs.data80 = getelementptr inbounds { i64, ptr }, ptr %fld.load68, i32 0, i32 1
+str.eq.then77:                                    ; preds = %and.875.then
+  %eq.lhs.data80 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load68, i32 0, i32 1
   %eq.lhs.data81 = load ptr, ptr %eq.lhs.data80, align 8
-  %eq.rhs.data82 = getelementptr inbounds { i64, ptr }, ptr %1, i32 0, i32 1
+  %eq.rhs.data82 = getelementptr inbounds nuw { i64, ptr }, ptr %1, i32 0, i32 1
   %eq.rhs.data83 = load ptr, ptr %eq.rhs.data82, align 8
   %eq.memcmp84 = call i32 @memcmp(ptr %eq.lhs.data81, ptr %eq.rhs.data83, i64 %eq.lhs.len72)
   %eq.cmp.zero85 = icmp eq i32 %eq.memcmp84, 0
-  br i1 %eq.cmp.zero85, label %and.847.then, label %choice.exit135
+  br i1 %eq.cmp.zero85, label %and.876.then, label %choice.exit135
 
-and.847.then:                                     ; preds = %str.eq.then77
-  %fld.gep88 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %pay.ptr, i32 0, i32 1
+and.876.then:                                     ; preds = %str.eq.then77
+  %fld.gep88 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %pay.ptr, i32 0, i32 1
   %fld.load89 = load ptr, ptr %fld.gep88, align 8
   %eq.lhs.len92 = load i64, ptr %fld.load89, align 8
   %eq.lhs.len93 = and i64 %eq.lhs.len92, 281474976710655
   %eq.rhs.len95 = load i64, ptr %1, align 8
   %eq.rhs.len96 = and i64 %eq.rhs.len95, 281474976710655
   %eq.len97 = icmp eq i64 %eq.lhs.len93, %eq.rhs.len96
-  br i1 %eq.len97, label %str.eq.then98, label %or.848.else
+  br i1 %eq.len97, label %str.eq.then98, label %or.877.else
 
-str.eq.then98:                                    ; preds = %and.847.then
-  %eq.lhs.data101 = getelementptr inbounds { i64, ptr }, ptr %fld.load89, i32 0, i32 1
+str.eq.then98:                                    ; preds = %and.876.then
+  %eq.lhs.data101 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load89, i32 0, i32 1
   %eq.lhs.data102 = load ptr, ptr %eq.lhs.data101, align 8
-  %eq.rhs.data103 = getelementptr inbounds { i64, ptr }, ptr %1, i32 0, i32 1
+  %eq.rhs.data103 = getelementptr inbounds nuw { i64, ptr }, ptr %1, i32 0, i32 1
   %eq.rhs.data104 = load ptr, ptr %eq.rhs.data103, align 8
   %eq.memcmp105 = call i32 @memcmp(ptr %eq.lhs.data102, ptr %eq.rhs.data104, i64 %eq.lhs.len93)
   %eq.cmp.zero106 = icmp eq i32 %eq.memcmp105, 0
-  br i1 %eq.cmp.zero106, label %a.after140, label %or.848.else
+  br i1 %eq.cmp.zero106, label %a.after140, label %or.877.else
 
-or.848.else:                                      ; preds = %and.847.then, %str.eq.then98
+or.877.else:                                      ; preds = %and.876.then, %str.eq.then98
   %fld.load110 = load ptr, ptr %fld.gep88, align 8
   %str.len.query111 = load i64, ptr %fld.load110, align 8
   %str.len.query112 = and i64 %str.len.query111, 281474976710655
   %cmptmp = icmp sge i64 %str.len.query112, 3
-  br i1 %cmptmp, label %and.849.then, label %choice.exit135
+  br i1 %cmptmp, label %and.878.then, label %choice.exit135
 
-and.849.then:                                     ; preds = %or.848.else
-  %s.read.data = getelementptr inbounds { i64, ptr }, ptr %fld.load110, i32 0, i32 1
+and.878.then:                                     ; preds = %or.877.else
+  %s.read.data = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load110, i32 0, i32 1
   %s.read.data118 = load ptr, ptr %s.read.data, align 8
   %subtmp = sub nuw nsw i64 %str.len.query112, 3
   %rel.start = add nuw nsw i64 %str.len.query112, %subtmp
@@ -1332,24 +1334,24 @@ and.849.then:                                     ; preds = %or.848.else
   %eq.len127 = icmp eq i64 %view.len, 3
   br i1 %eq.len127, label %str.eq.then128, label %choice.exit135
 
-str.eq.then128:                                   ; preds = %and.849.then
+str.eq.then128:                                   ; preds = %and.878.then
   %eq.memcmp131 = call i32 @memcmp(ptr %view.data, ptr @str.5, i64 3)
   %eq.cmp.zero132 = icmp eq i32 %eq.memcmp131, 0
   br i1 %eq.cmp.zero132, label %a.after140, label %choice.exit135
 
-choice.exit135:                                   ; preds = %str.eq.then77, %and.846.then, %unwrap.pos.844, %or.848.else, %and.849.then, %a.wr.done, %str.eq.then128
-  %loop.next = add i64 %loop.idx.843.0, 1
-  br label %loop.header.843
+choice.exit135:                                   ; preds = %str.eq.then77, %and.875.then, %unwrap.pos.873, %or.877.else, %and.878.then, %a.wr.done, %str.eq.then128
+  %loop.next = add i64 %loop.idx.872.0, 1
+  br label %loop.header.872
 
 a.after140:                                       ; preds = %str.eq.then98, %str.eq.then128
   %fld.load152 = load ptr, ptr %pay.ptr, align 8
   %cat.seg154 = load i64, ptr %1, align 8
   %cat.seg155 = and i64 %cat.seg154, 281474976710655
-  %cat.seg156 = getelementptr inbounds { i64, ptr }, ptr %1, i32 0, i32 1
+  %cat.seg156 = getelementptr inbounds nuw { i64, ptr }, ptr %1, i32 0, i32 1
   %cat.seg157 = load ptr, ptr %cat.seg156, align 8
   %cat.seg160 = load i64, ptr %2, align 8
   %cat.seg161 = and i64 %cat.seg160, 281474976710655
-  %cat.seg162 = getelementptr inbounds { i64, ptr }, ptr %2, i32 0, i32 1
+  %cat.seg162 = getelementptr inbounds nuw { i64, ptr }, ptr %2, i32 0, i32 1
   %cat.seg163 = load ptr, ptr %cat.seg162, align 8
   %cat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %cat.seg155, i64 2)
   %sum = extractvalue { i64, i1 } %cat.sum.len, 0
@@ -1370,50 +1372,50 @@ a.after140:                                       ; preds = %str.eq.then98, %str
   %arena.cur180 = load ptr, ptr @dva_active_arena_tls, align 8
   %concat.str = call ptr @dva_arena_alloc(ptr %arena.cur180, i64 16)
   store i64 %sum166, ptr %concat.str, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
-  %fld.gep182 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %pay.ptr, i32 0, i32 2
+  %fld.gep182 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %pay.ptr, i32 0, i32 2
   %fld.load183 = load i64, ptr %fld.gep182, align 8
-  %fld.gep185 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %pay.ptr, i32 0, i32 3
+  %fld.gep185 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %pay.ptr, i32 0, i32 3
   %fld.load186 = load i64, ptr %fld.gep185, align 8
-  %fld.gep188 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %pay.ptr, i32 0, i32 4
+  %fld.gep188 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %pay.ptr, i32 0, i32 4
   %fld.load189 = load i64, ptr %fld.gep188, align 8
-  %fld.gep191 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %pay.ptr, i32 0, i32 5
+  %fld.gep191 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %pay.ptr, i32 0, i32 5
   %fld.load192 = load i64, ptr %fld.gep191, align 8
-  %fld.gep194 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %pay.ptr, i32 0, i32 6
+  %fld.gep194 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %pay.ptr, i32 0, i32 6
   %fld.load195 = load i64, ptr %fld.gep194, align 8
-  %fld.gep197 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %pay.ptr, i32 0, i32 7
+  %fld.gep197 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %pay.ptr, i32 0, i32 7
   %fld.load198 = load i1, ptr %fld.gep197, align 1
   %fld.load201 = load i1, ptr %fld.gep, align 1
   %arena.cur202 = load ptr, ptr @dva_active_arena_tls, align 8
   %rec.alloc = call ptr @dva_arena_alloc(ptr %arena.cur202, i64 ptrtoint (ptr getelementptr ({ ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr null, i32 1) to i64))
   store ptr %fld.load152, ptr %rec.alloc, align 8
-  %rec.fld203 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 1
+  %rec.fld203 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 1
   store ptr %concat.str, ptr %rec.fld203, align 8
-  %rec.fld204 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 2
+  %rec.fld204 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 2
   store i64 %fld.load183, ptr %rec.fld204, align 8
-  %rec.fld205 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 3
+  %rec.fld205 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 3
   store i64 %fld.load186, ptr %rec.fld205, align 8
-  %rec.fld206 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 4
+  %rec.fld206 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 4
   store i64 %fld.load189, ptr %rec.fld206, align 8
-  %rec.fld207 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 5
+  %rec.fld207 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 5
   store i64 %fld.load192, ptr %rec.fld207, align 8
-  %rec.fld208 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 6
+  %rec.fld208 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 6
   store i64 %fld.load195, ptr %rec.fld208, align 8
-  %rec.fld209 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 7
+  %rec.fld209 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 7
   store i1 %fld.load198, ptr %rec.fld209, align 1
-  %rec.fld210 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 8
+  %rec.fld210 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 8
   store i1 %fld.load201, ptr %rec.fld210, align 1
   %slot.p2i = ptrtoint ptr %rec.alloc to i64
   %a.wr.len211 = load i64, ptr %var.syms.1, align 8
-  %a.wr.lt = icmp slt i64 %loop.idx.843.0, %a.wr.len211
+  %a.wr.lt = icmp slt i64 %loop.idx.872.0, %a.wr.len211
   %a.wr.bounds = and i1 %a.rd.ge0, %a.wr.lt
   br i1 %a.wr.bounds, label %a.wr.ok, label %a.wr.err.oob
 
 a.wr.ok:                                          ; preds = %a.after140
-  %a.wr.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.syms.1, i32 0, i32 1
+  %a.wr.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.syms.1, i32 0, i32 1
   %a.wr.data212 = load ptr, ptr %a.wr.data, align 8
-  %a.elem.gep = getelementptr i64, ptr %a.wr.data212, i64 %loop.idx.843.0
+  %a.elem.gep = getelementptr i64, ptr %a.wr.data212, i64 %loop.idx.872.0
   store i64 %slot.p2i, ptr %a.elem.gep, align 8
   br label %a.wr.done
 
@@ -1421,17 +1423,17 @@ a.wr.err.oob:                                     ; preds = %a.after140
   %arena.cur223 = load ptr, ptr @dva_active_arena_tls, align 8
   %err.alloc224 = call ptr @dva_arena_alloc(ptr %arena.cur223, i64 56)
   store i64 4011, ptr %err.alloc224, align 8
-  %err.msg.gep226 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc224, i32 0, i32 1
+  %err.msg.gep226 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc224, i32 0, i32 1
   store ptr @str.4.struct, ptr %err.msg.gep226, align 8
-  %err.file.gep227 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc224, i32 0, i32 2
+  %err.file.gep227 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc224, i32 0, i32 2
   store ptr @str.3.struct, ptr %err.file.gep227, align 8
-  %err.line.gep228 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc224, i32 0, i32 3
+  %err.line.gep228 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc224, i32 0, i32 3
   store i64 0, ptr %err.line.gep228, align 8
-  %err.col.gep229 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc224, i32 0, i32 4
+  %err.col.gep229 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc224, i32 0, i32 4
   store i64 0, ptr %err.col.gep229, align 8
-  %err.ctx.gep230 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc224, i32 0, i32 5
-  store i64 %loop.idx.843.0, ptr %err.ctx.gep230, align 8
-  %err.ctx1.gep232 = getelementptr inbounds { i64, i64 }, ptr %err.ctx.gep230, i32 0, i32 1
+  %err.ctx.gep230 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc224, i32 0, i32 5
+  store i64 %loop.idx.872.0, ptr %err.ctx.gep230, align 8
+  %err.ctx1.gep232 = getelementptr inbounds nuw { i64, i64 }, ptr %err.ctx.gep230, i32 0, i32 1
   store i64 %a.wr.len211, ptr %err.ctx1.gep232, align 8
   br label %a.wr.done
 
@@ -1442,32 +1444,32 @@ a.wr.done:                                        ; preds = %a.wr.err.oob, %a.wr
 
 choice.else:                                      ; preds = %a.wr.done
   %err.code239 = load i64, ptr %a.wr.niche, align 8
-  %err.msg.gep240 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %a.wr.niche, i32 0, i32 1
+  %err.msg.gep240 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %a.wr.niche, i32 0, i32 1
   %err.msg.struct241 = load ptr, ptr %err.msg.gep240, align 8
-  %err.file.gep242 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %a.wr.niche, i32 0, i32 2
+  %err.file.gep242 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %a.wr.niche, i32 0, i32 2
   %err.file.struct243 = load ptr, ptr %err.file.gep242, align 8
-  %err.line.gep244 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %a.wr.niche, i32 0, i32 3
+  %err.line.gep244 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %a.wr.niche, i32 0, i32 3
   %err.line245 = load i64, ptr %err.line.gep244, align 8
-  %err.col.gep246 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %a.wr.niche, i32 0, i32 4
+  %err.col.gep246 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %a.wr.niche, i32 0, i32 4
   %err.col247 = load i64, ptr %err.col.gep246, align 8
   %err.msg.len249 = load i64, ptr %err.msg.struct241, align 8
   %err.msg.len250 = and i64 %err.msg.len249, 281474976710655
   %err.msg.len32251 = trunc i64 %err.msg.len250 to i32
-  %err.msg.data252 = getelementptr inbounds { i64, ptr }, ptr %err.msg.struct241, i32 0, i32 1
+  %err.msg.data252 = getelementptr inbounds nuw { i64, ptr }, ptr %err.msg.struct241, i32 0, i32 1
   %err.msg.data253 = load ptr, ptr %err.msg.data252, align 8
   %err.file.len255 = load i64, ptr %err.file.struct243, align 8
   %err.file.len256 = and i64 %err.file.len255, 281474976710655
   %err.file.len32257 = trunc i64 %err.file.len256 to i32
-  %err.file.data258 = getelementptr inbounds { i64, ptr }, ptr %err.file.struct243, i32 0, i32 1
+  %err.file.data258 = getelementptr inbounds nuw { i64, ptr }, ptr %err.file.struct243, i32 0, i32 1
   %err.file.data259 = load ptr, ptr %err.file.data258, align 8
   %err.thread.rec260 = load ptr, ptr @dva_thread_rec, align 8
   %err.is.thread261 = icmp ne ptr %err.thread.rec260, null
   br i1 %err.is.thread261, label %err.thread262, label %err.normal263
 
 err.thread262:                                    ; preds = %choice.else
-  %err.haserr.gep264 = getelementptr inbounds { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec260, i32 0, i32 6
+  %err.haserr.gep264 = getelementptr inbounds nuw { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec260, i32 0, i32 6
   store i64 1, ptr %err.haserr.gep264, align 8
-  %err.err.gep265 = getelementptr inbounds { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec260, i32 0, i32 7
+  %err.err.gep265 = getelementptr inbounds nuw { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec260, i32 0, i32 7
   store ptr %a.wr.niche, ptr %err.err.gep265, align 8
   call void @pthread_exit(ptr null)
   unreachable
@@ -1491,9 +1493,9 @@ entry:
 }
 
 ; Function Attrs: nocallback nofree nounwind willreturn memory(argmem: readwrite)
-declare void @llvm.memcpy.p0.p0.i64(ptr noalias nocapture writeonly, ptr noalias nocapture readonly, i64, i1 immarg) #6
+declare void @llvm.memcpy.p0.p0.i64(ptr noalias writeonly captures(none), ptr noalias readonly captures(none), i64, i1 immarg) #6
 
-define i64 @"lsp::find_top_sym_line"(ptr %0, ptr %1) #3 {
+define i64 @"lsp::find_top_sym_line"(ptr %0, ptr %1) #0 {
 entry:
   %a.null = icmp eq ptr %0, null
   br i1 %a.null, label %a.create, label %a.after
@@ -1504,38 +1506,38 @@ a.create:                                         ; preds = %entry
   %arena.cur2 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur2, i64 128)
   store i64 0, ptr %a.create1, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 1
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
   br label %a.after
 
 a.after:                                          ; preds = %a.create, %entry
   %var.syms.0 = phi ptr [ %a.create1, %a.create ], [ %0, %entry ]
   %arr.cycle.len3 = load i64, ptr %var.syms.0, align 8
-  %arr.cycle.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.syms.0, i32 0, i32 1
+  %arr.cycle.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.syms.0, i32 0, i32 1
   %arr.cycle.data4 = load ptr, ptr %arr.cycle.data, align 8
-  br label %loop.header.850
+  br label %loop.header.879
 
-loop.header.850:                                  ; preds = %choice.exit, %a.after
-  %loop.idx.850.0 = phi i64 [ 0, %a.after ], [ %loop.next, %choice.exit ]
-  %loop.cond = icmp slt i64 %loop.idx.850.0, %arr.cycle.len3
-  br i1 %loop.cond, label %loop.body.850, label %loop.exit.850
+loop.header.879:                                  ; preds = %choice.exit, %a.after
+  %loop.idx.879.0 = phi i64 [ 0, %a.after ], [ %loop.next, %choice.exit ]
+  %loop.cond = icmp slt i64 %loop.idx.879.0, %arr.cycle.len3
+  br i1 %loop.cond, label %loop.body.879, label %loop.exit.879
 
-loop.body.850:                                    ; preds = %loop.header.850
-  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data4, i64 %loop.idx.850.0
+loop.body.879:                                    ; preds = %loop.header.879
+  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data4, i64 %loop.idx.879.0
   %arr.elem.raw = load i64, ptr %arr.elem.gep, align 8
   %slot.i2p = inttoptr i64 %arr.elem.raw to ptr
-  %fld.gep = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 8
+  %fld.gep = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 8
   %fld.load = load i1, ptr %fld.gep, align 1
   %nottmp = xor i1 %fld.load, true
-  br i1 %nottmp, label %and.851.then, label %choice.exit
+  br i1 %nottmp, label %and.880.then, label %choice.exit
 
-loop.exit.850:                                    ; preds = %loop.header.850, %choice.then
-  %"var.ln'.0" = phi i64 [ %fld.load18, %choice.then ], [ 0, %loop.header.850 ]
+loop.exit.879:                                    ; preds = %loop.header.879, %choice.then
+  %"var.ln'.0" = phi i64 [ %fld.load18, %choice.then ], [ 0, %loop.header.879 ]
   ret i64 %"var.ln'.0"
 
-and.851.then:                                     ; preds = %loop.body.850
+and.880.then:                                     ; preds = %loop.body.879
   %fld.load8 = load ptr, ptr %slot.i2p, align 8
   %eq.lhs.len10 = load i64, ptr %fld.load8, align 8
   %eq.lhs.len11 = and i64 %eq.lhs.len10, 281474976710655
@@ -1544,26 +1546,26 @@ and.851.then:                                     ; preds = %loop.body.850
   %eq.len = icmp eq i64 %eq.lhs.len11, %eq.rhs.len13
   br i1 %eq.len, label %str.eq.then, label %choice.exit
 
-str.eq.then:                                      ; preds = %and.851.then
-  %eq.lhs.data = getelementptr inbounds { i64, ptr }, ptr %fld.load8, i32 0, i32 1
+str.eq.then:                                      ; preds = %and.880.then
+  %eq.lhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load8, i32 0, i32 1
   %eq.lhs.data14 = load ptr, ptr %eq.lhs.data, align 8
-  %eq.rhs.data = getelementptr inbounds { i64, ptr }, ptr %1, i32 0, i32 1
+  %eq.rhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %1, i32 0, i32 1
   %eq.rhs.data15 = load ptr, ptr %eq.rhs.data, align 8
   %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data14, ptr %eq.rhs.data15, i64 %eq.lhs.len11)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
   br i1 %eq.cmp.zero, label %choice.then, label %choice.exit
 
 choice.then:                                      ; preds = %str.eq.then
-  %fld.gep17 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 3
+  %fld.gep17 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 3
   %fld.load18 = load i64, ptr %fld.gep17, align 8
-  br label %loop.exit.850
+  br label %loop.exit.879
 
-choice.exit:                                      ; preds = %and.851.then, %loop.body.850, %str.eq.then
-  %loop.next = add i64 %loop.idx.850.0, 1
-  br label %loop.header.850
+choice.exit:                                      ; preds = %and.880.then, %loop.body.879, %str.eq.then
+  %loop.next = add i64 %loop.idx.879.0, 1
+  br label %loop.header.879
 }
 
-define i64 @"lsp::next_top_sym_line"(ptr %0, i64 %1) #3 {
+define i64 @"lsp::next_top_sym_line"(ptr %0, i64 %1) #0 {
 entry:
   %a.null = icmp eq ptr %0, null
   br i1 %a.null, label %a.create, label %a.after
@@ -1574,65 +1576,65 @@ a.create:                                         ; preds = %entry
   %arena.cur2 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur2, i64 128)
   store i64 0, ptr %a.create1, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 1
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
   br label %a.after
 
 a.after:                                          ; preds = %a.create, %entry
   %var.syms.0 = phi ptr [ %a.create1, %a.create ], [ %0, %entry ]
   %arr.cycle.len3 = load i64, ptr %var.syms.0, align 8
-  %arr.cycle.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.syms.0, i32 0, i32 1
+  %arr.cycle.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.syms.0, i32 0, i32 1
   %arr.cycle.data4 = load ptr, ptr %arr.cycle.data, align 8
-  br label %loop.header.852
+  br label %loop.header.881
 
-loop.header.852:                                  ; preds = %choice.exit, %a.after
+loop.header.881:                                  ; preds = %choice.exit, %a.after
   %"var.best'.0" = phi i64 [ 0, %a.after ], [ %"var.best'.1", %choice.exit ]
-  %loop.idx.852.0 = phi i64 [ 0, %a.after ], [ %loop.next, %choice.exit ]
-  %loop.cond = icmp slt i64 %loop.idx.852.0, %arr.cycle.len3
-  br i1 %loop.cond, label %loop.body.852, label %loop.exit.852
+  %loop.idx.881.0 = phi i64 [ 0, %a.after ], [ %loop.next, %choice.exit ]
+  %loop.cond = icmp slt i64 %loop.idx.881.0, %arr.cycle.len3
+  br i1 %loop.cond, label %loop.body.881, label %loop.exit.881
 
-loop.body.852:                                    ; preds = %loop.header.852
-  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data4, i64 %loop.idx.852.0
+loop.body.881:                                    ; preds = %loop.header.881
+  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data4, i64 %loop.idx.881.0
   %arr.elem.raw = load i64, ptr %arr.elem.gep, align 8
   %slot.i2p = inttoptr i64 %arr.elem.raw to ptr
-  %fld.gep = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 8
+  %fld.gep = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 8
   %fld.load = load i1, ptr %fld.gep, align 1
   %nottmp = xor i1 %fld.load, true
-  br i1 %nottmp, label %and.853.then, label %choice.exit
+  br i1 %nottmp, label %and.882.then, label %choice.exit
 
-loop.exit.852:                                    ; preds = %loop.header.852
+loop.exit.881:                                    ; preds = %loop.header.881
   ret i64 %"var.best'.0"
 
-and.853.then:                                     ; preds = %loop.body.852
-  %fld.gep7 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 3
+and.882.then:                                     ; preds = %loop.body.881
+  %fld.gep7 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 3
   %fld.load8 = load i64, ptr %fld.gep7, align 8
   %cmptmp = icmp sgt i64 %fld.load8, %1
-  br i1 %cmptmp, label %and.854.then, label %choice.exit
+  br i1 %cmptmp, label %and.883.then, label %choice.exit
 
-and.854.then:                                     ; preds = %and.853.then
+and.883.then:                                     ; preds = %and.882.then
   %cmptmp11 = icmp eq i64 %"var.best'.0", 0
-  br i1 %cmptmp11, label %choice.then, label %or.855.else
+  br i1 %cmptmp11, label %choice.then, label %or.884.else
 
-or.855.else:                                      ; preds = %and.854.then
-  %fld.gep13 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 3
+or.884.else:                                      ; preds = %and.883.then
+  %fld.gep13 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 3
   %fld.load14 = load i64, ptr %fld.gep13, align 8
   %cmptmp16 = icmp slt i64 %fld.load14, %"var.best'.0"
   br i1 %cmptmp16, label %choice.then, label %choice.exit
 
-choice.then:                                      ; preds = %and.854.then, %or.855.else
-  %fld.gep18 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 3
+choice.then:                                      ; preds = %and.883.then, %or.884.else
+  %fld.gep18 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 3
   %fld.load19 = load i64, ptr %fld.gep18, align 8
   br label %choice.exit
 
-choice.exit:                                      ; preds = %and.853.then, %loop.body.852, %choice.then, %or.855.else
-  %"var.best'.1" = phi i64 [ %fld.load19, %choice.then ], [ %"var.best'.0", %or.855.else ], [ %"var.best'.0", %loop.body.852 ], [ %"var.best'.0", %and.853.then ]
-  %loop.next = add i64 %loop.idx.852.0, 1
-  br label %loop.header.852
+choice.exit:                                      ; preds = %and.882.then, %loop.body.881, %choice.then, %or.884.else
+  %"var.best'.1" = phi i64 [ %fld.load19, %choice.then ], [ %"var.best'.0", %or.884.else ], [ %"var.best'.0", %loop.body.881 ], [ %"var.best'.0", %and.882.then ]
+  %loop.next = add i64 %loop.idx.881.0, 1
+  br label %loop.header.881
 }
 
-define void @"lsp::collect_local_typed_exprs"(ptr %0, ptr %1, ptr %2, ptr %3, i64 %4, i64 %5) #3 {
+define void @"lsp::collect_local_typed_exprs"(ptr %0, ptr %1, ptr %2, ptr %3, i64 %4, i64 %5) #0 {
 entry:
   %fld.load = load ptr, ptr %2, align 8
   %tag.id = load i64, ptr %fld.load, align 8
@@ -1644,11 +1646,11 @@ entry:
     i64 18, label %choice.case184
   ]
 
-choice.exit:                                      ; preds = %str.eq.merge347, %str.eq.merge300, %str.eq.merge323, %and.863.then, %or.860.exit, %and.862.then, %a.after390, %a.store, %str.eq.merge371, %and.864.then, %entry, %a.after127, %a.after170, %loop.header.858, %loop.header.857, %a.after
+choice.exit:                                      ; preds = %str.eq.merge347, %str.eq.merge300, %str.eq.merge323, %and.892.then, %or.889.exit, %and.891.then, %a.after390, %a.store, %str.eq.merge371, %and.893.then, %entry, %a.after127, %a.after170, %loop.header.887, %loop.header.886, %a.after
   ret void
 
 choice.case:                                      ; preds = %entry
-  %pay.gep = getelementptr inbounds { i64, ptr }, ptr %fld.load, i32 0, i32 1
+  %pay.gep = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load, i32 0, i32 1
   %payload.ptr = load ptr, ptr %pay.gep, align 8
   %a.null = icmp eq ptr %0, null
   br i1 %a.null, label %a.create, label %a.after
@@ -1659,20 +1661,20 @@ a.create:                                         ; preds = %choice.case
   %arena.cur3 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur3, i64 128)
   store i64 0, ptr %a.create2, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create2, i32 0, i32 1
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create2, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create2, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create2, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
   br label %a.after
 
 a.after:                                          ; preds = %a.create, %choice.case
   %var.syms.0 = phi ptr [ %a.create2, %a.create ], [ %0, %choice.case ]
-  %fld.gep6 = getelementptr inbounds { ptr, { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, ptr }, ptr %payload.ptr, i32 0, i32 1
+  %fld.gep6 = getelementptr inbounds nuw { ptr, { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, ptr }, ptr %payload.ptr, i32 0, i32 1
   call void @"lsp::collect_local_typed_exprs"(ptr %var.syms.0, ptr %1, ptr %fld.gep6, ptr %3, i64 %4, i64 %5)
   br label %choice.exit
 
 choice.case10:                                    ; preds = %entry
-  %pay.gep15 = getelementptr inbounds { i64, ptr }, ptr %fld.load, i32 0, i32 1
+  %pay.gep15 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load, i32 0, i32 1
   %payload.ptr16 = load ptr, ptr %pay.gep15, align 8
   %a.null20 = icmp eq ptr %payload.ptr16, null
   br i1 %a.null20, label %a.create21, label %a.after22
@@ -1683,52 +1685,52 @@ a.create21:                                       ; preds = %choice.case10
   %arena.cur25 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf26 = call ptr @dva_arena_alloc(ptr %arena.cur25, i64 128)
   store i64 0, ptr %a.create24, align 8
-  %a.data.gep28 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create24, i32 0, i32 1
+  %a.data.gep28 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create24, i32 0, i32 1
   store ptr %a.buf26, ptr %a.data.gep28, align 8
-  %a.cap.gep29 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create24, i32 0, i32 2
+  %a.cap.gep29 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create24, i32 0, i32 2
   store i64 16, ptr %a.cap.gep29, align 8
   br label %a.after22
 
 a.after22:                                        ; preds = %a.create21, %choice.case10
   %var.bk.0 = phi ptr [ %a.create24, %a.create21 ], [ %payload.ptr16, %choice.case10 ]
   %arr.cycle.len31 = load i64, ptr %var.bk.0, align 8
-  %arr.cycle.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.bk.0, i32 0, i32 1
+  %arr.cycle.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.bk.0, i32 0, i32 1
   %arr.cycle.data32 = load ptr, ptr %arr.cycle.data, align 8
-  br label %loop.header.857
+  br label %loop.header.886
 
-loop.header.857:                                  ; preds = %a.after38, %a.after22
-  %loop.idx.857.0 = phi i64 [ 0, %a.after22 ], [ %loop.next, %a.after38 ]
+loop.header.886:                                  ; preds = %a.after38, %a.after22
+  %loop.idx.886.0 = phi i64 [ 0, %a.after22 ], [ %loop.next, %a.after38 ]
   %var.syms.1 = phi ptr [ %0, %a.after22 ], [ %var.syms.2, %a.after38 ]
-  %loop.cond = icmp slt i64 %loop.idx.857.0, %arr.cycle.len31
-  br i1 %loop.cond, label %loop.body.857, label %choice.exit
+  %loop.cond = icmp slt i64 %loop.idx.886.0, %arr.cycle.len31
+  br i1 %loop.cond, label %loop.body.886, label %choice.exit
 
-loop.body.857:                                    ; preds = %loop.header.857
-  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data32, i64 %loop.idx.857.0
+loop.body.886:                                    ; preds = %loop.header.886
+  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data32, i64 %loop.idx.886.0
   %arr.elem.raw = load i64, ptr %arr.elem.gep, align 8
   %slot.i2p = inttoptr i64 %arr.elem.raw to ptr
   %a.null36 = icmp eq ptr %var.syms.1, null
   br i1 %a.null36, label %a.create37, label %a.after38
 
-a.create37:                                       ; preds = %loop.body.857
+a.create37:                                       ; preds = %loop.body.886
   %arena.cur39 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.create40 = call ptr @dva_arena_alloc(ptr %arena.cur39, i64 24)
   %arena.cur41 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf42 = call ptr @dva_arena_alloc(ptr %arena.cur41, i64 128)
   store i64 0, ptr %a.create40, align 8
-  %a.data.gep44 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create40, i32 0, i32 1
+  %a.data.gep44 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create40, i32 0, i32 1
   store ptr %a.buf42, ptr %a.data.gep44, align 8
-  %a.cap.gep45 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create40, i32 0, i32 2
+  %a.cap.gep45 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create40, i32 0, i32 2
   store i64 16, ptr %a.cap.gep45, align 8
   br label %a.after38
 
-a.after38:                                        ; preds = %a.create37, %loop.body.857
-  %var.syms.2 = phi ptr [ %a.create40, %a.create37 ], [ %var.syms.1, %loop.body.857 ]
+a.after38:                                        ; preds = %a.create37, %loop.body.886
+  %var.syms.2 = phi ptr [ %a.create40, %a.create37 ], [ %var.syms.1, %loop.body.886 ]
   call void @"lsp::collect_local_typed_exprs"(ptr %var.syms.2, ptr %1, ptr %slot.i2p, ptr %3, i64 %4, i64 %5)
-  %loop.next = add i64 %loop.idx.857.0, 1
-  br label %loop.header.857
+  %loop.next = add i64 %loop.idx.886.0, 1
+  br label %loop.header.886
 
 choice.case52:                                    ; preds = %entry
-  %pay.gep57 = getelementptr inbounds { i64, ptr }, ptr %fld.load, i32 0, i32 1
+  %pay.gep57 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load, i32 0, i32 1
   %payload.ptr58 = load ptr, ptr %pay.gep57, align 8
   %a.null62 = icmp eq ptr %0, null
   br i1 %a.null62, label %a.create63, label %a.after64
@@ -1739,39 +1741,39 @@ a.create63:                                       ; preds = %choice.case52
   %arena.cur67 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf68 = call ptr @dva_arena_alloc(ptr %arena.cur67, i64 128)
   store i64 0, ptr %a.create66, align 8
-  %a.data.gep70 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create66, i32 0, i32 1
+  %a.data.gep70 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create66, i32 0, i32 1
   store ptr %a.buf68, ptr %a.data.gep70, align 8
-  %a.cap.gep71 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create66, i32 0, i32 2
+  %a.cap.gep71 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create66, i32 0, i32 2
   store i64 16, ptr %a.cap.gep71, align 8
   br label %a.after64
 
 a.after64:                                        ; preds = %a.create63, %choice.case52
   %var.syms.3 = phi ptr [ %a.create66, %a.create63 ], [ %0, %choice.case52 ]
   call void @"lsp::collect_local_typed_exprs"(ptr %var.syms.3, ptr %1, ptr %payload.ptr58, ptr %3, i64 %4, i64 %5)
-  %fld.gep80 = getelementptr inbounds { { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, ptr }, ptr %payload.ptr58, i32 0, i32 1
+  %fld.gep80 = getelementptr inbounds nuw { { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, ptr }, ptr %payload.ptr58, i32 0, i32 1
   %fld.load81 = load ptr, ptr %fld.gep80, align 8
   %arr.cycle.len83 = load i64, ptr %fld.load81, align 8
-  %arr.cycle.data84 = getelementptr inbounds { i64, ptr, i64 }, ptr %fld.load81, i32 0, i32 1
+  %arr.cycle.data84 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %fld.load81, i32 0, i32 1
   %arr.cycle.data85 = load ptr, ptr %arr.cycle.data84, align 8
-  br label %loop.header.858
+  br label %loop.header.887
 
-loop.header.858:                                  ; preds = %loop.body.858, %a.after64
-  %loop.idx.858.0 = phi i64 [ 0, %a.after64 ], [ %loop.next114, %loop.body.858 ]
-  %var.syms.4 = phi ptr [ %var.syms.3, %a.after64 ], [ %var.syms.4, %loop.body.858 ]
-  %loop.cond87 = icmp slt i64 %loop.idx.858.0, %arr.cycle.len83
-  br i1 %loop.cond87, label %loop.body.858, label %choice.exit
+loop.header.887:                                  ; preds = %loop.body.887, %a.after64
+  %loop.idx.887.0 = phi i64 [ 0, %a.after64 ], [ %loop.next114, %loop.body.887 ]
+  %var.syms.4 = phi ptr [ %var.syms.3, %a.after64 ], [ %var.syms.4, %loop.body.887 ]
+  %loop.cond87 = icmp slt i64 %loop.idx.887.0, %arr.cycle.len83
+  br i1 %loop.cond87, label %loop.body.887, label %choice.exit
 
-loop.body.858:                                    ; preds = %loop.header.858
-  %arr.elem.gep89 = getelementptr i64, ptr %arr.cycle.data85, i64 %loop.idx.858.0
+loop.body.887:                                    ; preds = %loop.header.887
+  %arr.elem.gep89 = getelementptr i64, ptr %arr.cycle.data85, i64 %loop.idx.887.0
   %arr.elem.raw90 = load i64, ptr %arr.elem.gep89, align 8
   %slot.i2p91 = inttoptr i64 %arr.elem.raw90 to ptr
-  %fld.gep109 = getelementptr inbounds { ptr, ptr, ptr, ptr, ptr, { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 } }, ptr %slot.i2p91, i32 0, i32 5
+  %fld.gep109 = getelementptr inbounds nuw { ptr, ptr, ptr, ptr, ptr, { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 } }, ptr %slot.i2p91, i32 0, i32 5
   call void @"lsp::collect_local_typed_exprs"(ptr %var.syms.4, ptr %1, ptr %fld.gep109, ptr %3, i64 %4, i64 %5)
-  %loop.next114 = add i64 %loop.idx.858.0, 1
-  br label %loop.header.858
+  %loop.next114 = add i64 %loop.idx.887.0, 1
+  br label %loop.header.887
 
 choice.case115:                                   ; preds = %entry
-  %pay.gep120 = getelementptr inbounds { i64, ptr }, ptr %fld.load, i32 0, i32 1
+  %pay.gep120 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load, i32 0, i32 1
   %payload.ptr121 = load ptr, ptr %pay.gep120, align 8
   %a.null125 = icmp eq ptr %0, null
   br i1 %a.null125, label %a.create126, label %a.after127
@@ -1782,18 +1784,18 @@ a.create126:                                      ; preds = %choice.case115
   %arena.cur130 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf131 = call ptr @dva_arena_alloc(ptr %arena.cur130, i64 128)
   store i64 0, ptr %a.create129, align 8
-  %a.data.gep133 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create129, i32 0, i32 1
+  %a.data.gep133 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create129, i32 0, i32 1
   store ptr %a.buf131, ptr %a.data.gep133, align 8
-  %a.cap.gep134 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create129, i32 0, i32 2
+  %a.cap.gep134 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create129, i32 0, i32 2
   store i64 16, ptr %a.cap.gep134, align 8
   br label %a.after127
 
 a.after127:                                       ; preds = %a.create126, %choice.case115
   %var.syms.6 = phi ptr [ %a.create129, %a.create126 ], [ %0, %choice.case115 ]
   call void @"lsp::collect_local_typed_exprs"(ptr %var.syms.6, ptr %1, ptr %payload.ptr121, ptr %3, i64 %4, i64 %5)
-  %fld.gep157 = getelementptr inbounds { { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, ptr, i1 }, ptr %payload.ptr121, i32 0, i32 1
+  %fld.gep157 = getelementptr inbounds nuw { { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, ptr, i1 }, ptr %payload.ptr121, i32 0, i32 1
   call void @"lsp::collect_local_typed_exprs"(ptr %var.syms.6, ptr %1, ptr %fld.gep157, ptr %3, i64 %4, i64 %5)
-  %fld.gep162 = getelementptr inbounds { { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, ptr, i1 }, ptr %payload.ptr121, i32 0, i32 2
+  %fld.gep162 = getelementptr inbounds nuw { { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, ptr, i1 }, ptr %payload.ptr121, i32 0, i32 2
   %fld.load163 = load ptr, ptr %fld.gep162, align 8
   %niche.ne.null = icmp ne ptr %fld.load163, null
   br i1 %niche.ne.null, label %a.after170, label %choice.exit
@@ -1803,7 +1805,7 @@ a.after170:                                       ; preds = %a.after127
   br label %choice.exit
 
 choice.case184:                                   ; preds = %entry
-  %pay.gep189 = getelementptr inbounds { i64, ptr }, ptr %fld.load, i32 0, i32 1
+  %pay.gep189 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load, i32 0, i32 1
   %payload.ptr190 = load ptr, ptr %pay.gep189, align 8
   %a.null194 = icmp eq ptr %0, null
   br i1 %a.null194, label %a.create195, label %a.after196
@@ -1814,15 +1816,15 @@ a.create195:                                      ; preds = %choice.case184
   %arena.cur199 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf200 = call ptr @dva_arena_alloc(ptr %arena.cur199, i64 128)
   store i64 0, ptr %a.create198, align 8
-  %a.data.gep202 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create198, i32 0, i32 1
+  %a.data.gep202 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create198, i32 0, i32 1
   store ptr %a.buf200, ptr %a.data.gep202, align 8
-  %a.cap.gep203 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create198, i32 0, i32 2
+  %a.cap.gep203 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create198, i32 0, i32 2
   store i64 16, ptr %a.cap.gep203, align 8
   br label %a.after196
 
 a.after196:                                       ; preds = %a.create195, %choice.case184
   %var.syms.9 = phi ptr [ %a.create198, %a.create195 ], [ %0, %choice.case184 ]
-  %fld.gep207 = getelementptr inbounds { ptr, i1, i1, i1, i1, { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, i1 }, ptr %payload.ptr190, i32 0, i32 5
+  %fld.gep207 = getelementptr inbounds nuw { ptr, i1, i1, i1, i1, { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, i1 }, ptr %payload.ptr190, i32 0, i32 5
   call void @"lsp::collect_local_typed_exprs"(ptr %var.syms.9, ptr %1, ptr %fld.gep207, ptr %3, i64 %4, i64 %5)
   %fld.load213 = load ptr, ptr %payload.ptr190, align 8
   %str.len.query215 = load i64, ptr %fld.load213, align 8
@@ -1836,13 +1838,13 @@ a.after196:                                       ; preds = %a.create195, %choic
 
 str_ok:                                           ; preds = %tag.slow_check, %a.after196
   %cmptmp = icmp eq i64 %str.len.query216, 0
-  br i1 %cmptmp, label %or.860.exit, label %or.859.else
+  br i1 %cmptmp, label %or.889.exit, label %or.888.else
 
 tag.slow_check:                                   ; preds = %a.after196
   call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag)
   br label %str_ok
 
-or.859.else:                                      ; preds = %str_ok
+or.888.else:                                      ; preds = %str_ok
   %eq.lhs.len218 = load i64, ptr %fld.load213, align 8
   %eq.lhs.len219 = and i64 %eq.lhs.len218, 281474976710655
   %str.tag220 = lshr i64 %eq.lhs.len218, 48
@@ -1852,22 +1854,22 @@ or.859.else:                                      ; preds = %str_ok
   %tag.fast.ok225 = or i1 %tag.immortal222, %tag.current224
   br i1 %tag.fast.ok225, label %str_ok221, label %tag.slow_check226
 
-str_ok221:                                        ; preds = %tag.slow_check226, %or.859.else
+str_ok221:                                        ; preds = %tag.slow_check226, %or.888.else
   %eq.len = icmp eq i64 %eq.lhs.len219, 1
-  br i1 %eq.len, label %str.eq.then, label %or.860.else
+  br i1 %eq.len, label %str.eq.then, label %or.889.else
 
-tag.slow_check226:                                ; preds = %or.859.else
+tag.slow_check226:                                ; preds = %or.888.else
   call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag220)
   br label %str_ok221
 
 str.eq.then:                                      ; preds = %str_ok221
-  %eq.lhs.data = getelementptr inbounds { i64, ptr }, ptr %fld.load213, i32 0, i32 1
+  %eq.lhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load213, i32 0, i32 1
   %eq.lhs.data228 = load ptr, ptr %eq.lhs.data, align 8
   %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data228, ptr @str.7, i64 1)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
-  br i1 %eq.cmp.zero, label %or.860.exit, label %or.860.else
+  br i1 %eq.cmp.zero, label %or.889.exit, label %or.889.else
 
-or.860.else:                                      ; preds = %str_ok221, %str.eq.then
+or.889.else:                                      ; preds = %str_ok221, %str.eq.then
   %str.len.query231 = load i64, ptr %fld.load213, align 8
   %str.len.query232 = and i64 %str.len.query231, 281474976710655
   %str.tag233 = lshr i64 %str.len.query231, 48
@@ -1877,20 +1879,20 @@ or.860.else:                                      ; preds = %str_ok221, %str.eq.
   %tag.fast.ok238 = or i1 %tag.immortal235, %tag.current237
   br i1 %tag.fast.ok238, label %str_ok234, label %tag.slow_check239
 
-or.860.exit:                                      ; preds = %str_ok, %str.eq.then257, %str_ok245, %str_ok234, %str.eq.then
-  %or.860.phi = phi i1 [ true, %str.eq.then ], [ false, %str_ok234 ], [ %eq.cmp.zero261, %str.eq.then257 ], [ false, %str_ok245 ], [ true, %str_ok ]
-  %nottmp = xor i1 %or.860.phi, true
-  br i1 %nottmp, label %and.862.then, label %choice.exit
+or.889.exit:                                      ; preds = %str_ok, %str.eq.then257, %str_ok245, %str_ok234, %str.eq.then
+  %or.889.phi = phi i1 [ true, %str.eq.then ], [ false, %str_ok234 ], [ %eq.cmp.zero261, %str.eq.then257 ], [ false, %str_ok245 ], [ true, %str_ok ]
+  %nottmp = xor i1 %or.889.phi, true
+  br i1 %nottmp, label %and.891.then, label %choice.exit
 
-str_ok234:                                        ; preds = %tag.slow_check239, %or.860.else
+str_ok234:                                        ; preds = %tag.slow_check239, %or.889.else
   %cmptmp240 = icmp sge i64 %str.len.query232, 2
-  br i1 %cmptmp240, label %and.861.then, label %or.860.exit
+  br i1 %cmptmp240, label %and.890.then, label %or.889.exit
 
-tag.slow_check239:                                ; preds = %or.860.else
+tag.slow_check239:                                ; preds = %or.889.else
   call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag233)
   br label %str_ok234
 
-and.861.then:                                     ; preds = %str_ok234
+and.890.then:                                     ; preds = %str_ok234
   %s.chk.len242 = load i64, ptr %fld.load213, align 8
   %str.tag244 = lshr i64 %s.chk.len242, 48
   %tag.immortal246 = icmp eq i64 %str.tag244, 0
@@ -1899,47 +1901,47 @@ and.861.then:                                     ; preds = %str_ok234
   %tag.fast.ok249 = or i1 %tag.immortal246, %tag.current248
   br i1 %tag.fast.ok249, label %str_ok245, label %tag.slow_check250
 
-str_ok245:                                        ; preds = %tag.slow_check250, %and.861.then
+str_ok245:                                        ; preds = %tag.slow_check250, %and.890.then
   %s.read.len251 = load i64, ptr %fld.load213, align 8
   %s.read.len252 = and i64 %s.read.len251, 281474976710655
-  %s.read.data = getelementptr inbounds { i64, ptr }, ptr %fld.load213, i32 0, i32 1
+  %s.read.data = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load213, i32 0, i32 1
   %s.read.data253 = load ptr, ptr %s.read.data, align 8
   %end.gt.len = icmp sgt i64 2, %s.read.len252
   %final.end = select i1 %end.gt.len, i64 %s.read.len252, i64 2
   %view.empty = icmp sle i64 %final.end, 0
   %view.len = select i1 %view.empty, i64 0, i64 %final.end
   %eq.len256 = icmp eq i64 %view.len, 2
-  br i1 %eq.len256, label %str.eq.then257, label %or.860.exit
+  br i1 %eq.len256, label %str.eq.then257, label %or.889.exit
 
-tag.slow_check250:                                ; preds = %and.861.then
+tag.slow_check250:                                ; preds = %and.890.then
   call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag244)
   br label %str_ok245
 
 str.eq.then257:                                   ; preds = %str_ok245
   %eq.memcmp260 = call i32 @memcmp(ptr %s.read.data253, ptr @str.8, i64 2)
   %eq.cmp.zero261 = icmp eq i32 %eq.memcmp260, 0
-  br label %or.860.exit
+  br label %or.889.exit
 
-and.862.then:                                     ; preds = %or.860.exit
-  %fld.gep265 = getelementptr inbounds { ptr, i1, i1, i1, i1, { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, i1 }, ptr %payload.ptr190, i32 0, i32 2
+and.891.then:                                     ; preds = %or.889.exit
+  %fld.gep265 = getelementptr inbounds nuw { ptr, i1, i1, i1, i1, { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, i1 }, ptr %payload.ptr190, i32 0, i32 2
   %fld.load266 = load i1, ptr %fld.gep265, align 1
   %nottmp267 = xor i1 %fld.load266, true
-  br i1 %nottmp267, label %and.863.then, label %choice.exit
+  br i1 %nottmp267, label %and.892.then, label %choice.exit
 
-and.863.then:                                     ; preds = %and.862.then
-  %fld.gep269 = getelementptr inbounds { ptr, i1, i1, i1, i1, { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, i1 }, ptr %payload.ptr190, i32 0, i32 3
+and.892.then:                                     ; preds = %and.891.then
+  %fld.gep269 = getelementptr inbounds nuw { ptr, i1, i1, i1, i1, { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, i1 }, ptr %payload.ptr190, i32 0, i32 3
   %fld.load270 = load i1, ptr %fld.gep269, align 1
   %nottmp271 = xor i1 %fld.load270, true
-  br i1 %nottmp271, label %and.864.then, label %choice.exit
+  br i1 %nottmp271, label %and.893.then, label %choice.exit
 
-and.864.then:                                     ; preds = %and.863.then
-  %fld.gep273 = getelementptr inbounds { ptr, i1, i1, i1, i1, { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, i1 }, ptr %payload.ptr190, i32 0, i32 4
+and.893.then:                                     ; preds = %and.892.then
+  %fld.gep273 = getelementptr inbounds nuw { ptr, i1, i1, i1, i1, { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, i1 }, ptr %payload.ptr190, i32 0, i32 4
   %fld.load274 = load i1, ptr %fld.gep273, align 1
   %nottmp275 = xor i1 %fld.load274, true
   br i1 %nottmp275, label %choice.then276, label %choice.exit
 
-choice.then276:                                   ; preds = %and.864.then
-  %fld.gep281 = getelementptr inbounds { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, ptr %fld.gep207, i32 0, i32 1
+choice.then276:                                   ; preds = %and.893.then
+  %fld.gep281 = getelementptr inbounds nuw { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, ptr %fld.gep207, i32 0, i32 1
   %fld.load282 = load ptr, ptr %fld.gep281, align 8
   %call.res = call { i64, ptr } @"unify::show_utype"(ptr %1, ptr %fld.load282)
   %arena.cur283 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -1963,7 +1965,7 @@ tag.slow_check294:                                ; preds = %choice.then276
   br label %str_ok289
 
 str.eq.then298:                                   ; preds = %str_ok289
-  %eq.lhs.data301 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc, i32 0, i32 1
+  %eq.lhs.data301 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc, i32 0, i32 1
   %eq.lhs.data302 = load ptr, ptr %eq.lhs.data301, align 8
   %eq.memcmp304 = call i32 @memcmp(ptr %eq.lhs.data302, ptr @str.0, i64 0)
   %eq.cmp.zero305 = icmp eq i32 %eq.memcmp304, 0
@@ -1972,9 +1974,9 @@ str.eq.then298:                                   ; preds = %str_ok289
 str.eq.merge300:                                  ; preds = %str_ok289, %str.eq.then298
   %str.eq.result306 = phi i1 [ %eq.cmp.zero305, %str.eq.then298 ], [ false, %str_ok289 ]
   %str.neq = xor i1 %str.eq.result306, true
-  br i1 %str.neq, label %and.865.then, label %choice.exit
+  br i1 %str.neq, label %and.894.then, label %choice.exit
 
-and.865.then:                                     ; preds = %str.eq.merge300
+and.894.then:                                     ; preds = %str.eq.merge300
   %eq.lhs.len309 = load i64, ptr %ret.ub.alloc, align 8
   %eq.lhs.len310 = and i64 %eq.lhs.len309, 281474976710655
   %str.tag311 = lshr i64 %eq.lhs.len309, 48
@@ -1984,16 +1986,16 @@ and.865.then:                                     ; preds = %str.eq.merge300
   %tag.fast.ok316 = or i1 %tag.immortal313, %tag.current315
   br i1 %tag.fast.ok316, label %str_ok312, label %tag.slow_check317
 
-str_ok312:                                        ; preds = %tag.slow_check317, %and.865.then
+str_ok312:                                        ; preds = %tag.slow_check317, %and.894.then
   %eq.len320 = icmp eq i64 %eq.lhs.len310, 1
   br i1 %eq.len320, label %str.eq.then321, label %str.eq.merge323
 
-tag.slow_check317:                                ; preds = %and.865.then
+tag.slow_check317:                                ; preds = %and.894.then
   call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag311)
   br label %str_ok312
 
 str.eq.then321:                                   ; preds = %str_ok312
-  %eq.lhs.data324 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc, i32 0, i32 1
+  %eq.lhs.data324 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc, i32 0, i32 1
   %eq.lhs.data325 = load ptr, ptr %eq.lhs.data324, align 8
   %eq.memcmp327 = call i32 @memcmp(ptr %eq.lhs.data325, ptr @str.1, i64 1)
   %eq.cmp.zero328 = icmp eq i32 %eq.memcmp327, 0
@@ -2002,9 +2004,9 @@ str.eq.then321:                                   ; preds = %str_ok312
 str.eq.merge323:                                  ; preds = %str_ok312, %str.eq.then321
   %str.eq.result329 = phi i1 [ %eq.cmp.zero328, %str.eq.then321 ], [ false, %str_ok312 ]
   %str.neq330 = xor i1 %str.eq.result329, true
-  br i1 %str.neq330, label %and.866.then, label %choice.exit
+  br i1 %str.neq330, label %and.895.then, label %choice.exit
 
-and.866.then:                                     ; preds = %str.eq.merge323
+and.895.then:                                     ; preds = %str.eq.merge323
   %eq.lhs.len333 = load i64, ptr %ret.ub.alloc, align 8
   %eq.lhs.len334 = and i64 %eq.lhs.len333, 281474976710655
   %str.tag335 = lshr i64 %eq.lhs.len333, 48
@@ -2014,16 +2016,16 @@ and.866.then:                                     ; preds = %str.eq.merge323
   %tag.fast.ok340 = or i1 %tag.immortal337, %tag.current339
   br i1 %tag.fast.ok340, label %str_ok336, label %tag.slow_check341
 
-str_ok336:                                        ; preds = %tag.slow_check341, %and.866.then
+str_ok336:                                        ; preds = %tag.slow_check341, %and.895.then
   %eq.len344 = icmp eq i64 %eq.lhs.len334, 1
   br i1 %eq.len344, label %str.eq.then345, label %str.eq.merge347
 
-tag.slow_check341:                                ; preds = %and.866.then
+tag.slow_check341:                                ; preds = %and.895.then
   call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag335)
   br label %str_ok336
 
 str.eq.then345:                                   ; preds = %str_ok336
-  %eq.lhs.data348 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc, i32 0, i32 1
+  %eq.lhs.data348 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc, i32 0, i32 1
   %eq.lhs.data349 = load ptr, ptr %eq.lhs.data348, align 8
   %eq.memcmp351 = call i32 @memcmp(ptr %eq.lhs.data349, ptr @str.7, i64 1)
   %eq.cmp.zero352 = icmp eq i32 %eq.memcmp351, 0
@@ -2032,9 +2034,9 @@ str.eq.then345:                                   ; preds = %str_ok336
 str.eq.merge347:                                  ; preds = %str_ok336, %str.eq.then345
   %str.eq.result353 = phi i1 [ %eq.cmp.zero352, %str.eq.then345 ], [ false, %str_ok336 ]
   %str.neq354 = xor i1 %str.eq.result353, true
-  br i1 %str.neq354, label %and.867.then, label %choice.exit
+  br i1 %str.neq354, label %and.896.then, label %choice.exit
 
-and.867.then:                                     ; preds = %str.eq.merge347
+and.896.then:                                     ; preds = %str.eq.merge347
   %eq.lhs.len357 = load i64, ptr %ret.ub.alloc, align 8
   %eq.lhs.len358 = and i64 %eq.lhs.len357, 281474976710655
   %str.tag359 = lshr i64 %eq.lhs.len357, 48
@@ -2044,16 +2046,16 @@ and.867.then:                                     ; preds = %str.eq.merge347
   %tag.fast.ok364 = or i1 %tag.immortal361, %tag.current363
   br i1 %tag.fast.ok364, label %str_ok360, label %tag.slow_check365
 
-str_ok360:                                        ; preds = %tag.slow_check365, %and.867.then
+str_ok360:                                        ; preds = %tag.slow_check365, %and.896.then
   %eq.len368 = icmp eq i64 %eq.lhs.len358, 2
   br i1 %eq.len368, label %str.eq.then369, label %str.eq.merge371
 
-tag.slow_check365:                                ; preds = %and.867.then
+tag.slow_check365:                                ; preds = %and.896.then
   call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag359)
   br label %str_ok360
 
 str.eq.then369:                                   ; preds = %str_ok360
-  %eq.lhs.data372 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc, i32 0, i32 1
+  %eq.lhs.data372 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc, i32 0, i32 1
   %eq.lhs.data373 = load ptr, ptr %eq.lhs.data372, align 8
   %eq.memcmp375 = call i32 @memcmp(ptr %eq.lhs.data373, ptr @str.9, i64 2)
   %eq.cmp.zero376 = icmp eq i32 %eq.memcmp375, 0
@@ -2066,138 +2068,132 @@ str.eq.merge371:                                  ; preds = %str_ok360, %str.eq.
 
 a.after390:                                       ; preds = %str.eq.merge371
   %call.res399 = call { i64, i64, i64 } @"lsp::find_local_binding_loc"(ptr %3, ptr %fld.load213, i64 %4, i64 %5, ptr %var.syms.9)
-  %arena.cur400 = load ptr, ptr @dva_active_arena_tls, align 8
-  %ret.ub.alloc401 = call ptr @dva_arena_alloc(ptr %arena.cur400, i64 ptrtoint (ptr getelementptr ({ i64, i64, i64 }, ptr null, i32 1) to i64))
-  store { i64, i64, i64 } %call.res399, ptr %ret.ub.alloc401, align 8
-  %fld.load404 = load i64, ptr %ret.ub.alloc401, align 8
-  %cmptmp405 = icmp sgt i64 %fld.load404, 0
-  br i1 %cmptmp405, label %choice.then406, label %choice.exit
+  %call.res399.fca.0.extract = extractvalue { i64, i64, i64 } %call.res399, 0
+  %call.res399.fca.1.extract = extractvalue { i64, i64, i64 } %call.res399, 1
+  %call.res399.fca.2.extract = extractvalue { i64, i64, i64 } %call.res399, 2
+  %cmptmp403 = icmp sgt i64 %call.res399.fca.0.extract, 0
+  br i1 %cmptmp403, label %choice.then404, label %choice.exit
 
-choice.then406:                                   ; preds = %a.after390
-  %call.res414 = call i1 @"lsp::line_has_type_annot"(ptr %3, i64 %4, i64 %fld.load404, ptr %fld.load213)
-  %fld.load418 = load ptr, ptr %fld.gep207, align 8
-  %tag.id423 = load i64, ptr %fld.load418, align 8
-  %tag.match424 = icmp eq i64 %tag.id423, 16
-  br i1 %tag.match424, label %choice.case420, label %choice.else
+choice.then404:                                   ; preds = %a.after390
+  %call.res412 = call i1 @"lsp::line_has_type_annot"(ptr %3, i64 %4, i64 %call.res399.fca.0.extract, ptr %fld.load213)
+  %fld.load416 = load ptr, ptr %fld.gep207, align 8
+  %tag.id421 = load i64, ptr %fld.load416, align 8
+  %tag.match422 = icmp eq i64 %tag.id421, 16
+  br i1 %tag.match422, label %choice.case418, label %choice.else
 
-choice.case420:                                   ; preds = %choice.then406
-  %var.load431 = load i64, ptr @"var.lsp::SYM_FUNCTION", align 8
-  br label %choice.exit430
+choice.case418:                                   ; preds = %choice.then404
+  %var.load429 = load i64, ptr @"var.lsp::SYM_FUNCTION", align 8
+  br label %choice.exit428
 
-choice.else:                                      ; preds = %choice.then406
-  %fld.gep433 = getelementptr inbounds { ptr, i1, i1, i1, i1, { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, i1 }, ptr %payload.ptr190, i32 0, i32 1
-  %fld.load434 = load i1, ptr %fld.gep433, align 1
-  %var.load438 = load i64, ptr @"var.lsp::SYM_VARIABLE", align 8
-  %var.load439 = load i64, ptr @"var.lsp::SYM_CONSTANT", align 8
-  %choice.res440 = select i1 %fld.load434, i64 %var.load438, i64 %var.load439
-  br label %choice.exit430
+choice.else:                                      ; preds = %choice.then404
+  %fld.gep431 = getelementptr inbounds nuw { ptr, i1, i1, i1, i1, { ptr, ptr, ptr, { i64, i64, ptr }, i64, i64 }, i1 }, ptr %payload.ptr190, i32 0, i32 1
+  %fld.load432 = load i1, ptr %fld.gep431, align 1
+  %var.load436 = load i64, ptr @"var.lsp::SYM_VARIABLE", align 8
+  %var.load437 = load i64, ptr @"var.lsp::SYM_CONSTANT", align 8
+  %choice.res438 = select i1 %fld.load432, i64 %var.load436, i64 %var.load437
+  br label %choice.exit428
 
-choice.exit430:                                   ; preds = %choice.else, %choice.case420
-  %choice.res441 = phi i64 [ %var.load431, %choice.case420 ], [ %choice.res440, %choice.else ]
-  %cat.seg444 = load i64, ptr %fld.load213, align 8
-  %cat.seg445 = and i64 %cat.seg444, 281474976710655
-  %str.tag446 = lshr i64 %cat.seg444, 48
-  %tag.immortal448 = icmp eq i64 %str.tag446, 0
-  %active.gen449 = load i64, ptr @dva_active_gen_tls, align 8
-  %tag.current450 = icmp eq i64 %str.tag446, %active.gen449
-  %tag.fast.ok451 = or i1 %tag.immortal448, %tag.current450
-  br i1 %tag.fast.ok451, label %str_ok447, label %tag.slow_check452
+choice.exit428:                                   ; preds = %choice.else, %choice.case418
+  %choice.res439 = phi i64 [ %var.load429, %choice.case418 ], [ %choice.res438, %choice.else ]
+  %cat.seg442 = load i64, ptr %fld.load213, align 8
+  %cat.seg443 = and i64 %cat.seg442, 281474976710655
+  %str.tag444 = lshr i64 %cat.seg442, 48
+  %tag.immortal446 = icmp eq i64 %str.tag444, 0
+  %active.gen447 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current448 = icmp eq i64 %str.tag444, %active.gen447
+  %tag.fast.ok449 = or i1 %tag.immortal446, %tag.current448
+  br i1 %tag.fast.ok449, label %str_ok445, label %tag.slow_check450
 
-str_ok447:                                        ; preds = %tag.slow_check452, %choice.exit430
-  %cat.seg453 = getelementptr inbounds { i64, ptr }, ptr %fld.load213, i32 0, i32 1
-  %cat.seg454 = load ptr, ptr %cat.seg453, align 8
-  %cat.seg457 = load i64, ptr %ret.ub.alloc, align 8
-  %cat.seg458 = and i64 %cat.seg457, 281474976710655
-  %str.tag459 = lshr i64 %cat.seg457, 48
-  %tag.immortal461 = icmp eq i64 %str.tag459, 0
-  %active.gen462 = load i64, ptr @dva_active_gen_tls, align 8
-  %tag.current463 = icmp eq i64 %str.tag459, %active.gen462
-  %tag.fast.ok464 = or i1 %tag.immortal461, %tag.current463
-  br i1 %tag.fast.ok464, label %str_ok460, label %tag.slow_check465
+str_ok445:                                        ; preds = %tag.slow_check450, %choice.exit428
+  %cat.seg451 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load213, i32 0, i32 1
+  %cat.seg452 = load ptr, ptr %cat.seg451, align 8
+  %cat.seg455 = load i64, ptr %ret.ub.alloc, align 8
+  %cat.seg456 = and i64 %cat.seg455, 281474976710655
+  %str.tag457 = lshr i64 %cat.seg455, 48
+  %tag.immortal459 = icmp eq i64 %str.tag457, 0
+  %active.gen460 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current461 = icmp eq i64 %str.tag457, %active.gen460
+  %tag.fast.ok462 = or i1 %tag.immortal459, %tag.current461
+  br i1 %tag.fast.ok462, label %str_ok458, label %tag.slow_check463
 
-tag.slow_check452:                                ; preds = %choice.exit430
-  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag446)
-  br label %str_ok447
+tag.slow_check450:                                ; preds = %choice.exit428
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag444)
+  br label %str_ok445
 
-str_ok460:                                        ; preds = %tag.slow_check465, %str_ok447
-  %cat.seg466 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc, i32 0, i32 1
-  %cat.seg467 = load ptr, ptr %cat.seg466, align 8
-  %cat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %cat.seg445, i64 2)
+str_ok458:                                        ; preds = %tag.slow_check463, %str_ok445
+  %cat.seg464 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc, i32 0, i32 1
+  %cat.seg465 = load ptr, ptr %cat.seg464, align 8
+  %cat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %cat.seg443, i64 2)
   %sum = extractvalue { i64, i1 } %cat.sum.len, 0
-  %cat.sum.len469 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum, i64 %cat.seg458)
-  %sum470 = extractvalue { i64, i1 } %cat.sum.len469, 0
-  %concat.tot.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum470, i64 1)
-  %sum475 = extractvalue { i64, i1 } %concat.tot.len, 0
-  %arena.cur480 = load ptr, ptr @dva_active_arena_tls, align 8
-  %concat.buf = call ptr @dva_arena_alloc(ptr %arena.cur480, i64 %sum475)
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.buf, ptr align 1 %cat.seg454, i64 %cat.seg445, i1 false)
-  %cat.dst481 = getelementptr i8, ptr %concat.buf, i64 %cat.seg445
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst481, ptr align 1 @str.6, i64 2, i1 false)
-  %cat.off482 = add nuw nsw i64 %cat.seg445, 2
-  %cat.dst483 = getelementptr i8, ptr %concat.buf, i64 %cat.off482
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst483, ptr align 1 %cat.seg467, i64 %cat.seg458, i1 false)
-  %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum470
+  %cat.sum.len467 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum, i64 %cat.seg456)
+  %sum468 = extractvalue { i64, i1 } %cat.sum.len467, 0
+  %concat.tot.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum468, i64 1)
+  %sum473 = extractvalue { i64, i1 } %concat.tot.len, 0
+  %arena.cur478 = load ptr, ptr @dva_active_arena_tls, align 8
+  %concat.buf = call ptr @dva_arena_alloc(ptr %arena.cur478, i64 %sum473)
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.buf, ptr align 1 %cat.seg452, i64 %cat.seg443, i1 false)
+  %cat.dst479 = getelementptr i8, ptr %concat.buf, i64 %cat.seg443
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst479, ptr align 1 @str.6, i64 2, i1 false)
+  %cat.off480 = add nuw nsw i64 %cat.seg443, 2
+  %cat.dst481 = getelementptr i8, ptr %concat.buf, i64 %cat.off480
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst481, ptr align 1 %cat.seg465, i64 %cat.seg456, i1 false)
+  %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum468
   store i8 0, ptr %concat.nul, align 1
-  %arena.cur484 = load ptr, ptr @dva_active_arena_tls, align 8
-  %concat.str = call ptr @dva_arena_alloc(ptr %arena.cur484, i64 16)
+  %arena.cur482 = load ptr, ptr @dva_active_arena_tls, align 8
+  %concat.str = call ptr @dva_arena_alloc(ptr %arena.cur482, i64 16)
   %str.tag.gen = load i64, ptr @dva_active_gen_tls, align 8
   %str.tag.shift = shl i64 %str.tag.gen, 48
-  %str.tagged.len = or i64 %sum470, %str.tag.shift
+  %str.tagged.len = or i64 %sum468, %str.tag.shift
   store i64 %str.tagged.len, ptr %concat.str, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
-  %fld.load488 = load i64, ptr %ret.ub.alloc401, align 8
-  %fld.gep490 = getelementptr inbounds { i64, i64, i64 }, ptr %ret.ub.alloc401, i32 0, i32 1
-  %fld.load491 = load i64, ptr %fld.gep490, align 8
-  %fld.gep496 = getelementptr inbounds { i64, i64, i64 }, ptr %ret.ub.alloc401, i32 0, i32 2
-  %fld.load497 = load i64, ptr %fld.gep496, align 8
-  %arena.cur499 = load ptr, ptr @dva_active_arena_tls, align 8
-  %rec.alloc = call ptr @dva_arena_alloc(ptr %arena.cur499, i64 ptrtoint (ptr getelementptr ({ ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr null, i32 1) to i64))
+  %arena.cur497 = load ptr, ptr @dva_active_arena_tls, align 8
+  %rec.alloc = call ptr @dva_arena_alloc(ptr %arena.cur497, i64 ptrtoint (ptr getelementptr ({ ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr null, i32 1) to i64))
   store ptr %fld.load213, ptr %rec.alloc, align 8
-  %rec.fld500 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 1
-  store ptr %concat.str, ptr %rec.fld500, align 8
-  %rec.fld501 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 2
-  store i64 %choice.res441, ptr %rec.fld501, align 8
-  %rec.fld502 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 3
-  store i64 %fld.load488, ptr %rec.fld502, align 8
-  %rec.fld503 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 4
-  store i64 %fld.load491, ptr %rec.fld503, align 8
-  %rec.fld504 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 5
-  store i64 %fld.load488, ptr %rec.fld504, align 8
-  %rec.fld505 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 6
-  store i64 %fld.load497, ptr %rec.fld505, align 8
-  %rec.fld506 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 7
-  store i1 %call.res414, ptr %rec.fld506, align 1
-  %rec.fld507 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 8
-  store i1 true, ptr %rec.fld507, align 1
-  %a.len520 = load i64, ptr %var.syms.9, align 8
-  %a.cap = getelementptr inbounds { i64, ptr, i64 }, ptr %var.syms.9, i32 0, i32 2
-  %a.cap521 = load i64, ptr %a.cap, align 8
-  %a.needs.grow = icmp eq i64 %a.len520, %a.cap521
+  %rec.fld498 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 1
+  store ptr %concat.str, ptr %rec.fld498, align 8
+  %rec.fld499 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 2
+  store i64 %choice.res439, ptr %rec.fld499, align 8
+  %rec.fld500 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 3
+  store i64 %call.res399.fca.0.extract, ptr %rec.fld500, align 8
+  %rec.fld501 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 4
+  store i64 %call.res399.fca.1.extract, ptr %rec.fld501, align 8
+  %rec.fld502 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 5
+  store i64 %call.res399.fca.0.extract, ptr %rec.fld502, align 8
+  %rec.fld503 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 6
+  store i64 %call.res399.fca.2.extract, ptr %rec.fld503, align 8
+  %rec.fld504 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 7
+  store i1 %call.res412, ptr %rec.fld504, align 1
+  %rec.fld505 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 8
+  store i1 true, ptr %rec.fld505, align 1
+  %a.len518 = load i64, ptr %var.syms.9, align 8
+  %a.cap = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.syms.9, i32 0, i32 2
+  %a.cap519 = load i64, ptr %a.cap, align 8
+  %a.needs.grow = icmp eq i64 %a.len518, %a.cap519
   br i1 %a.needs.grow, label %a.grow, label %a.store
 
-tag.slow_check465:                                ; preds = %str_ok447
-  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag459)
-  br label %str_ok460
+tag.slow_check463:                                ; preds = %str_ok445
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag457)
+  br label %str_ok458
 
-a.grow:                                           ; preds = %str_ok460
+a.grow:                                           ; preds = %str_ok458
   call void @dva_array_grow(ptr %var.syms.9)
   br label %a.store
 
-a.store:                                          ; preds = %a.grow, %str_ok460
-  %a.cur.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.syms.9, i32 0, i32 1
-  %a.cur.data522 = load ptr, ptr %a.cur.data, align 8
-  %a.cur.len523 = load i64, ptr %var.syms.9, align 8
-  %a.elem.gep = getelementptr i64, ptr %a.cur.data522, i64 %a.cur.len523
+a.store:                                          ; preds = %a.grow, %str_ok458
+  %a.cur.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.syms.9, i32 0, i32 1
+  %a.cur.data520 = load ptr, ptr %a.cur.data, align 8
+  %a.cur.len521 = load i64, ptr %var.syms.9, align 8
+  %a.elem.gep = getelementptr i64, ptr %a.cur.data520, i64 %a.cur.len521
   %slot.p2i = ptrtoint ptr %rec.alloc to i64
   store i64 %slot.p2i, ptr %a.elem.gep, align 8
-  %a.next.len = add i64 %a.cur.len523, 1
+  %a.next.len = add i64 %a.cur.len521, 1
   store i64 %a.next.len, ptr %var.syms.9, align 8
   br label %choice.exit
 }
 
 ; Function Attrs: cold noinline
-define internal void @dva_validate_tag_or_abort_stale_str_msg(i64 %0) #7 {
+define internal void @dva_validate_tag_or_abort_stale_str_msg(i64 range(i64 1, 65536) %0) #7 {
 entry:
   %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
   %tag.valid = call i1 @dva_arena_validate_tag(ptr %arena.cur, i64 %0)
@@ -2219,78 +2215,78 @@ entry:
   unreachable
 }
 
-define { i64, i64, i64 } @"lsp::find_local_binding_loc"(ptr %0, ptr %1, i64 %2, i64 %3, ptr %4) #3 {
+define { i64, i64, i64 } @"lsp::find_local_binding_loc"(ptr %0, ptr %1, i64 %2, i64 %3, ptr %4) #0 {
 entry:
   %eq.lhs.len1 = load i64, ptr %0, align 8
   %eq.lhs.len2 = and i64 %eq.lhs.len1, 281474976710655
   %eq.len = icmp eq i64 %eq.lhs.len2, 0
-  br i1 %eq.len, label %str.eq.then, label %or.869.else
+  br i1 %eq.len, label %str.eq.then, label %or.898.else
 
 str.eq.then:                                      ; preds = %entry
-  %eq.lhs.data = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data4 = load ptr, ptr %eq.lhs.data, align 8
   %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data4, ptr @str.0, i64 0)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
-  br i1 %eq.cmp.zero, label %common.ret, label %or.869.else
+  br i1 %eq.cmp.zero, label %common.ret, label %or.898.else
 
-or.869.else:                                      ; preds = %entry, %str.eq.then
+or.898.else:                                      ; preds = %entry, %str.eq.then
   %str.len.query6 = load i64, ptr %1, align 8
   %str.len.query7 = and i64 %str.len.query6, 281474976710655
   %cmptmp = icmp eq i64 %str.len.query7, 0
   br i1 %cmptmp, label %common.ret, label %choice.exit
 
-common.ret:                                       ; preds = %str.eq.then, %or.869.else, %loop.exit.872
-  %common.ret.op = phi { i64, i64, i64 } [ %ret.pack245, %loop.exit.872 ], [ zeroinitializer, %or.869.else ], [ zeroinitializer, %str.eq.then ]
+common.ret:                                       ; preds = %str.eq.then, %or.898.else, %loop.exit.901
+  %common.ret.op = phi { i64, i64, i64 } [ %ret.pack249, %loop.exit.901 ], [ zeroinitializer, %or.898.else ], [ zeroinitializer, %str.eq.then ]
   ret { i64, i64, i64 } %common.ret.op
 
-choice.exit:                                      ; preds = %or.869.else
+choice.exit:                                      ; preds = %or.898.else
   %cmptmp11 = icmp sgt i64 %2, 1
   %. = select i1 %cmptmp11, i64 %2, i64 1
   %call.res = call i64 @"lsp::count_doc_lines"(ptr %0)
   %cmptmp18 = icmp sgt i64 %3, 0
   %cmptmp21 = icmp sle i64 %3, %call.res
-  %and.871.phi = select i1 %cmptmp18, i1 %cmptmp21, i1 false
-  %choice.res27 = select i1 %and.871.phi, i64 %3, i64 %call.res
+  %and.900.phi = select i1 %cmptmp18, i1 %cmptmp21, i1 false
+  %choice.res27 = select i1 %and.900.phi, i64 %3, i64 %call.res
   %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
   %rec.alloc = call ptr @dva_arena_alloc(ptr %arena.cur, i64 ptrtoint (ptr getelementptr ({ i64, i64, i64 }, ptr null, i32 1) to i64))
   store i64 0, ptr %rec.alloc, align 8
-  %rec.fld29 = getelementptr inbounds { i64, i64, i64 }, ptr %rec.alloc, i32 0, i32 1
+  %rec.fld29 = getelementptr inbounds nuw { i64, i64, i64 }, ptr %rec.alloc, i32 0, i32 1
   store i64 0, ptr %rec.fld29, align 8
-  %rec.fld30 = getelementptr inbounds { i64, i64, i64 }, ptr %rec.alloc, i32 0, i32 2
+  %rec.fld30 = getelementptr inbounds nuw { i64, i64, i64 }, ptr %rec.alloc, i32 0, i32 2
   store i64 0, ptr %rec.fld30, align 8
-  br label %loop.header.872
+  br label %loop.header.901
 
-loop.header.872:                                  ; preds = %choice.exit96, %choice.exit
-  %"var.ln'.0" = phi i64 [ %., %choice.exit ], [ %addtmp241, %choice.exit96 ]
-  %loop.idx.872.0 = phi i64 [ 0, %choice.exit ], [ %loop.next243, %choice.exit96 ]
+loop.header.901:                                  ; preds = %choice.exit96, %choice.exit
+  %"var.ln'.0" = phi i64 [ %., %choice.exit ], [ %addtmp245, %choice.exit96 ]
+  %loop.idx.901.0 = phi i64 [ 0, %choice.exit ], [ %loop.next247, %choice.exit96 ]
   %var.syms.0 = phi ptr [ %4, %choice.exit ], [ %var.syms.1, %choice.exit96 ]
   %cmptmp33 = icmp sgt i64 %"var.ln'.0", %choice.res27
-  br i1 %cmptmp33, label %loop.exit.872, label %choice.exit35
+  br i1 %cmptmp33, label %loop.exit.901, label %choice.exit35
 
-loop.exit.872:                                    ; preds = %loop.header.872, %choice.then216
-  %"var.res'.0" = phi ptr [ %rec.alloc236, %choice.then216 ], [ %rec.alloc, %loop.header.872 ]
-  %ret.pack245 = load { i64, i64, i64 }, ptr %"var.res'.0", align 8
+loop.exit.901:                                    ; preds = %loop.header.901, %choice.then220
+  %"var.res'.0" = phi ptr [ %rec.alloc240, %choice.then220 ], [ %rec.alloc, %loop.header.901 ]
+  %ret.pack249 = load { i64, i64, i64 }, ptr %"var.res'.0", align 8
   br label %common.ret
 
-choice.exit35:                                    ; preds = %loop.header.872
+choice.exit35:                                    ; preds = %loop.header.901
   %subtmp = sub i64 %"var.ln'.0", 1
   %call.res38 = call { i64, ptr } @"lsp::get_line_at"(ptr %0, i64 %subtmp)
   %call.res38.fca.0.extract = extractvalue { i64, ptr } %call.res38, 0
   %call.res38.fca.1.extract = extractvalue { i64, ptr } %call.res38, 1
   %str.len.query42 = and i64 %call.res38.fca.0.extract, 281474976710655
-  br label %loop.header.878
+  br label %loop.header.907
 
-loop.header.878:                                  ; preds = %choice.then58, %choice.exit35
+loop.header.907:                                  ; preds = %choice.then58, %choice.exit35
   %"var.ws'.0" = phi i64 [ 0, %choice.exit35 ], [ %addtmp, %choice.then58 ]
-  %loop.idx.878.0 = phi i64 [ 0, %choice.exit35 ], [ %loop.next, %choice.then58 ]
+  %loop.idx.907.0 = phi i64 [ 0, %choice.exit35 ], [ %loop.next, %choice.then58 ]
   %cmptmp49 = icmp slt i64 %"var.ws'.0", %str.len.query42
-  br i1 %cmptmp49, label %and.879.then, label %choice.else59
+  br i1 %cmptmp49, label %and.908.then, label %choice.else59
 
-and.879.then:                                     ; preds = %loop.header.878
+and.908.then:                                     ; preds = %loop.header.907
   %idx.oob = icmp uge i64 %"var.ws'.0", %str.len.query42
   br i1 %idx.oob, label %idx_oob, label %idx_ok
 
-idx_ok:                                           ; preds = %and.879.then
+idx_ok:                                           ; preds = %and.908.then
   %s.byte.gep = getelementptr i8, ptr %call.res38.fca.1.extract, i64 %"var.ws'.0"
   %s.byte = load i8, ptr %s.byte.gep, align 1
   %s.byte.val = zext i8 %s.byte to i64
@@ -2299,23 +2295,23 @@ idx_ok:                                           ; preds = %and.879.then
     i64 9, label %choice.then58
   ]
 
-idx_oob:                                          ; preds = %and.879.then
+idx_oob:                                          ; preds = %and.908.then
   call void @dva_abort_str_oob_msg()
   unreachable
 
 choice.then58:                                    ; preds = %idx_ok, %idx_ok
   %addtmp = add nuw nsw i64 %"var.ws'.0", 1
-  %loop.next = add i64 %loop.idx.878.0, 1
-  br label %loop.header.878
+  %loop.next = add i64 %loop.idx.907.0, 1
+  br label %loop.header.907
 
-choice.else59:                                    ; preds = %loop.header.878, %idx_ok
+choice.else59:                                    ; preds = %idx_ok, %loop.header.907
   %str.len.query65 = load i64, ptr %1, align 8
   %str.len.query66 = and i64 %str.len.query65, 281474976710655
   %addtmp67 = add i64 %"var.ws'.0", %str.len.query66
   %cmptmp69 = icmp slt i64 %addtmp67, %str.len.query42
-  br i1 %cmptmp69, label %and.880.then, label %choice.exit96
+  br i1 %cmptmp69, label %and.909.then, label %choice.exit96
 
-and.880.then:                                     ; preds = %choice.else59
+and.909.then:                                     ; preds = %choice.else59
   %start.is_neg = icmp slt i64 %"var.ws'.0", 0
   %rel.start = add i64 %str.len.query42, %"var.ws'.0"
   %norm.start = select i1 %start.is_neg, i64 %rel.start, i64 %"var.ws'.0"
@@ -2334,12 +2330,12 @@ and.880.then:                                     ; preds = %choice.else59
   %view.len.sub = sub i64 %final.end, %final.start
   %view.len = select i1 %view.empty, i64 0, i64 %view.len.sub
   %view.data = getelementptr i8, ptr %call.res38.fca.1.extract, i64 %final.start
-  %cmp.str86 = getelementptr inbounds { i64, ptr }, ptr %1, i32 0, i32 1
+  %cmp.str86 = getelementptr inbounds nuw { i64, ptr }, ptr %1, i32 0, i32 1
   %cmp.str87 = load ptr, ptr %cmp.str86, align 8
   %eq.len88 = icmp eq i64 %view.len, %str.len.query66
   br i1 %eq.len88, label %str.eq.then89, label %choice.exit96
 
-str.eq.then89:                                    ; preds = %and.880.then
+str.eq.then89:                                    ; preds = %and.909.then
   %eq.memcmp92 = call i32 @memcmp(ptr %view.data, ptr %cmp.str87, i64 %view.len)
   %eq.cmp.zero93 = icmp eq i32 %eq.memcmp92, 0
   br i1 %eq.cmp.zero93, label %choice.then95, label %choice.exit96
@@ -2351,11 +2347,11 @@ choice.then95:                                    ; preds = %str.eq.then89
   %idx.oob110 = icmp uge i64 %addtmp102, %str.len.query42
   br i1 %idx.oob110, label %idx_oob112, label %idx_ok111
 
-choice.exit96:                                    ; preds = %and.886.exit, %and.880.then, %choice.else59, %str.eq.then89
-  %var.syms.1 = phi ptr [ %var.syms.0, %str.eq.then89 ], [ %var.syms.0, %choice.else59 ], [ %var.syms.0, %and.880.then ], [ %var.syms.2, %and.886.exit ]
-  %addtmp241 = add i64 %"var.ln'.0", 1
-  %loop.next243 = add i64 %loop.idx.872.0, 1
-  br label %loop.header.872
+choice.exit96:                                    ; preds = %and.915.exit, %and.909.then, %choice.else59, %str.eq.then89
+  %var.syms.1 = phi ptr [ %var.syms.0, %str.eq.then89 ], [ %var.syms.0, %choice.else59 ], [ %var.syms.0, %and.909.then ], [ %var.syms.2, %and.915.exit ]
+  %addtmp245 = add i64 %"var.ln'.0", 1
+  %loop.next247 = add i64 %loop.idx.901.0, 1
+  br label %loop.header.901
 
 idx_ok111:                                        ; preds = %choice.then95
   %s.byte.gep114 = getelementptr i8, ptr %call.res38.fca.1.extract, i64 %addtmp102
@@ -2364,138 +2360,138 @@ idx_ok111:                                        ; preds = %choice.then95
   %cmptmp117 = icmp eq i64 %s.byte.val116, 39
   %addtmp123 = add nuw nsw i64 %addtmp102, 1
   %choice.res125 = select i1 %cmptmp117, i64 %addtmp123, i64 %addtmp102
-  br label %loop.header.881
+  br label %loop.header.910
 
 idx_oob112:                                       ; preds = %choice.then95
   call void @dva_abort_str_oob_msg()
   unreachable
 
-loop.header.881:                                  ; preds = %choice.then155, %idx_ok111
-  %"var.p1'.0" = phi i64 [ %choice.res125, %idx_ok111 ], [ %addtmp159, %choice.then155 ]
-  %loop.idx.881.0 = phi i64 [ 0, %idx_ok111 ], [ %loop.next161, %choice.then155 ]
+loop.header.910:                                  ; preds = %choice.then157, %idx_ok111
+  %"var.p1'.0" = phi i64 [ %choice.res125, %idx_ok111 ], [ %addtmp161, %choice.then157 ]
+  %loop.idx.910.0 = phi i64 [ 0, %idx_ok111 ], [ %loop.next163, %choice.then157 ]
   %cmptmp133 = icmp slt i64 %"var.p1'.0", %str.len.query42
-  br i1 %cmptmp133, label %and.882.then, label %and.886.exit
+  br i1 %cmptmp133, label %and.911.then, label %and.915.exit
 
-and.882.then:                                     ; preds = %loop.header.881
+and.911.then:                                     ; preds = %loop.header.910
   %idx.oob141 = icmp uge i64 %"var.p1'.0", %str.len.query42
   br i1 %idx.oob141, label %idx_oob143, label %idx_ok142
 
-idx_ok142:                                        ; preds = %and.882.then
+idx_ok142:                                        ; preds = %and.911.then
   %s.byte.gep145 = getelementptr i8, ptr %call.res38.fca.1.extract, i64 %"var.p1'.0"
   %s.byte146 = load i8, ptr %s.byte.gep145, align 1
   %s.byte.val147 = zext i8 %s.byte146 to i64
-  switch i64 %s.byte.val147, label %and.886.exit [
-    i64 32, label %choice.then155
-    i64 9, label %choice.then155
-    i64 61, label %and.884.then
+  switch i64 %s.byte.val147, label %and.915.exit [
+    i64 32, label %choice.then157
+    i64 9, label %choice.then157
+    i64 61, label %and.913.then
   ]
 
-idx_oob143:                                       ; preds = %and.882.then
+idx_oob143:                                       ; preds = %and.911.then
   call void @dva_abort_str_oob_msg()
   unreachable
 
-choice.then155:                                   ; preds = %idx_ok142, %idx_ok142
-  %addtmp159 = add nuw nsw i64 %"var.p1'.0", 1
-  %loop.next161 = add i64 %loop.idx.881.0, 1
-  br label %loop.header.881
+choice.then157:                                   ; preds = %idx_ok142, %idx_ok142
+  %addtmp161 = add nuw nsw i64 %"var.p1'.0", 1
+  %loop.next163 = add i64 %loop.idx.910.0, 1
+  br label %loop.header.910
 
-and.884.then:                                     ; preds = %idx_ok142
-  %addtmp181 = add nuw nsw i64 %"var.p1'.0", 1
-  %cmptmp183 = icmp sge i64 %addtmp181, %str.len.query42
-  br i1 %cmptmp183, label %and.886.then, label %or.885.else
+and.913.then:                                     ; preds = %idx_ok142
+  %addtmp183 = add nuw nsw i64 %"var.p1'.0", 1
+  %cmptmp185 = icmp sge i64 %addtmp183, %str.len.query42
+  br i1 %cmptmp185, label %and.915.then, label %or.914.else
 
-or.885.else:                                      ; preds = %and.884.then
-  %idx.oob192 = icmp uge i64 %addtmp181, %str.len.query42
-  br i1 %idx.oob192, label %idx_oob194, label %idx_ok193
+or.914.else:                                      ; preds = %and.913.then
+  %idx.oob194 = icmp uge i64 %addtmp183, %str.len.query42
+  br i1 %idx.oob194, label %idx_oob196, label %idx_ok195
 
-idx_ok193:                                        ; preds = %or.885.else
-  %s.byte.gep196 = getelementptr i8, ptr %call.res38.fca.1.extract, i64 %addtmp181
-  %s.byte197 = load i8, ptr %s.byte.gep196, align 1
-  %s.byte.val198 = zext i8 %s.byte197 to i64
-  %5 = sub nsw i64 %s.byte.val198, 61
-  %switch.and = and i64 %5, -2
-  %switch.selectcmp = icmp eq i64 %switch.and, 0
-  %nottmp = xor i1 %switch.selectcmp, true
-  br i1 %nottmp, label %and.886.then, label %and.886.exit
+idx_ok195:                                        ; preds = %or.914.else
+  %s.byte.gep198 = getelementptr i8, ptr %call.res38.fca.1.extract, i64 %addtmp183
+  %s.byte199 = load i8, ptr %s.byte.gep198, align 1
+  %s.byte.val200 = zext i8 %s.byte199 to i64
+  %val.match204 = icmp eq i64 %s.byte.val200, 61
+  %val.match207 = icmp eq i64 %s.byte.val200, 62
+  %spec.select287 = select i1 %val.match204, i1 true, i1 %val.match207
+  %nottmp = xor i1 %spec.select287, true
+  br i1 %nottmp, label %and.915.then, label %and.915.exit
 
-idx_oob194:                                       ; preds = %or.885.else
+idx_oob196:                                       ; preds = %or.914.else
   call void @dva_abort_str_oob_msg()
   unreachable
 
-and.886.then:                                     ; preds = %and.884.then, %idx_ok193
+and.915.then:                                     ; preds = %and.913.then, %idx_ok195
   %a.null = icmp eq ptr %var.syms.0, null
   br i1 %a.null, label %a.create, label %a.after
 
-and.886.exit:                                     ; preds = %idx_ok142, %loop.header.881, %idx_ok193, %a.after
-  %var.syms.2 = phi ptr [ %var.syms.3, %a.after ], [ %var.syms.0, %idx_ok193 ], [ %var.syms.0, %loop.header.881 ], [ %var.syms.0, %idx_ok142 ]
-  %and.886.phi = phi i1 [ %nottmp215, %a.after ], [ false, %idx_ok193 ], [ false, %loop.header.881 ], [ false, %idx_ok142 ]
-  br i1 %and.886.phi, label %choice.then216, label %choice.exit96
+and.915.exit:                                     ; preds = %idx_ok142, %loop.header.910, %idx_ok195, %a.after
+  %var.syms.2 = phi ptr [ %var.syms.3, %a.after ], [ %var.syms.0, %idx_ok195 ], [ %var.syms.0, %loop.header.910 ], [ %var.syms.0, %idx_ok142 ]
+  %and.915.phi = phi i1 [ %nottmp219, %a.after ], [ false, %idx_ok195 ], [ false, %loop.header.910 ], [ false, %idx_ok142 ]
+  br i1 %and.915.phi, label %choice.then220, label %choice.exit96
 
-a.create:                                         ; preds = %and.886.then
-  %arena.cur208 = load ptr, ptr @dva_active_arena_tls, align 8
-  %a.create209 = call ptr @dva_arena_alloc(ptr %arena.cur208, i64 24)
-  %arena.cur210 = load ptr, ptr @dva_active_arena_tls, align 8
-  %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur210, i64 128)
-  store i64 0, ptr %a.create209, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create209, i32 0, i32 1
+a.create:                                         ; preds = %and.915.then
+  %arena.cur212 = load ptr, ptr @dva_active_arena_tls, align 8
+  %a.create213 = call ptr @dva_arena_alloc(ptr %arena.cur212, i64 24)
+  %arena.cur214 = load ptr, ptr @dva_active_arena_tls, align 8
+  %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur214, i64 128)
+  store i64 0, ptr %a.create213, align 8
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create213, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create209, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create213, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
   br label %a.after
 
-a.after:                                          ; preds = %a.create, %and.886.then
-  %var.syms.3 = phi ptr [ %a.create209, %a.create ], [ %var.syms.0, %and.886.then ]
-  %addtmp213 = add i64 %"var.ws'.0", 1
-  %call.res214 = call i1 @"lsp::sym_has_loc"(ptr %var.syms.3, i64 %"var.ln'.0", i64 %addtmp213)
-  %nottmp215 = xor i1 %call.res214, true
-  br label %and.886.exit
+a.after:                                          ; preds = %a.create, %and.915.then
+  %var.syms.3 = phi ptr [ %a.create213, %a.create ], [ %var.syms.0, %and.915.then ]
+  %addtmp217 = add i64 %"var.ws'.0", 1
+  %call.res218 = call i1 @"lsp::sym_has_loc"(ptr %var.syms.3, i64 %"var.ln'.0", i64 %addtmp217)
+  %nottmp219 = xor i1 %call.res218, true
+  br label %and.915.exit
 
-choice.then216:                                   ; preds = %and.886.exit
-  %addtmp219 = add i64 %"var.ws'.0", 1
-  %str.len.query222 = load i64, ptr %1, align 8
-  %str.len.query223 = and i64 %str.len.query222, 281474976710655
-  %addtmp224 = add i64 %addtmp219, %str.len.query223
-  %.282 = select i1 %cmptmp117, i64 1, i64 0
-  %addtmp230 = add i64 %addtmp224, %.282
-  %arena.cur235 = load ptr, ptr @dva_active_arena_tls, align 8
-  %rec.alloc236 = call ptr @dva_arena_alloc(ptr %arena.cur235, i64 ptrtoint (ptr getelementptr ({ i64, i64, i64 }, ptr null, i32 1) to i64))
-  store i64 %"var.ln'.0", ptr %rec.alloc236, align 8
-  %rec.fld238 = getelementptr inbounds { i64, i64, i64 }, ptr %rec.alloc236, i32 0, i32 1
-  store i64 %addtmp219, ptr %rec.fld238, align 8
-  %rec.fld239 = getelementptr inbounds { i64, i64, i64 }, ptr %rec.alloc236, i32 0, i32 2
-  store i64 %addtmp230, ptr %rec.fld239, align 8
-  br label %loop.exit.872
+choice.then220:                                   ; preds = %and.915.exit
+  %addtmp223 = add i64 %"var.ws'.0", 1
+  %str.len.query226 = load i64, ptr %1, align 8
+  %str.len.query227 = and i64 %str.len.query226, 281474976710655
+  %addtmp228 = add i64 %addtmp223, %str.len.query227
+  %.288 = select i1 %cmptmp117, i64 1, i64 0
+  %addtmp234 = add i64 %addtmp228, %.288
+  %arena.cur239 = load ptr, ptr @dva_active_arena_tls, align 8
+  %rec.alloc240 = call ptr @dva_arena_alloc(ptr %arena.cur239, i64 ptrtoint (ptr getelementptr ({ i64, i64, i64 }, ptr null, i32 1) to i64))
+  store i64 %"var.ln'.0", ptr %rec.alloc240, align 8
+  %rec.fld242 = getelementptr inbounds nuw { i64, i64, i64 }, ptr %rec.alloc240, i32 0, i32 1
+  store i64 %addtmp223, ptr %rec.fld242, align 8
+  %rec.fld243 = getelementptr inbounds nuw { i64, i64, i64 }, ptr %rec.alloc240, i32 0, i32 2
+  store i64 %addtmp234, ptr %rec.fld243, align 8
+  br label %loop.exit.901
 }
 
-define i64 @"lsp::count_doc_lines"(ptr %0) #3 {
+define i64 @"lsp::count_doc_lines"(ptr %0) #0 {
 entry:
   %str.len1 = load i64, ptr %0, align 8
   %str.len2 = and i64 %str.len1, 281474976710655
-  %s.read.data = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %s.read.data = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %s.read.data3 = load ptr, ptr %s.read.data, align 8
-  br label %loop.header.870
+  br label %loop.header.899
 
-loop.header.870:                                  ; preds = %loop.body.870, %entry
-  %"var.cnt'.0" = phi i64 [ 1, %entry ], [ %spec.select, %loop.body.870 ]
-  %loop.idx.870.0 = phi i64 [ 0, %entry ], [ %loop.next, %loop.body.870 ]
-  %loop.cond = icmp slt i64 %loop.idx.870.0, %str.len2
-  br i1 %loop.cond, label %loop.body.870, label %loop.exit.870
+loop.header.899:                                  ; preds = %loop.body.899, %entry
+  %"var.cnt'.0" = phi i64 [ 1, %entry ], [ %spec.select, %loop.body.899 ]
+  %loop.idx.899.0 = phi i64 [ 0, %entry ], [ %loop.next, %loop.body.899 ]
+  %loop.cond = icmp slt i64 %loop.idx.899.0, %str.len2
+  br i1 %loop.cond, label %loop.body.899, label %loop.exit.899
 
-loop.body.870:                                    ; preds = %loop.header.870
-  %s.byte.gep = getelementptr i8, ptr %s.read.data3, i64 %loop.idx.870.0
+loop.body.899:                                    ; preds = %loop.header.899
+  %s.byte.gep = getelementptr i8, ptr %s.read.data3, i64 %loop.idx.899.0
   %s.byte = load i8, ptr %s.byte.gep, align 1
   %s.byte.val = zext i8 %s.byte to i64
   %cmptmp = icmp eq i64 %s.byte.val, 10
   %addtmp = add i64 %"var.cnt'.0", 1
   %spec.select = select i1 %cmptmp, i64 %addtmp, i64 %"var.cnt'.0"
-  %loop.next = add nsw i64 %loop.idx.870.0, 1
-  br label %loop.header.870
+  %loop.next = add nsw i64 %loop.idx.899.0, 1
+  br label %loop.header.899
 
-loop.exit.870:                                    ; preds = %loop.header.870
+loop.exit.899:                                    ; preds = %loop.header.899
   ret i64 %"var.cnt'.0"
 }
 
-define { i64, ptr } @"lsp::get_line_at"(ptr %0, i64 %1) #3 {
+define { i64, ptr } @"lsp::get_line_at"(ptr %0, i64 %1) #0 {
 entry:
   %str.len.query1 = load i64, ptr %0, align 8
   %str.len.query2 = and i64 %str.len.query1, 281474976710655
@@ -2506,74 +2502,74 @@ entry:
   %arena.cur5 = load ptr, ptr @dva_active_arena_tls, align 8
   %copy.str = call ptr @dva_arena_alloc(ptr %arena.cur5, i64 16)
   store i64 0, ptr %copy.str, align 8
-  %str.copy.data.gep = getelementptr inbounds { i64, ptr }, ptr %copy.str, i32 0, i32 1
+  %str.copy.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %copy.str, i32 0, i32 1
   store ptr %copy.buf, ptr %str.copy.data.gep, align 8
-  br label %loop.header.873
+  br label %loop.header.902
 
-loop.header.873:                                  ; preds = %and.877.exit, %entry
-  %"var.cur_line'.0" = phi i64 [ 0, %entry ], [ %addtmp85, %and.877.exit ]
-  %"var.pos'.0" = phi i64 [ 0, %entry ], [ %spec.select, %and.877.exit ]
-  %loop.idx.873.0 = phi i64 [ 0, %entry ], [ %loop.next87, %and.877.exit ]
+loop.header.902:                                  ; preds = %and.906.exit, %entry
+  %"var.cur_line'.0" = phi i64 [ 0, %entry ], [ %addtmp85, %and.906.exit ]
+  %"var.pos'.0" = phi i64 [ 0, %entry ], [ %spec.select, %and.906.exit ]
+  %loop.idx.902.0 = phi i64 [ 0, %entry ], [ %loop.next87, %and.906.exit ]
   %cmptmp = icmp sge i64 %"var.pos'.0", %str.len.query2
-  br i1 %cmptmp, label %loop.exit.873, label %loop.header.874
+  br i1 %cmptmp, label %loop.exit.902, label %loop.header.903
 
-loop.exit.873:                                    ; preds = %loop.header.873, %choice.exit49
-  %"var.res'.0" = phi ptr [ %str.view, %choice.exit49 ], [ %copy.str, %loop.header.873 ]
+loop.exit.902:                                    ; preds = %loop.header.902, %choice.exit49
+  %"var.res'.0" = phi ptr [ %str.view, %choice.exit49 ], [ %copy.str, %loop.header.902 ]
   %ret.pack = load { i64, ptr }, ptr %"var.res'.0", align 8
   ret { i64, ptr } %ret.pack
 
-loop.header.874:                                  ; preds = %loop.header.873, %choice.exit23
-  %"var.pos'.1" = phi i64 [ %addtmp, %choice.exit23 ], [ %"var.pos'.0", %loop.header.873 ]
-  %loop.idx.874.0 = phi i64 [ %loop.next, %choice.exit23 ], [ 0, %loop.header.873 ]
+loop.header.903:                                  ; preds = %loop.header.902, %choice.exit23
+  %"var.pos'.1" = phi i64 [ %addtmp, %choice.exit23 ], [ %"var.pos'.0", %loop.header.902 ]
+  %loop.idx.903.0 = phi i64 [ %loop.next, %choice.exit23 ], [ 0, %loop.header.902 ]
   %cmptmp15 = icmp sge i64 %"var.pos'.1", %str.len.query2
-  br i1 %cmptmp15, label %choice.then22, label %or.875.else
+  br i1 %cmptmp15, label %choice.then22, label %or.904.else
 
-or.875.else:                                      ; preds = %loop.header.874
+or.904.else:                                      ; preds = %loop.header.903
   %s.read.len17 = load i64, ptr %0, align 8
   %s.read.len18 = and i64 %s.read.len17, 281474976710655
-  %s.read.data = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %s.read.data = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %s.read.data19 = load ptr, ptr %s.read.data, align 8
   %idx.oob = icmp uge i64 %"var.pos'.1", %s.read.len18
   br i1 %idx.oob, label %idx_oob, label %idx_ok
 
-idx_ok:                                           ; preds = %or.875.else
+idx_ok:                                           ; preds = %or.904.else
   %s.byte.gep = getelementptr i8, ptr %s.read.data19, i64 %"var.pos'.1"
   %s.byte = load i8, ptr %s.byte.gep, align 1
   %s.byte.val = zext i8 %s.byte to i64
   %cmptmp21 = icmp eq i64 %s.byte.val, 10
   br i1 %cmptmp21, label %choice.then22, label %choice.exit23
 
-idx_oob:                                          ; preds = %or.875.else
+idx_oob:                                          ; preds = %or.904.else
   call void @dva_abort_str_oob_msg()
   unreachable
 
-choice.then22:                                    ; preds = %loop.header.874, %idx_ok
+choice.then22:                                    ; preds = %loop.header.903, %idx_ok
   %cmptmp27 = icmp eq i64 %"var.cur_line'.0", %1
   br i1 %cmptmp27, label %choice.then28, label %choice.exit29
 
 choice.exit23:                                    ; preds = %idx_ok
   %addtmp = add nuw nsw i64 %"var.pos'.1", 1
-  %loop.next = add i64 %loop.idx.874.0, 1
-  br label %loop.header.874
+  %loop.next = add i64 %loop.idx.903.0, 1
+  br label %loop.header.903
 
 choice.then28:                                    ; preds = %choice.then22
   %cmptmp32 = icmp sgt i64 %"var.pos'.1", %"var.pos'.0"
-  br i1 %cmptmp32, label %and.876.then, label %choice.exit49
+  br i1 %cmptmp32, label %and.905.then, label %choice.exit49
 
 choice.exit29:                                    ; preds = %choice.then22
   %cmptmp64 = icmp slt i64 %"var.pos'.1", %str.len.query2
-  br i1 %cmptmp64, label %and.877.then, label %and.877.exit
+  br i1 %cmptmp64, label %and.906.then, label %and.906.exit
 
-and.876.then:                                     ; preds = %choice.then28
+and.905.then:                                     ; preds = %choice.then28
   %s.read.len35 = load i64, ptr %0, align 8
   %s.read.len36 = and i64 %s.read.len35, 281474976710655
-  %s.read.data37 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %s.read.data37 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %s.read.data38 = load ptr, ptr %s.read.data37, align 8
   %subtmp = sub i64 %"var.pos'.1", 1
   %idx.oob40 = icmp uge i64 %subtmp, %s.read.len36
   br i1 %idx.oob40, label %idx_oob42, label %idx_ok41
 
-idx_ok41:                                         ; preds = %and.876.then
+idx_ok41:                                         ; preds = %and.905.then
   %s.byte.gep44 = getelementptr i8, ptr %s.read.data38, i64 %subtmp
   %s.byte45 = load i8, ptr %s.byte.gep44, align 1
   %s.byte.val46 = zext i8 %s.byte45 to i64
@@ -2581,7 +2577,7 @@ idx_ok41:                                         ; preds = %and.876.then
   %spec.select104 = select i1 %cmptmp47, i64 %subtmp, i64 %"var.pos'.1"
   br label %choice.exit49
 
-idx_oob42:                                        ; preds = %and.876.then
+idx_oob42:                                        ; preds = %and.905.then
   call void @dva_abort_str_oob_msg()
   unreachable
 
@@ -2589,7 +2585,7 @@ choice.exit49:                                    ; preds = %idx_ok41, %choice.t
   %choice.res = phi i64 [ %"var.pos'.1", %choice.then28 ], [ %spec.select104, %idx_ok41 ]
   %s.read.len55 = load i64, ptr %0, align 8
   %s.read.len56 = and i64 %s.read.len55, 281474976710655
-  %s.read.data57 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %s.read.data57 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %s.read.data58 = load ptr, ptr %s.read.data57, align 8
   %start.is_neg = icmp slt i64 %"var.pos'.0", 0
   %rel.start = add i64 %s.read.len56, %"var.pos'.0"
@@ -2612,34 +2608,34 @@ choice.exit49:                                    ; preds = %idx_ok41, %choice.t
   %arena.cur61 = load ptr, ptr @dva_active_arena_tls, align 8
   %str.view = call ptr @dva_arena_alloc(ptr %arena.cur61, i64 16)
   store i64 %view.len, ptr %str.view, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %str.view, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %str.view, i32 0, i32 1
   store ptr %view.data, ptr %str.build.data.gep, align 8
-  br label %loop.exit.873
+  br label %loop.exit.902
 
-and.877.then:                                     ; preds = %choice.exit29
+and.906.then:                                     ; preds = %choice.exit29
   %s.read.len67 = load i64, ptr %0, align 8
   %s.read.len68 = and i64 %s.read.len67, 281474976710655
-  %s.read.data69 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %s.read.data69 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %s.read.data70 = load ptr, ptr %s.read.data69, align 8
   %idx.oob72 = icmp uge i64 %"var.pos'.1", %s.read.len68
   br i1 %idx.oob72, label %idx_oob74, label %idx_ok73
 
-and.877.exit:                                     ; preds = %choice.exit29, %idx_ok73
-  %and.877.phi = phi i1 [ %cmptmp79, %idx_ok73 ], [ false, %choice.exit29 ]
+and.906.exit:                                     ; preds = %choice.exit29, %idx_ok73
+  %and.906.phi = phi i1 [ %cmptmp79, %idx_ok73 ], [ false, %choice.exit29 ]
   %addtmp83 = add i64 %"var.pos'.1", 1
-  %spec.select = select i1 %and.877.phi, i64 %addtmp83, i64 %"var.pos'.1"
+  %spec.select = select i1 %and.906.phi, i64 %addtmp83, i64 %"var.pos'.1"
   %addtmp85 = add i64 %"var.cur_line'.0", 1
-  %loop.next87 = add i64 %loop.idx.873.0, 1
-  br label %loop.header.873
+  %loop.next87 = add i64 %loop.idx.902.0, 1
+  br label %loop.header.902
 
-idx_ok73:                                         ; preds = %and.877.then
+idx_ok73:                                         ; preds = %and.906.then
   %s.byte.gep76 = getelementptr i8, ptr %s.read.data70, i64 %"var.pos'.1"
   %s.byte77 = load i8, ptr %s.byte.gep76, align 1
   %s.byte.val78 = zext i8 %s.byte77 to i64
   %cmptmp79 = icmp eq i64 %s.byte.val78, 10
-  br label %and.877.exit
+  br label %and.906.exit
 
-idx_oob74:                                        ; preds = %and.877.then
+idx_oob74:                                        ; preds = %and.906.then
   call void @dva_abort_str_oob_msg()
   unreachable
 }
@@ -2652,7 +2648,7 @@ entry:
   unreachable
 }
 
-define i1 @"lsp::sym_has_loc"(ptr %0, i64 %1, i64 %2) #3 {
+define i1 @"lsp::sym_has_loc"(ptr %0, i64 %1, i64 %2) #0 {
 entry:
   %a.null = icmp eq ptr %0, null
   br i1 %a.null, label %a.create, label %a.after
@@ -2663,82 +2659,83 @@ a.create:                                         ; preds = %entry
   %arena.cur2 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur2, i64 128)
   store i64 0, ptr %a.create1, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 1
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
   br label %a.after
 
 a.after:                                          ; preds = %a.create, %entry
   %var.syms.0 = phi ptr [ %a.create1, %a.create ], [ %0, %entry ]
   %arr.cycle.len3 = load i64, ptr %var.syms.0, align 8
-  %arr.cycle.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.syms.0, i32 0, i32 1
+  %arr.cycle.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.syms.0, i32 0, i32 1
   %arr.cycle.data4 = load ptr, ptr %arr.cycle.data, align 8
-  br label %loop.header.887
+  br label %loop.header.916
 
-loop.header.887:                                  ; preds = %choice.exit, %a.after
-  %loop.idx.887.0 = phi i64 [ 0, %a.after ], [ %loop.next, %choice.exit ]
-  %loop.cond = icmp slt i64 %loop.idx.887.0, %arr.cycle.len3
-  br i1 %loop.cond, label %loop.body.887, label %loop.exit.887
+loop.header.916:                                  ; preds = %choice.exit, %a.after
+  %loop.idx.916.0 = phi i64 [ 0, %a.after ], [ %loop.next, %choice.exit ]
+  %loop.cond = icmp slt i64 %loop.idx.916.0, %arr.cycle.len3
+  br i1 %loop.cond, label %loop.body.916, label %loop.exit.916
 
-loop.body.887:                                    ; preds = %loop.header.887
-  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data4, i64 %loop.idx.887.0
+loop.body.916:                                    ; preds = %loop.header.916
+  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data4, i64 %loop.idx.916.0
   %arr.elem.raw = load i64, ptr %arr.elem.gep, align 8
   %slot.i2p = inttoptr i64 %arr.elem.raw to ptr
-  %fld.gep = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 3
+  %fld.gep = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 3
   %fld.load = load i64, ptr %fld.gep, align 8
   %cmptmp = icmp eq i64 %fld.load, %1
-  br i1 %cmptmp, label %and.888.then, label %choice.exit
+  br i1 %cmptmp, label %and.917.then, label %choice.exit
 
-loop.exit.887:                                    ; preds = %and.888.then, %loop.header.887
-  %"var.found'.0" = phi i1 [ false, %loop.header.887 ], [ true, %and.888.then ]
+loop.exit.916:                                    ; preds = %and.917.then, %loop.header.916
+  %"var.found'.0" = phi i1 [ false, %loop.header.916 ], [ true, %and.917.then ]
   ret i1 %"var.found'.0"
 
-and.888.then:                                     ; preds = %loop.body.887
-  %fld.gep8 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 4
+and.917.then:                                     ; preds = %loop.body.916
+  %fld.gep8 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 4
   %fld.load9 = load i64, ptr %fld.gep8, align 8
   %cmptmp11 = icmp eq i64 %fld.load9, %2
-  br i1 %cmptmp11, label %loop.exit.887, label %choice.exit
+  br i1 %cmptmp11, label %loop.exit.916, label %choice.exit
 
-choice.exit:                                      ; preds = %loop.body.887, %and.888.then
-  %loop.next = add i64 %loop.idx.887.0, 1
-  br label %loop.header.887
+choice.exit:                                      ; preds = %loop.body.916, %and.917.then
+  %loop.next = add i64 %loop.idx.916.0, 1
+  br label %loop.header.916
 }
 
-define i1 @"lsp::line_has_type_annot"(ptr %0, i64 %1, i64 %2, ptr %3) #3 {
+define i1 @"lsp::line_has_type_annot"(ptr %0, i64 %1, i64 %2, ptr %3) #0 {
 entry:
-  %str.view = alloca { i64, ptr }, align 8
-  br label %loop.header.889
+  %str.view.sroa.0 = alloca i64, align 8
+  %str.view.sroa.2 = alloca ptr, align 8
+  br label %loop.header.918
 
-loop.header.889:                                  ; preds = %choice.exit102, %entry
+loop.header.918:                                  ; preds = %choice.exit102, %entry
   %"var.ln'.0" = phi i64 [ %1, %entry ], [ %addtmp135, %choice.exit102 ]
-  %loop.idx.889.0 = phi i64 [ 0, %entry ], [ %loop.next137, %choice.exit102 ]
+  %loop.idx.918.0 = phi i64 [ 0, %entry ], [ %loop.next137, %choice.exit102 ]
   %cmptmp = icmp slt i64 %"var.ln'.0", %2
-  br i1 %cmptmp, label %choice.then, label %loop.exit.889
+  br i1 %cmptmp, label %choice.then, label %loop.exit.918
 
-loop.exit.889:                                    ; preds = %idx_ok125, %choice.then101, %loop.header.889
-  %"var.found'.0" = phi i1 [ false, %loop.header.889 ], [ true, %choice.then101 ], [ true, %idx_ok125 ]
+loop.exit.918:                                    ; preds = %idx_ok125, %choice.then101, %loop.header.918
+  %"var.found'.0" = phi i1 [ false, %loop.header.918 ], [ true, %choice.then101 ], [ true, %idx_ok125 ]
   ret i1 %"var.found'.0"
 
-choice.then:                                      ; preds = %loop.header.889
+choice.then:                                      ; preds = %loop.header.918
   %subtmp = sub i64 %"var.ln'.0", 1
   %call.res = call { i64, ptr } @"lsp::get_line_at"(ptr %0, i64 %subtmp)
   %call.res.fca.0.extract = extractvalue { i64, ptr } %call.res, 0
   %call.res.fca.1.extract = extractvalue { i64, ptr } %call.res, 1
   %str.len.query7 = and i64 %call.res.fca.0.extract, 281474976710655
-  br label %loop.header.890
+  br label %loop.header.919
 
-loop.header.890:                                  ; preds = %choice.then22, %choice.then
+loop.header.919:                                  ; preds = %choice.then22, %choice.then
   %"var.i'.0" = phi i64 [ 0, %choice.then ], [ %addtmp, %choice.then22 ]
-  %loop.idx.890.0 = phi i64 [ 0, %choice.then ], [ %loop.next, %choice.then22 ]
+  %loop.idx.919.0 = phi i64 [ 0, %choice.then ], [ %loop.next, %choice.then22 ]
   %cmptmp14 = icmp slt i64 %"var.i'.0", %str.len.query7
-  br i1 %cmptmp14, label %and.891.then, label %choice.exit31
+  br i1 %cmptmp14, label %and.920.then, label %choice.exit31
 
-and.891.then:                                     ; preds = %loop.header.890
+and.920.then:                                     ; preds = %loop.header.919
   %idx.oob = icmp uge i64 %"var.i'.0", %str.len.query7
   br i1 %idx.oob, label %idx_oob, label %idx_ok
 
-idx_ok:                                           ; preds = %and.891.then
+idx_ok:                                           ; preds = %and.920.then
   %s.byte.gep = getelementptr i8, ptr %call.res.fca.1.extract, i64 %"var.i'.0"
   %s.byte = load i8, ptr %s.byte.gep, align 1
   %s.byte.val = zext i8 %s.byte to i64
@@ -2747,14 +2744,14 @@ idx_ok:                                           ; preds = %and.891.then
     i64 9, label %choice.then22
   ]
 
-idx_oob:                                          ; preds = %and.891.then
+idx_oob:                                          ; preds = %and.920.then
   call void @dva_abort_str_oob_msg()
   unreachable
 
 choice.then22:                                    ; preds = %idx_ok, %idx_ok
   %addtmp = add nuw nsw i64 %"var.i'.0", 1
-  %loop.next = add i64 %loop.idx.890.0, 1
-  br label %loop.header.890
+  %loop.next = add i64 %loop.idx.919.0, 1
+  br label %loop.header.919
 
 choice.then29:                                    ; preds = %idx_ok
   %rel.start = add nuw i64 %str.len.query7, %"var.i'.0"
@@ -2766,56 +2763,54 @@ choice.then29:                                    ; preds = %idx_ok
   %view.len.sub = sub nsw i64 %str.len.query7, %final.start
   %view.len = select i1 %view.empty, i64 0, i64 %view.len.sub
   %view.data = getelementptr i8, ptr %call.res.fca.1.extract, i64 %final.start
-  store i64 %view.len, ptr %str.view, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %str.view, i32 0, i32 1
-  store ptr %view.data, ptr %str.build.data.gep, align 8
+  store i64 %view.len, ptr %str.view.sroa.0, align 8
+  store ptr %view.data, ptr %str.view.sroa.2, align 8
   br label %choice.exit31
 
-choice.exit31:                                    ; preds = %loop.header.890, %choice.then29
-  %choice.res40 = phi ptr [ %str.view, %choice.then29 ], [ @str.0.struct, %loop.header.890 ]
+choice.exit31:                                    ; preds = %loop.header.919, %choice.then29
+  %choice.res40.sroa.phi = phi ptr [ %str.view.sroa.2, %choice.then29 ], [ getelementptr inbounds nuw ({ i64, ptr }, ptr @str.0.struct, i32 0, i32 1), %loop.header.919 ]
+  %choice.res40 = phi ptr [ %str.view.sroa.0, %choice.then29 ], [ @str.0.struct, %loop.header.919 ]
   %str.len.query43 = load i64, ptr %choice.res40, align 8
   %str.len.query44 = and i64 %str.len.query43, 281474976710655
   %str.len.query47 = load i64, ptr %3, align 8
   %str.len.query48 = and i64 %str.len.query47, 281474976710655
   %addtmp49 = add nuw nsw i64 %str.len.query48, 1
   %cmptmp50 = icmp sge i64 %str.len.query44, %addtmp49
-  br i1 %cmptmp50, label %and.892.then, label %choice.exit102
+  br i1 %cmptmp50, label %and.921.then, label %choice.exit102
 
-and.892.then:                                     ; preds = %choice.exit31
-  %s.read.data55 = getelementptr inbounds { i64, ptr }, ptr %choice.res40, i32 0, i32 1
-  %s.read.data56 = load ptr, ptr %s.read.data55, align 8
+and.921.then:                                     ; preds = %choice.exit31
+  %s.read.data56 = load ptr, ptr %choice.res40.sroa.phi, align 8
   %end.gt.len72 = icmp sgt i64 %str.len.query48, %str.len.query44
   %final.end73 = select i1 %end.gt.len72, i64 %str.len.query44, i64 %str.len.query48
   %view.empty74 = icmp sle i64 %final.end73, 0
   %view.len76 = select i1 %view.empty74, i64 0, i64 %final.end73
-  %cmp.str81 = getelementptr inbounds { i64, ptr }, ptr %3, i32 0, i32 1
+  %cmp.str81 = getelementptr inbounds nuw { i64, ptr }, ptr %3, i32 0, i32 1
   %cmp.str82 = load ptr, ptr %cmp.str81, align 8
   %eq.len = icmp eq i64 %view.len76, %str.len.query48
   br i1 %eq.len, label %str.eq.then, label %choice.exit102
 
-str.eq.then:                                      ; preds = %and.892.then
+str.eq.then:                                      ; preds = %and.921.then
   %eq.memcmp = call i32 @memcmp(ptr %s.read.data56, ptr %cmp.str82, i64 %view.len76)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
-  br i1 %eq.cmp.zero, label %and.893.then, label %choice.exit102
+  br i1 %eq.cmp.zero, label %and.922.then, label %choice.exit102
 
-and.893.then:                                     ; preds = %str.eq.then
+and.922.then:                                     ; preds = %str.eq.then
   %s.read.len85 = load i64, ptr %choice.res40, align 8
   %s.read.len86 = and i64 %s.read.len85, 281474976710655
-  %s.read.data87 = getelementptr inbounds { i64, ptr }, ptr %choice.res40, i32 0, i32 1
-  %s.read.data88 = load ptr, ptr %s.read.data87, align 8
+  %s.read.data88 = load ptr, ptr %choice.res40.sroa.phi, align 8
   %str.len.query91 = load i64, ptr %3, align 8
   %str.len.query92 = and i64 %str.len.query91, 281474976710655
   %idx.oob93 = icmp uge i64 %str.len.query92, %s.read.len86
   br i1 %idx.oob93, label %idx_oob95, label %idx_ok94
 
-idx_ok94:                                         ; preds = %and.893.then
+idx_ok94:                                         ; preds = %and.922.then
   %s.byte.gep97 = getelementptr i8, ptr %s.read.data88, i64 %str.len.query92
   %s.byte98 = load i8, ptr %s.byte.gep97, align 1
   %s.byte.val99 = zext i8 %s.byte98 to i64
   %cmptmp100 = icmp eq i64 %s.byte.val99, 58
   br i1 %cmptmp100, label %choice.then101, label %choice.exit102
 
-idx_oob95:                                        ; preds = %and.893.then
+idx_oob95:                                        ; preds = %and.922.then
   call void @dva_abort_str_oob_msg()
   unreachable
 
@@ -2826,37 +2821,36 @@ choice.then101:                                   ; preds = %idx_ok94
   %str.len.query110 = and i64 %str.len.query109, 281474976710655
   %addtmp111 = add nuw nsw i64 %str.len.query110, 1
   %cmptmp112 = icmp eq i64 %str.len.query106, %addtmp111
-  br i1 %cmptmp112, label %loop.exit.889, label %or.894.else
+  br i1 %cmptmp112, label %loop.exit.918, label %or.923.else
 
-choice.exit102:                                   ; preds = %str.eq.then, %and.892.then, %choice.exit31, %idx_ok125, %idx_ok94
+choice.exit102:                                   ; preds = %str.eq.then, %and.921.then, %choice.exit31, %idx_ok125, %idx_ok94
   %addtmp135 = add i64 %"var.ln'.0", 1
-  %loop.next137 = add i64 %loop.idx.889.0, 1
-  br label %loop.header.889
+  %loop.next137 = add i64 %loop.idx.918.0, 1
+  br label %loop.header.918
 
-or.894.else:                                      ; preds = %choice.then101
-  %s.read.data117 = getelementptr inbounds { i64, ptr }, ptr %choice.res40, i32 0, i32 1
-  %s.read.data118 = load ptr, ptr %s.read.data117, align 8
+or.923.else:                                      ; preds = %choice.then101
+  %s.read.data118 = load ptr, ptr %choice.res40.sroa.phi, align 8
   %idx.oob124 = icmp uge i64 %addtmp111, %str.len.query106
   br i1 %idx.oob124, label %idx_oob126, label %idx_ok125
 
-idx_ok125:                                        ; preds = %or.894.else
+idx_ok125:                                        ; preds = %or.923.else
   %s.byte.gep128 = getelementptr i8, ptr %s.read.data118, i64 %addtmp111
   %s.byte129 = load i8, ptr %s.byte.gep128, align 1
   %s.byte.val130 = zext i8 %s.byte129 to i64
   %cmptmp131 = icmp ne i64 %s.byte.val130, 58
-  br i1 %cmptmp131, label %loop.exit.889, label %choice.exit102
+  br i1 %cmptmp131, label %loop.exit.918, label %choice.exit102
 
-idx_oob126:                                       ; preds = %or.894.else
+idx_oob126:                                       ; preds = %or.923.else
   call void @dva_abort_str_oob_msg()
   unreachable
 }
 
-define internal void @dva_array_grow(ptr %0) #3 {
+define internal void @dva_array_grow(ptr %0) #0 {
 entry:
   %a.len1 = load i64, ptr %0, align 8
-  %a.cap = getelementptr inbounds { i64, ptr, i64 }, ptr %0, i32 0, i32 2
+  %a.cap = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %0, i32 0, i32 2
   %a.cap2 = load i64, ptr %a.cap, align 8
-  %a.data = getelementptr inbounds { i64, ptr, i64 }, ptr %0, i32 0, i32 1
+  %a.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %0, i32 0, i32 1
   %a.data3 = load ptr, ptr %a.data, align 8
   %a.cap24 = call { i64, i1 } @llvm.umul.with.overflow.i64(i64 %a.cap2, i64 2)
   %prod = extractvalue { i64, i1 } %a.cap24, 0
@@ -2890,7 +2884,7 @@ arr_overflow_abort9:                              ; preds = %a.cap25
 }
 
 ; Function Attrs: nocallback nofree nosync nounwind speculatable willreturn memory(none)
-declare { i64, i1 } @llvm.umul.with.overflow.i64(i64, i64) #0
+declare { i64, i1 } @llvm.umul.with.overflow.i64(i64, i64) #1
 
 ; Function Attrs: cold noinline noreturn
 define internal void @dva_abort_arr_overflow_msg() #5 {
@@ -2900,7 +2894,7 @@ entry:
   unreachable
 }
 
-define void @"lsp::record_typecheck_errs"(ptr %0, ptr %1) #3 {
+define void @"lsp::record_typecheck_errs"(ptr %0, ptr %1) #0 {
 entry:
   %cat.ibuf135 = alloca [24 x i8], align 1
   %cat.ibuf = alloca [24 x i8], align 1
@@ -2913,46 +2907,46 @@ a.create:                                         ; preds = %entry
   %arena.cur2 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur2, i64 128)
   store i64 0, ptr %a.create1, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 1
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
   br label %a.after
 
 a.after:                                          ; preds = %a.create, %entry
   %var.errs.0 = phi ptr [ %a.create1, %a.create ], [ %1, %entry ]
   %arr.cycle.len3 = load i64, ptr %var.errs.0, align 8
-  %arr.cycle.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.errs.0, i32 0, i32 1
+  %arr.cycle.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.errs.0, i32 0, i32 1
   %arr.cycle.data4 = load ptr, ptr %arr.cycle.data, align 8
-  br label %loop.header.896
+  br label %loop.header.925
 
-loop.header.896:                                  ; preds = %choice.exit, %a.after
-  %loop.idx.896.0 = phi i64 [ 0, %a.after ], [ %loop.next, %choice.exit ]
-  %loop.cond = icmp slt i64 %loop.idx.896.0, %arr.cycle.len3
-  br i1 %loop.cond, label %loop.body.896, label %loop.exit.896
+loop.header.925:                                  ; preds = %choice.exit, %a.after
+  %loop.idx.925.0 = phi i64 [ 0, %a.after ], [ %loop.next, %choice.exit ]
+  %loop.cond = icmp slt i64 %loop.idx.925.0, %arr.cycle.len3
+  br i1 %loop.cond, label %loop.body.925, label %loop.exit.925
 
-loop.body.896:                                    ; preds = %loop.header.896
-  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data4, i64 %loop.idx.896.0
+loop.body.925:                                    ; preds = %loop.header.925
+  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data4, i64 %loop.idx.925.0
   %arr.elem.raw = load i64, ptr %arr.elem.gep, align 8
   %slot.i2p = inttoptr i64 %arr.elem.raw to ptr
-  %fld.gep = getelementptr inbounds { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p, i32 0, i32 2
+  %fld.gep = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p, i32 0, i32 2
   %fld.load = load ptr, ptr %fld.gep, align 8
   %eq.lhs.len6 = load i64, ptr %fld.load, align 8
   %eq.lhs.len7 = and i64 %eq.lhs.len6, 281474976710655
   %eq.len = icmp eq i64 %eq.lhs.len7, 0
-  br i1 %eq.len, label %str.eq.then, label %or.897.else
+  br i1 %eq.len, label %str.eq.then, label %or.926.else
 
-loop.exit.896:                                    ; preds = %loop.header.896
+loop.exit.925:                                    ; preds = %loop.header.925
   ret void
 
-str.eq.then:                                      ; preds = %loop.body.896
-  %eq.lhs.data = getelementptr inbounds { i64, ptr }, ptr %fld.load, i32 0, i32 1
+str.eq.then:                                      ; preds = %loop.body.925
+  %eq.lhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load, i32 0, i32 1
   %eq.lhs.data9 = load ptr, ptr %eq.lhs.data, align 8
   %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data9, ptr @str.0, i64 0)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
-  br i1 %eq.cmp.zero, label %choice.then, label %or.897.else
+  br i1 %eq.cmp.zero, label %choice.then, label %or.926.else
 
-or.897.else:                                      ; preds = %loop.body.896, %str.eq.then
+or.926.else:                                      ; preds = %loop.body.925, %str.eq.then
   %fld.load12 = load ptr, ptr %fld.gep, align 8
   %eq.lhs.len15 = load i64, ptr %fld.load12, align 8
   %eq.lhs.len16 = and i64 %eq.lhs.len15, 281474976710655
@@ -2961,10 +2955,10 @@ or.897.else:                                      ; preds = %loop.body.896, %str
   %eq.len20 = icmp eq i64 %eq.lhs.len16, %eq.rhs.len19
   br i1 %eq.len20, label %str.eq.then21, label %choice.else
 
-str.eq.then21:                                    ; preds = %or.897.else
-  %eq.lhs.data24 = getelementptr inbounds { i64, ptr }, ptr %fld.load12, i32 0, i32 1
+str.eq.then21:                                    ; preds = %or.926.else
+  %eq.lhs.data24 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load12, i32 0, i32 1
   %eq.lhs.data25 = load ptr, ptr %eq.lhs.data24, align 8
-  %eq.rhs.data26 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.rhs.data26 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.rhs.data27 = load ptr, ptr %eq.rhs.data26, align 8
   %eq.memcmp28 = call i32 @memcmp(ptr %eq.lhs.data25, ptr %eq.rhs.data27, i64 %eq.lhs.len16)
   %eq.cmp.zero29 = icmp eq i32 %eq.memcmp28, 0
@@ -2975,8 +2969,8 @@ choice.then:                                      ; preds = %str.eq.then, %str.e
   %a.null33 = icmp eq ptr %a.load32, null
   br i1 %a.null33, label %a.create34, label %a.after35
 
-choice.else:                                      ; preds = %or.897.else, %str.eq.then21
-  %fld.gep64 = getelementptr inbounds { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p, i32 0, i32 5
+choice.else:                                      ; preds = %or.926.else, %str.eq.then21
+  %fld.gep64 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p, i32 0, i32 5
   %fld.load65 = load ptr, ptr %fld.gep64, align 8
   %eq.lhs.len68 = load i64, ptr %fld.load65, align 8
   %eq.lhs.len69 = and i64 %eq.lhs.len68, 281474976710655
@@ -2985,9 +2979,9 @@ choice.else:                                      ; preds = %or.897.else, %str.e
   %eq.len73 = icmp eq i64 %eq.lhs.len69, %eq.rhs.len72
   br i1 %eq.len73, label %str.eq.then74, label %choice.exit
 
-choice.exit:                                      ; preds = %str.eq.then74, %choice.else, %and.902.then, %concat.tot.len177, %a.after35
-  %loop.next = add i64 %loop.idx.896.0, 1
-  br label %loop.header.896
+choice.exit:                                      ; preds = %str.eq.then74, %choice.else, %and.931.then, %concat.tot.len177, %a.after35
+  %loop.next = add i64 %loop.idx.925.0, 1
+  br label %loop.header.925
 
 a.create34:                                       ; preds = %choice.then
   %arena.cur36 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -2995,9 +2989,9 @@ a.create34:                                       ; preds = %choice.then
   %arena.cur38 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf39 = call ptr @dva_arena_alloc(ptr %arena.cur38, i64 128)
   store i64 0, ptr %a.create37, align 8
-  %a.data.gep41 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create37, i32 0, i32 1
+  %a.data.gep41 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create37, i32 0, i32 1
   store ptr %a.buf39, ptr %a.data.gep41, align 8
-  %a.cap.gep42 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create37, i32 0, i32 2
+  %a.cap.gep42 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create37, i32 0, i32 2
   store i64 16, ptr %a.cap.gep42, align 8
   store ptr %a.create37, ptr @"var.lsp::pending_diags", align 8
   br label %a.after35
@@ -3005,44 +2999,44 @@ a.create34:                                       ; preds = %choice.then
 a.after35:                                        ; preds = %a.create34, %choice.then
   %a.load243 = load ptr, ptr @"var.lsp::pending_diags", align 8
   %fld.load46 = load i64, ptr %slot.i2p, align 8
-  %fld.gep49 = getelementptr inbounds { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p, i32 0, i32 3
+  %fld.gep49 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p, i32 0, i32 3
   %fld.load50 = load i64, ptr %fld.gep49, align 8
-  %fld.gep52 = getelementptr inbounds { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p, i32 0, i32 4
+  %fld.gep52 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p, i32 0, i32 4
   %fld.load53 = load i64, ptr %fld.gep52, align 8
-  %fld.gep55 = getelementptr inbounds { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p, i32 0, i32 1
+  %fld.gep55 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p, i32 0, i32 1
   %fld.load56 = load ptr, ptr %fld.gep55, align 8
   %arena.cur57 = load ptr, ptr @dva_active_arena_tls, align 8
   %rec.alloc = call ptr @dva_arena_alloc(ptr %arena.cur57, i64 ptrtoint (ptr getelementptr ({ i64, ptr, i64, i64, ptr, i1 }, ptr null, i32 1) to i64))
   store i64 %fld.load46, ptr %rec.alloc, align 8
-  %rec.fld58 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 1
+  %rec.fld58 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 1
   store ptr %0, ptr %rec.fld58, align 8
-  %rec.fld59 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 2
+  %rec.fld59 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 2
   store i64 %fld.load50, ptr %rec.fld59, align 8
-  %rec.fld60 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 3
+  %rec.fld60 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 3
   store i64 %fld.load53, ptr %rec.fld60, align 8
-  %rec.fld61 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 4
+  %rec.fld61 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 4
   store ptr %fld.load56, ptr %rec.fld61, align 8
-  %rec.fld62 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 5
+  %rec.fld62 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 5
   store i1 false, ptr %rec.fld62, align 1
   call void @"lsp::add_unique_diag"(ptr %a.load243, ptr %rec.alloc)
   br label %choice.exit
 
 str.eq.then74:                                    ; preds = %choice.else
-  %eq.lhs.data77 = getelementptr inbounds { i64, ptr }, ptr %fld.load65, i32 0, i32 1
+  %eq.lhs.data77 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load65, i32 0, i32 1
   %eq.lhs.data78 = load ptr, ptr %eq.lhs.data77, align 8
-  %eq.rhs.data79 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.rhs.data79 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.rhs.data80 = load ptr, ptr %eq.rhs.data79, align 8
   %eq.memcmp81 = call i32 @memcmp(ptr %eq.lhs.data78, ptr %eq.rhs.data80, i64 %eq.lhs.len69)
   %eq.cmp.zero82 = icmp eq i32 %eq.memcmp81, 0
-  br i1 %eq.cmp.zero82, label %and.902.then, label %choice.exit
+  br i1 %eq.cmp.zero82, label %and.931.then, label %choice.exit
 
-and.902.then:                                     ; preds = %str.eq.then74
-  %fld.gep85 = getelementptr inbounds { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p, i32 0, i32 6
+and.931.then:                                     ; preds = %str.eq.then74
+  %fld.gep85 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p, i32 0, i32 6
   %fld.load86 = load i64, ptr %fld.gep85, align 8
   %cmptmp = icmp sgt i64 %fld.load86, 0
   br i1 %cmptmp, label %choice.then87, label %choice.exit
 
-choice.then87:                                    ; preds = %and.902.then
+choice.then87:                                    ; preds = %and.931.then
   %a.load90 = load ptr, ptr @"var.lsp::pending_diags", align 8
   %a.null91 = icmp eq ptr %a.load90, null
   br i1 %a.null91, label %a.create92, label %a.after93
@@ -3053,9 +3047,9 @@ a.create92:                                       ; preds = %choice.then87
   %arena.cur96 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf97 = call ptr @dva_arena_alloc(ptr %arena.cur96, i64 128)
   store i64 0, ptr %a.create95, align 8
-  %a.data.gep99 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create95, i32 0, i32 1
+  %a.data.gep99 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create95, i32 0, i32 1
   store ptr %a.buf97, ptr %a.data.gep99, align 8
-  %a.cap.gep100 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create95, i32 0, i32 2
+  %a.cap.gep100 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create95, i32 0, i32 2
   store i64 16, ptr %a.cap.gep100, align 8
   store ptr %a.create95, ptr @"var.lsp::pending_diags", align 8
   br label %a.after93
@@ -3063,25 +3057,25 @@ a.create92:                                       ; preds = %choice.then87
 a.after93:                                        ; preds = %a.create92, %choice.then87
   %a.load2101 = load ptr, ptr @"var.lsp::pending_diags", align 8
   %fld.load104 = load i64, ptr %slot.i2p, align 8
-  %fld.gep107 = getelementptr inbounds { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p, i32 0, i32 6
+  %fld.gep107 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p, i32 0, i32 6
   %fld.load108 = load i64, ptr %fld.gep107, align 8
-  %fld.gep110 = getelementptr inbounds { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p, i32 0, i32 7
+  %fld.gep110 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p, i32 0, i32 7
   %fld.load111 = load i64, ptr %fld.gep110, align 8
-  %fld.gep113 = getelementptr inbounds { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p, i32 0, i32 1
+  %fld.gep113 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p, i32 0, i32 1
   %fld.load114 = load ptr, ptr %fld.gep113, align 8
   %cat.seg115 = load i64, ptr %fld.load114, align 8
   %cat.seg116 = and i64 %cat.seg115, 281474976710655
-  %cat.seg117 = getelementptr inbounds { i64, ptr }, ptr %fld.load114, i32 0, i32 1
+  %cat.seg117 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load114, i32 0, i32 1
   %cat.seg118 = load ptr, ptr %cat.seg117, align 8
   %fld.load121 = load ptr, ptr %fld.gep, align 8
   %cat.seg123 = load i64, ptr %fld.load121, align 8
   %cat.seg124 = and i64 %cat.seg123, 281474976710655
-  %cat.seg125 = getelementptr inbounds { i64, ptr }, ptr %fld.load121, i32 0, i32 1
+  %cat.seg125 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load121, i32 0, i32 1
   %cat.seg126 = load ptr, ptr %cat.seg125, align 8
-  %fld.gep129 = getelementptr inbounds { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p, i32 0, i32 3
+  %fld.gep129 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p, i32 0, i32 3
   %fld.load130 = load i64, ptr %fld.gep129, align 8
   %cat.ilen = call i64 @dva_fmt_i64_buf(ptr %cat.ibuf, i64 %fld.load130, i1 false)
-  %fld.gep133 = getelementptr inbounds { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p, i32 0, i32 4
+  %fld.gep133 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p, i32 0, i32 4
   %fld.load134 = load i64, ptr %fld.gep133, align 8
   %cat.ilen136 = call i64 @dva_fmt_i64_buf(ptr %cat.ibuf135, i64 %fld.load134, i1 false)
   %cat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %cat.seg116, i64 10)
@@ -3164,20 +3158,20 @@ concat.tot.len177:                                ; preds = %cat.sum.len172
   %arena.cur194 = load ptr, ptr @dva_active_arena_tls, align 8
   %concat.str = call ptr @dva_arena_alloc(ptr %arena.cur194, i64 16)
   store i64 %sum170, ptr %concat.str, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   %arena.cur195 = load ptr, ptr @dva_active_arena_tls, align 8
   %rec.alloc196 = call ptr @dva_arena_alloc(ptr %arena.cur195, i64 ptrtoint (ptr getelementptr ({ i64, ptr, i64, i64, ptr, i1 }, ptr null, i32 1) to i64))
   store i64 %fld.load104, ptr %rec.alloc196, align 8
-  %rec.fld198 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc196, i32 0, i32 1
+  %rec.fld198 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc196, i32 0, i32 1
   store ptr %0, ptr %rec.fld198, align 8
-  %rec.fld199 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc196, i32 0, i32 2
+  %rec.fld199 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc196, i32 0, i32 2
   store i64 %fld.load108, ptr %rec.fld199, align 8
-  %rec.fld200 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc196, i32 0, i32 3
+  %rec.fld200 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc196, i32 0, i32 3
   store i64 %fld.load111, ptr %rec.fld200, align 8
-  %rec.fld201 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc196, i32 0, i32 4
+  %rec.fld201 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc196, i32 0, i32 4
   store ptr %concat.str, ptr %rec.fld201, align 8
-  %rec.fld202 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc196, i32 0, i32 5
+  %rec.fld202 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc196, i32 0, i32 5
   store i1 false, ptr %rec.fld202, align 1
   call void @"lsp::add_unique_diag"(ptr %a.load2101, ptr %rec.alloc196)
   br label %choice.exit
@@ -3187,7 +3181,7 @@ str_overflow_abort178:                            ; preds = %cat.sum.len172
   unreachable
 }
 
-define void @"lsp::add_unique_diag"(ptr %0, ptr %1) #3 {
+define void @"lsp::add_unique_diag"(ptr %0, ptr %1) #0 {
 entry:
   %a.null = icmp eq ptr %0, null
   br i1 %a.null, label %a.create, label %a.after
@@ -3198,9 +3192,9 @@ a.create:                                         ; preds = %entry
   %arena.cur2 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur2, i64 128)
   store i64 0, ptr %a.create1, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 1
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
   br label %a.after
 
@@ -3215,7 +3209,7 @@ choice.exit:                                      ; preds = %a.store, %a.after
 
 a.check:                                          ; preds = %a.after
   %a.len17 = load i64, ptr %var.list.0, align 8
-  %a.cap = getelementptr inbounds { i64, ptr, i64 }, ptr %var.list.0, i32 0, i32 2
+  %a.cap = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.list.0, i32 0, i32 2
   %a.cap18 = load i64, ptr %a.cap, align 8
   %a.needs.grow = icmp eq i64 %a.len17, %a.cap18
   br i1 %a.needs.grow, label %a.grow, label %a.store
@@ -3225,7 +3219,7 @@ a.grow:                                           ; preds = %a.check
   br label %a.store
 
 a.store:                                          ; preds = %a.grow, %a.check
-  %a.cur.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.list.0, i32 0, i32 1
+  %a.cur.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.list.0, i32 0, i32 1
   %a.cur.data19 = load ptr, ptr %a.cur.data, align 8
   %a.cur.len20 = load i64, ptr %var.list.0, align 8
   %a.elem.gep = getelementptr i64, ptr %a.cur.data19, i64 %a.cur.len20
@@ -3236,7 +3230,7 @@ a.store:                                          ; preds = %a.grow, %a.check
   br label %choice.exit
 }
 
-define i1 @"lsp::has_diag"(ptr %0, ptr %1) #3 {
+define i1 @"lsp::has_diag"(ptr %0, ptr %1) #0 {
 entry:
   %a.null = icmp eq ptr %0, null
   br i1 %a.null, label %a.create, label %a.after
@@ -3247,57 +3241,57 @@ a.create:                                         ; preds = %entry
   %arena.cur2 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur2, i64 128)
   store i64 0, ptr %a.create1, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 1
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
   br label %a.after
 
 a.after:                                          ; preds = %a.create, %entry
   %var.list.0 = phi ptr [ %a.create1, %a.create ], [ %0, %entry ]
   %arr.cycle.len3 = load i64, ptr %var.list.0, align 8
-  %arr.cycle.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.list.0, i32 0, i32 1
+  %arr.cycle.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.list.0, i32 0, i32 1
   %arr.cycle.data4 = load ptr, ptr %arr.cycle.data, align 8
-  br label %loop.header.898
+  br label %loop.header.927
 
-loop.header.898:                                  ; preds = %choice.exit, %a.after
-  %loop.idx.898.0 = phi i64 [ 0, %a.after ], [ %loop.next, %choice.exit ]
-  %loop.cond = icmp slt i64 %loop.idx.898.0, %arr.cycle.len3
-  br i1 %loop.cond, label %loop.body.898, label %loop.exit.898
+loop.header.927:                                  ; preds = %choice.exit, %a.after
+  %loop.idx.927.0 = phi i64 [ 0, %a.after ], [ %loop.next, %choice.exit ]
+  %loop.cond = icmp slt i64 %loop.idx.927.0, %arr.cycle.len3
+  br i1 %loop.cond, label %loop.body.927, label %loop.exit.927
 
-loop.body.898:                                    ; preds = %loop.header.898
-  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data4, i64 %loop.idx.898.0
+loop.body.927:                                    ; preds = %loop.header.927
+  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data4, i64 %loop.idx.927.0
   %arr.elem.raw = load i64, ptr %arr.elem.gep, align 8
   %slot.i2p = inttoptr i64 %arr.elem.raw to ptr
   %fld.load = load i64, ptr %slot.i2p, align 8
   %fld.load8 = load i64, ptr %1, align 8
   %cmptmp = icmp eq i64 %fld.load, %fld.load8
-  br i1 %cmptmp, label %and.899.then, label %choice.exit
+  br i1 %cmptmp, label %and.928.then, label %choice.exit
 
-loop.exit.898:                                    ; preds = %str.eq.then, %loop.header.898
-  %"var.found'.0" = phi i1 [ false, %loop.header.898 ], [ true, %str.eq.then ]
+loop.exit.927:                                    ; preds = %str.eq.then, %loop.header.927
+  %"var.found'.0" = phi i1 [ false, %loop.header.927 ], [ true, %str.eq.then ]
   ret i1 %"var.found'.0"
 
-and.899.then:                                     ; preds = %loop.body.898
-  %fld.gep10 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %slot.i2p, i32 0, i32 2
+and.928.then:                                     ; preds = %loop.body.927
+  %fld.gep10 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %slot.i2p, i32 0, i32 2
   %fld.load11 = load i64, ptr %fld.gep10, align 8
-  %fld.gep13 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %1, i32 0, i32 2
+  %fld.gep13 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %1, i32 0, i32 2
   %fld.load14 = load i64, ptr %fld.gep13, align 8
   %cmptmp15 = icmp eq i64 %fld.load11, %fld.load14
-  br i1 %cmptmp15, label %and.900.then, label %choice.exit
+  br i1 %cmptmp15, label %and.929.then, label %choice.exit
 
-and.900.then:                                     ; preds = %and.899.then
-  %fld.gep17 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %slot.i2p, i32 0, i32 3
+and.929.then:                                     ; preds = %and.928.then
+  %fld.gep17 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %slot.i2p, i32 0, i32 3
   %fld.load18 = load i64, ptr %fld.gep17, align 8
-  %fld.gep20 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %1, i32 0, i32 3
+  %fld.gep20 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %1, i32 0, i32 3
   %fld.load21 = load i64, ptr %fld.gep20, align 8
   %cmptmp22 = icmp eq i64 %fld.load18, %fld.load21
-  br i1 %cmptmp22, label %and.901.then, label %choice.exit
+  br i1 %cmptmp22, label %and.930.then, label %choice.exit
 
-and.901.then:                                     ; preds = %and.900.then
-  %fld.gep24 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %slot.i2p, i32 0, i32 4
+and.930.then:                                     ; preds = %and.929.then
+  %fld.gep24 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %slot.i2p, i32 0, i32 4
   %fld.load25 = load ptr, ptr %fld.gep24, align 8
-  %fld.gep27 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %1, i32 0, i32 4
+  %fld.gep27 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %1, i32 0, i32 4
   %fld.load28 = load ptr, ptr %fld.gep27, align 8
   %eq.lhs.len29 = load i64, ptr %fld.load25, align 8
   %eq.lhs.len30 = and i64 %eq.lhs.len29, 281474976710655
@@ -3306,21 +3300,21 @@ and.901.then:                                     ; preds = %and.900.then
   %eq.len = icmp eq i64 %eq.lhs.len30, %eq.rhs.len32
   br i1 %eq.len, label %str.eq.then, label %choice.exit
 
-str.eq.then:                                      ; preds = %and.901.then
-  %eq.lhs.data = getelementptr inbounds { i64, ptr }, ptr %fld.load25, i32 0, i32 1
+str.eq.then:                                      ; preds = %and.930.then
+  %eq.lhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load25, i32 0, i32 1
   %eq.lhs.data33 = load ptr, ptr %eq.lhs.data, align 8
-  %eq.rhs.data = getelementptr inbounds { i64, ptr }, ptr %fld.load28, i32 0, i32 1
+  %eq.rhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load28, i32 0, i32 1
   %eq.rhs.data34 = load ptr, ptr %eq.rhs.data, align 8
   %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data33, ptr %eq.rhs.data34, i64 %eq.lhs.len30)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
-  br i1 %eq.cmp.zero, label %loop.exit.898, label %choice.exit
+  br i1 %eq.cmp.zero, label %loop.exit.927, label %choice.exit
 
-choice.exit:                                      ; preds = %and.900.then, %loop.body.898, %and.899.then, %and.901.then, %str.eq.then
-  %loop.next = add i64 %loop.idx.898.0, 1
-  br label %loop.header.898
+choice.exit:                                      ; preds = %and.929.then, %loop.body.927, %and.928.then, %and.930.then, %str.eq.then
+  %loop.next = add i64 %loop.idx.927.0, 1
+  br label %loop.header.927
 }
 
-define internal i64 @dva_fmt_i64_buf(ptr %0, i64 %1, i1 %2) #3 {
+define internal i64 @dva_fmt_i64_buf(ptr %0, i64 %1, i1 %2) #0 {
 entry:
   %fmt.tmp = alloca [24 x i8], align 1
   %fmt.is.zero = icmp eq i64 %1, 0
@@ -3348,7 +3342,7 @@ divloop:                                          ; preds = %divloop, %nonzero
   %fmt.k = phi i64 [ 0, %nonzero ], [ %fmt.k.next, %divloop ]
   %fmt.rem = urem i64 %fmt.n, 10
   %fmt.quot = udiv i64 %fmt.n, 10
-  %fmt.r8 = trunc i64 %fmt.rem to i8
+  %fmt.r8 = trunc nuw nsw i64 %fmt.rem to i8
   %fmt.dig = add nuw nsw i8 %fmt.r8, 48
   %fmt.tslot = getelementptr i8, ptr %fmt.tmp, i64 %fmt.k
   store i8 %fmt.dig, ptr %fmt.tslot, align 1
@@ -3386,10 +3380,10 @@ done:                                             ; preds = %copyloop
   br label %common.ret
 }
 
-define i64 @"lsp::read_byte"() #3 {
+define range(i64 -1, 256) i64 @"lsp::read_byte"() #0 {
 entry:
   %call.res = call ptr @"mem::zero_buf"(i64 4)
-  %b.ptr = getelementptr inbounds { i64, ptr, i64 }, ptr %call.res, i32 0, i32 1
+  %b.ptr = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %call.res, i32 0, i32 1
   %b.ptr1 = load ptr, ptr %b.ptr, align 8
   %0 = icmp eq ptr %b.ptr1, null
   br i1 %0, label %b.detached, label %b.writable
@@ -3416,13 +3410,12 @@ choice.else:                                      ; preds = %b.writable
   br i1 %idx.oob, label %idx_oob, label %idx_ok
 
 choice.exit:                                      ; preds = %b.writable, %idx_ok
-  %choice.res = phi i64 [ %bandtmp, %idx_ok ], [ -1, %b.writable ]
+  %choice.res = phi i64 [ %s.byte.val, %idx_ok ], [ -1, %b.writable ]
   ret i64 %choice.res
 
 idx_ok:                                           ; preds = %choice.else
   %s.byte = load i8, ptr %b.read.data6, align 1
   %s.byte.val = zext i8 %s.byte to i64
-  %bandtmp = and i64 %s.byte.val, 255
   br label %choice.exit
 
 idx_oob:                                          ; preds = %choice.else
@@ -3430,7 +3423,7 @@ idx_oob:                                          ; preds = %choice.else
   unreachable
 }
 
-declare ptr @"mem::zero_buf"(i64) #3
+declare ptr @"mem::zero_buf"(i64) #0
 
 ; Function Attrs: cold noinline noreturn
 define internal void @dva_abort_detached_builder() #5 {
@@ -3440,27 +3433,27 @@ entry:
   unreachable
 }
 
-define { i64, ptr } @"lsp::read_header_line"() #3 {
+define { i64, ptr } @"lsp::read_header_line"() #0 {
 entry:
   %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
   %b.buf = call ptr @dva_arena_alloc(ptr %arena.cur, i64 129)
   store i8 0, ptr %b.buf, align 1
-  br label %loop.header.903
+  br label %loop.header.932
 
-loop.header.903:                                  ; preds = %choice.exit14, %entry
+loop.header.932:                                  ; preds = %choice.exit14, %entry
   %builder.new.salloc.sroa.13.0 = phi i64 [ 128, %entry ], [ %builder.new.salloc.sroa.13.1, %choice.exit14 ]
   %builder.new.salloc.sroa.7.0 = phi ptr [ %b.buf, %entry ], [ %builder.new.salloc.sroa.7.1, %choice.exit14 ]
   %builder.new.salloc.sroa.0.0 = phi i64 [ 0, %entry ], [ %builder.new.salloc.sroa.0.1, %choice.exit14 ]
-  %loop.idx.903.0 = phi i64 [ 0, %entry ], [ %loop.next, %choice.exit14 ]
-  %call.res = call i64 @"lsp::read_byte"(), !range !0
+  %loop.idx.932.0 = phi i64 [ 0, %entry ], [ %loop.next, %choice.exit14 ]
+  %call.res = call i64 @"lsp::read_byte"()
   %cmptmp = icmp slt i64 %call.res, 0
   br i1 %cmptmp, label %choice.then, label %choice.exit
 
-choice.then:                                      ; preds = %loop.header.903
+choice.then:                                      ; preds = %loop.header.932
   %cmptmp4 = icmp eq i64 %builder.new.salloc.sroa.0.0, 0
   br i1 %cmptmp4, label %choice.exit32, label %choice.else
 
-choice.exit:                                      ; preds = %loop.header.903
+choice.exit:                                      ; preds = %loop.header.932
   switch i64 %call.res, label %choice.then13 [
     i64 10, label %choice.else
     i64 13, label %choice.exit14
@@ -3475,11 +3468,11 @@ choice.exit14:                                    ; preds = %choice.exit, %b.pus
   %builder.new.salloc.sroa.13.1 = phi i64 [ %builder.new.salloc.sroa.13.2, %b.push_done ], [ %builder.new.salloc.sroa.13.0, %choice.exit ]
   %builder.new.salloc.sroa.7.1 = phi ptr [ %builder.new.salloc.sroa.7.2, %b.push_done ], [ %builder.new.salloc.sroa.7.0, %choice.exit ]
   %builder.new.salloc.sroa.0.1 = phi i64 [ %b.next.len, %b.push_done ], [ %builder.new.salloc.sroa.0.0, %choice.exit ]
-  %loop.next = add i64 %loop.idx.903.0, 1
-  br label %loop.header.903
+  %loop.next = add i64 %loop.idx.932.0, 1
+  br label %loop.header.932
 
 b.byte_ok:                                        ; preds = %choice.then13
-  %b.byte.i8 = trunc i64 %call.res to i8
+  %b.byte.i8 = trunc nuw i64 %call.res to i8
   %b.needs.grow = icmp eq i64 %builder.new.salloc.sroa.0.0, %builder.new.salloc.sroa.13.0
   br i1 %b.needs.grow, label %b.grow, label %b.push_done
 
@@ -3520,7 +3513,7 @@ str_overflow_abort24:                             ; preds = %b.grow
 
 choice.else:                                      ; preds = %choice.exit, %choice.then
   %b.freeze.arena = load ptr, ptr @dva_active_arena_tls, align 8
-  %b.freeze.nc.gep = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 1
+  %b.freeze.nc.gep = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 1
   %b.freeze.nc = load i64, ptr %b.freeze.nc.gep, align 8
   %b.freeze.has.chunk = icmp sgt i64 %b.freeze.nc, 0
   br i1 %b.freeze.has.chunk, label %b.freeze.check, label %b.freeze.done
@@ -3532,10 +3525,10 @@ choice.exit32:                                    ; preds = %choice.then, %b.fre
 
 b.freeze.check:                                   ; preds = %choice.else
   %b.freeze.last.idx = sub nuw nsw i64 %b.freeze.nc, 1
-  %b.freeze.chunks.gep = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 3
+  %b.freeze.chunks.gep = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 3
   %b.freeze.chunk.slot = getelementptr [16384 x ptr], ptr %b.freeze.chunks.gep, i64 0, i64 %b.freeze.last.idx
   %b.freeze.last.chunk = load ptr, ptr %b.freeze.chunk.slot, align 8
-  %b.freeze.off.gep = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 2
+  %b.freeze.off.gep = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 2
   %b.freeze.off = load i64, ptr %b.freeze.off.gep, align 8
   %b.freeze.bump = getelementptr i8, ptr %b.freeze.last.chunk, i64 %b.freeze.off
   %b.freeze.cap = load i64, ptr %b.freeze.arena, align 8
@@ -3563,7 +3556,7 @@ b.freeze.done:                                    ; preds = %b.freeze.copy, %b.f
   %str.tag.shift = shl i64 %str.tag.gen, 48
   %str.tagged.len = or i64 %builder.new.salloc.sroa.0.0, %str.tag.shift
   store i64 %str.tagged.len, ptr %builder.freeze, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %builder.freeze, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %builder.freeze, i32 0, i32 1
   store ptr %b.freeze.data37, ptr %str.build.data.gep, align 8
   br label %choice.exit32
 
@@ -3585,9 +3578,9 @@ entry:
 }
 
 ; Function Attrs: nocallback nofree nounwind willreturn memory(argmem: readwrite)
-declare void @llvm.memmove.p0.p0.i64(ptr nocapture writeonly, ptr nocapture readonly, i64, i1 immarg) #6
+declare void @llvm.memmove.p0.p0.i64(ptr writeonly captures(none), ptr readonly captures(none), i64, i1 immarg) #6
 
-define i64 @"lsp::parse_content_length"(ptr %0) #3 {
+define i64 @"lsp::parse_content_length"(ptr %0) #0 {
 entry:
   %ret.ub.salloc53 = alloca { i64, ptr }, align 8
   %call.res = call { i64, ptr } @"str::lower"(ptr %0)
@@ -3595,17 +3588,17 @@ entry:
   %call.res.fca.1.extract = extractvalue { i64, ptr } %call.res, 1
   %str.len.query3 = and i64 %call.res.fca.0.extract, 281474976710655
   %cmptmp = icmp sge i64 %str.len.query3, 15
-  br i1 %cmptmp, label %and.904.then, label %choice.exit
+  br i1 %cmptmp, label %and.933.then, label %choice.exit
 
-and.904.then:                                     ; preds = %entry
+and.933.then:                                     ; preds = %entry
   %eq.memcmp = call i32 @memcmp(ptr %call.res.fca.1.extract, ptr @str.13, i64 15)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
   br i1 %eq.cmp.zero, label %choice.then, label %choice.exit
 
-choice.then:                                      ; preds = %and.904.then
+choice.then:                                      ; preds = %and.933.then
   %s.read.len23 = load i64, ptr %0, align 8
   %s.read.len24 = and i64 %s.read.len23, 281474976710655
-  %s.read.data25 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %s.read.data25 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %s.read.data26 = load ptr, ptr %s.read.data25, align 8
   %start.gt.len39 = icmp sgt i64 15, %s.read.len24
   %final.start40 = select i1 %start.gt.len39, i64 %s.read.len24, i64 15
@@ -3616,20 +3609,20 @@ choice.then:                                      ; preds = %and.904.then
   %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
   %str.view = call ptr @dva_arena_alloc(ptr %arena.cur, i64 16)
   store i64 %view.len50, ptr %str.view, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %str.view, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %str.view, i32 0, i32 1
   store ptr %view.data51, ptr %str.build.data.gep, align 8
   %call.res52 = call { i64, ptr } @"str::trim"(ptr %str.view)
   %call.res52.fca.0.extract = extractvalue { i64, ptr } %call.res52, 0
   store i64 %call.res52.fca.0.extract, ptr %ret.ub.salloc53, align 8
   %call.res52.fca.1.extract = extractvalue { i64, ptr } %call.res52, 1
-  %call.res52.fca.1.gep = getelementptr inbounds { i64, ptr }, ptr %ret.ub.salloc53, i32 0, i32 1
+  %call.res52.fca.1.gep = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.salloc53, i32 0, i32 1
   store ptr %call.res52.fca.1.extract, ptr %call.res52.fca.1.gep, align 8
   %call.res55 = call ptr @"str::to_int"(ptr %ret.ub.salloc53)
   %niche.ne.null = icmp ne ptr %call.res55, null
   br i1 %niche.ne.null, label %choice.then56, label %choice.exit
 
-choice.exit:                                      ; preds = %choice.then56, %choice.then, %and.904.then, %entry
-  %choice.res60 = phi i64 [ -1, %entry ], [ -1, %and.904.then ], [ %fld.load, %choice.then56 ], [ -1, %choice.then ]
+choice.exit:                                      ; preds = %choice.then56, %choice.then, %and.933.then, %entry
+  %choice.res60 = phi i64 [ -1, %entry ], [ -1, %and.933.then ], [ %fld.load, %choice.then56 ], [ -1, %choice.then ]
   ret i64 %choice.res60
 
 choice.then56:                                    ; preds = %choice.then
@@ -3637,13 +3630,13 @@ choice.then56:                                    ; preds = %choice.then
   br label %choice.exit
 }
 
-declare { i64, ptr } @"str::lower"(ptr) #3
+declare { i64, ptr } @"str::lower"(ptr) #0
 
-declare { i64, ptr } @"str::trim"(ptr) #3
+declare { i64, ptr } @"str::trim"(ptr) #0
 
-declare ptr @"str::to_int"(ptr) #3
+declare ptr @"str::to_int"(ptr) #0
 
-define { i64, ptr } @"lsp::read_exact_bytes"(i64 %0) #3 {
+define { i64, ptr } @"lsp::read_exact_bytes"(i64 %0) #0 {
 entry:
   %cmptmp = icmp sle i64 %0, 0
   br i1 %cmptmp, label %common.ret, label %choice.exit
@@ -3651,8 +3644,8 @@ entry:
 choice.exit:                                      ; preds = %entry
   %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
   %builder.new = call ptr @dva_arena_alloc(ptr %arena.cur, i64 24)
-  %b.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %builder.new, i32 0, i32 1
-  %b.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %builder.new, i32 0, i32 2
+  %b.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %builder.new, i32 0, i32 1
+  %b.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %builder.new, i32 0, i32 2
   %b.buf.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %0, i64 1)
   %sum = extractvalue { i64, i1 } %b.buf.len, 0
   %arena.cur3 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -3661,19 +3654,19 @@ choice.exit:                                      ; preds = %entry
   store i64 0, ptr %builder.new, align 8
   store ptr %b.buf, ptr %b.data.gep, align 8
   store i64 %0, ptr %b.cap.gep, align 8
-  br label %loop.header.905
+  br label %loop.header.934
 
 common.ret:                                       ; preds = %choice.exit25, %ret.niche.load33, %entry
   %common.ret.op = phi { i64, ptr } [ { i64 0, ptr @str.0 }, %entry ], [ %ret.niche.val35, %ret.niche.load33 ], [ zeroinitializer, %choice.exit25 ]
   ret { i64, ptr } %common.ret.op
 
-loop.header.905:                                  ; preds = %choice.exit19, %choice.exit
+loop.header.934:                                  ; preds = %choice.exit19, %choice.exit
   %"var.rem'.0" = phi i64 [ %0, %choice.exit ], [ %subtmp, %choice.exit19 ]
-  %loop.idx.905.0 = phi i64 [ 0, %choice.exit ], [ %loop.next, %choice.exit19 ]
+  %loop.idx.934.0 = phi i64 [ 0, %choice.exit ], [ %loop.next, %choice.exit19 ]
   %cmptmp6 = icmp sle i64 %"var.rem'.0", 0
   br i1 %cmptmp6, label %choice.else24, label %choice.exit8
 
-choice.exit8:                                     ; preds = %loop.header.905
+choice.exit8:                                     ; preds = %loop.header.934
   %cmptmp10 = icmp slt i64 %"var.rem'.0", 4096
   %"var.rem'.0." = select i1 %cmptmp10, i64 %"var.rem'.0", i64 4096
   %call.res = call i64 @"mem::write_tail"(ptr %builder.new, i64 %"var.rem'.0.", ptr @clo.const.20)
@@ -3682,14 +3675,14 @@ choice.exit8:                                     ; preds = %loop.header.905
 
 choice.exit19:                                    ; preds = %choice.exit8
   %subtmp = sub nsw i64 %"var.rem'.0", %call.res
-  %loop.next = add i64 %loop.idx.905.0, 1
-  br label %loop.header.905
+  %loop.next = add i64 %loop.idx.934.0, 1
+  br label %loop.header.934
 
-choice.else24:                                    ; preds = %loop.header.905
+choice.else24:                                    ; preds = %loop.header.934
   %b.freeze.len27 = load i64, ptr %builder.new, align 8
   %b.freeze.data28 = load ptr, ptr %b.data.gep, align 8
   %b.freeze.arena = load ptr, ptr @dva_active_arena_tls, align 8
-  %b.freeze.nc.gep = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 1
+  %b.freeze.nc.gep = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 1
   %b.freeze.nc = load i64, ptr %b.freeze.nc.gep, align 8
   %b.freeze.has.chunk = icmp sgt i64 %b.freeze.nc, 0
   br i1 %b.freeze.has.chunk, label %b.freeze.check, label %b.freeze.done
@@ -3701,10 +3694,10 @@ choice.exit25:                                    ; preds = %choice.exit8, %b.fr
 
 b.freeze.check:                                   ; preds = %choice.else24
   %b.freeze.last.idx = sub nuw nsw i64 %b.freeze.nc, 1
-  %b.freeze.chunks.gep = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 3
+  %b.freeze.chunks.gep = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 3
   %b.freeze.chunk.slot = getelementptr [16384 x ptr], ptr %b.freeze.chunks.gep, i64 0, i64 %b.freeze.last.idx
   %b.freeze.last.chunk = load ptr, ptr %b.freeze.chunk.slot, align 8
-  %b.freeze.off.gep = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 2
+  %b.freeze.off.gep = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 2
   %b.freeze.off = load i64, ptr %b.freeze.off.gep, align 8
   %b.freeze.bump = getelementptr i8, ptr %b.freeze.last.chunk, i64 %b.freeze.off
   %b.freeze.cap = load i64, ptr %b.freeze.arena, align 8
@@ -3732,7 +3725,7 @@ b.freeze.done:                                    ; preds = %b.freeze.copy, %b.f
   %str.tag.shift = shl i64 %str.tag.gen, 48
   %str.tagged.len = or i64 %b.freeze.len27, %str.tag.shift
   store i64 %str.tagged.len, ptr %builder.freeze, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %builder.freeze, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %builder.freeze, i32 0, i32 1
   store ptr %b.freeze.data30, ptr %str.build.data.gep, align 8
   store i64 0, ptr %builder.new, align 8
   store ptr null, ptr %b.data.gep, align 8
@@ -3744,7 +3737,7 @@ ret.niche.load33:                                 ; preds = %choice.exit25
   br label %common.ret
 }
 
-define internal i64 @"$anon_fn.109"(ptr %0, i64 %1) #3 {
+define internal i64 @"$anon_fn.109"(ptr %0, i64 %1) #0 {
 entry:
   %addr.ffi.int = ptrtoint ptr %0 to i64
   %addr.ffi.masked = and i64 %addr.ffi.int, 281474976710655
@@ -3753,36 +3746,36 @@ entry:
   ret i64 %call.res
 }
 
-declare i64 @"mem::write_tail"(ptr, i64, ptr) #3
+declare i64 @"mem::write_tail"(ptr, i64, ptr) #0
 
-define { i64, ptr } @"lsp::read_rpc_message"() #3 {
+define { i64, ptr } @"lsp::read_rpc_message"() #0 {
 entry:
-  br label %loop.header.906
+  br label %loop.header.935
 
-loop.header.906:                                  ; preds = %choice.exit7, %entry
-  %loop.idx.906.0 = phi i64 [ 0, %entry ], [ %loop.next, %choice.exit7 ]
+loop.header.935:                                  ; preds = %choice.exit7, %entry
+  %loop.idx.935.0 = phi i64 [ 0, %entry ], [ %loop.next, %choice.exit7 ]
   %"var.content_len'.0" = phi i64 [ -1, %entry ], [ %"var.content_len'.1", %choice.exit7 ]
   %call.res = call { i64, ptr } @"lsp::read_header_line"()
   %ret.niche.data = extractvalue { i64, ptr } %call.res, 1
   %ret.niche.ok = icmp ne ptr %ret.niche.data, null
   br i1 %ret.niche.ok, label %ret.niche.alloc, label %ret.niche.done
 
-loop.exit.906:                                    ; preds = %choice.then5, %ret.niche.done
+loop.exit.935:                                    ; preds = %choice.then5, %ret.niche.done
   %"var.eof'.0" = phi i1 [ true, %ret.niche.done ], [ false, %choice.then5 ]
   %cmptmp21 = icmp slt i64 %"var.content_len'.0", 0
-  %or.907.phi = select i1 %"var.eof'.0", i1 %"var.eof'.0", i1 %cmptmp21
-  br i1 %or.907.phi, label %choice.exit24, label %choice.else23
+  %or.936.phi = select i1 %"var.eof'.0", i1 %"var.eof'.0", i1 %cmptmp21
+  br i1 %or.936.phi, label %choice.exit24, label %choice.else23
 
-ret.niche.alloc:                                  ; preds = %loop.header.906
+ret.niche.alloc:                                  ; preds = %loop.header.935
   %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
   %ret.niche.buf = call ptr @dva_arena_alloc(ptr %arena.cur, i64 16)
   store { i64, ptr } %call.res, ptr %ret.niche.buf, align 8
   br label %ret.niche.done
 
-ret.niche.done:                                   ; preds = %ret.niche.alloc, %loop.header.906
-  %ret.niche.ptr = phi ptr [ %ret.niche.buf, %ret.niche.alloc ], [ null, %loop.header.906 ]
+ret.niche.done:                                   ; preds = %ret.niche.alloc, %loop.header.935
+  %ret.niche.ptr = phi ptr [ %ret.niche.buf, %ret.niche.alloc ], [ null, %loop.header.935 ]
   %niche.ne.null = icmp ne ptr %ret.niche.ptr, null
-  br i1 %niche.ne.null, label %choice.then, label %loop.exit.906
+  br i1 %niche.ne.null, label %choice.then, label %loop.exit.935
 
 choice.then:                                      ; preds = %ret.niche.done
   %str.len.query3 = load i64, ptr %ret.niche.ptr, align 8
@@ -3804,7 +3797,7 @@ tag.slow_check:                                   ; preds = %choice.then
 
 choice.then5:                                     ; preds = %str_ok
   %cmptmp9 = icmp sge i64 %"var.content_len'.0", 0
-  br i1 %cmptmp9, label %loop.exit.906, label %choice.exit7
+  br i1 %cmptmp9, label %loop.exit.935, label %choice.exit7
 
 choice.else6:                                     ; preds = %str_ok
   %call.res13 = call i64 @"lsp::parse_content_length"(ptr %ret.niche.ptr)
@@ -3814,17 +3807,17 @@ choice.else6:                                     ; preds = %str_ok
 
 choice.exit7:                                     ; preds = %choice.then5, %choice.else6
   %"var.content_len'.1" = phi i64 [ %spec.select, %choice.else6 ], [ %"var.content_len'.0", %choice.then5 ]
-  %loop.next = add i64 %loop.idx.906.0, 1
-  br label %loop.header.906
+  %loop.next = add i64 %loop.idx.935.0, 1
+  br label %loop.header.935
 
-choice.else23:                                    ; preds = %loop.exit.906
+choice.else23:                                    ; preds = %loop.exit.935
   %call.res26 = call { i64, ptr } @"lsp::read_exact_bytes"(i64 %"var.content_len'.0")
   %ret.niche.data27 = extractvalue { i64, ptr } %call.res26, 1
   %ret.niche.ok28 = icmp ne ptr %ret.niche.data27, null
   br i1 %ret.niche.ok28, label %ret.niche.alloc29, label %choice.exit24
 
-choice.exit24:                                    ; preds = %choice.else23, %ret.niche.alloc29, %loop.exit.906
-  %choice.res = phi ptr [ null, %loop.exit.906 ], [ %ret.niche.buf32, %ret.niche.alloc29 ], [ null, %choice.else23 ]
+choice.exit24:                                    ; preds = %choice.else23, %ret.niche.alloc29, %loop.exit.935
+  %choice.res = phi ptr [ null, %loop.exit.935 ], [ %ret.niche.buf32, %ret.niche.alloc29 ], [ null, %choice.else23 ]
   %ret.niche.nn = icmp ne ptr %choice.res, null
   br i1 %ret.niche.nn, label %ret.niche.load, label %ret.niche.merge
 
@@ -3843,8 +3836,9 @@ ret.niche.merge:                                  ; preds = %ret.niche.load, %ch
   ret { i64, ptr } %ret.niche.pack
 }
 
-define void @"lsp::send_rpc_payload"(ptr %0) #3 {
+define void @"lsp::send_rpc_payload"(ptr %0) #0 {
 entry:
+  %cstr.sbuf.0 = alloca [4096 x i8], align 1
   %cat.ibuf = alloca [24 x i8], align 1
   %str.len.query1 = load i64, ptr %0, align 8
   %str.len.query2 = and i64 %str.len.query1, 281474976710655
@@ -3888,7 +3882,7 @@ concat.tot.len13:                                 ; preds = %cat.sum.len8
   %concat.lhs21 = and i64 %sum6, 281474976710655
   %concat.rhs24 = load i64, ptr %0, align 8
   %concat.rhs25 = and i64 %concat.rhs24, 281474976710655
-  %concat.rhs26 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %concat.rhs26 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %concat.rhs27 = load ptr, ptr %concat.rhs26, align 8
   %concat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %concat.lhs21, i64 %concat.rhs25)
   %sum28 = extractvalue { i64, i1 } %concat.sum.len, 0
@@ -3902,22 +3896,22 @@ concat.tot.len13:                                 ; preds = %cat.sum.len8
   %concat.nul41 = getelementptr i8, ptr %concat.buf40, i64 %sum28
   store i8 0, ptr %concat.nul41, align 1
   %str.len.query48 = and i64 %sum28, 281474976710655
-  br label %loop.header.908
+  br label %loop.header.937
 
 str_overflow_abort14:                             ; preds = %cat.sum.len8
   call void @dva_abort_str_overflow_msg()
   unreachable
 
-loop.header.908:                                  ; preds = %choice.exit80, %concat.tot.len13
+loop.header.937:                                  ; preds = %choice.exit80, %concat.tot.len13
   %"var.off'.0" = phi i64 [ 0, %concat.tot.len13 ], [ %addtmp, %choice.exit80 ]
-  %loop.idx.908.0 = phi i64 [ 0, %concat.tot.len13 ], [ %loop.next, %choice.exit80 ]
+  %loop.idx.937.0 = phi i64 [ 0, %concat.tot.len13 ], [ %loop.next, %choice.exit80 ]
   %cmptmp = icmp sge i64 %"var.off'.0", %str.len.query48
-  br i1 %cmptmp, label %loop.exit.908, label %choice.exit
+  br i1 %cmptmp, label %loop.exit.937, label %choice.exit
 
-loop.exit.908:                                    ; preds = %nulmerge, %loop.header.908
+loop.exit.937:                                    ; preds = %nulmerge, %loop.header.937
   ret void
 
-choice.exit:                                      ; preds = %loop.header.908
+choice.exit:                                      ; preds = %loop.header.937
   %start.is_neg = icmp slt i64 %"var.off'.0", 0
   %rel.start = add i64 %str.len.query48, %"var.off'.0"
   %norm.start = select i1 %start.is_neg, i64 %rel.start, i64 %"var.off'.0"
@@ -3932,7 +3926,7 @@ choice.exit:                                      ; preds = %loop.header.908
   %arena.cur57 = load ptr, ptr @dva_active_arena_tls, align 8
   %str.view = call ptr @dva_arena_alloc(ptr %arena.cur57, i64 16)
   store i64 %view.len, ptr %str.view, align 8
-  %str.build.data.gep59 = getelementptr inbounds { i64, ptr }, ptr %str.view, i32 0, i32 1
+  %str.build.data.gep59 = getelementptr inbounds nuw { i64, ptr }, ptr %str.view, i32 0, i32 1
   store ptr %view.data, ptr %str.build.data.gep59, align 8
   %arg.str.ptr63 = load i64, ptr %str.view, align 8
   %arg.str.ptr64 = and i64 %arg.str.ptr63, 281474976710655
@@ -3942,55 +3936,63 @@ choice.exit:                                      ; preds = %loop.header.908
   br i1 %nulcheck, label %nulmerge, label %nulcopy
 
 nulcopy:                                          ; preds = %choice.exit
+  %nulcopy.fits = icmp ult i64 %arg.str.ptr64, 4096
+  br i1 %nulcopy.fits, label %nulcopy.do, label %nulcopy.arena
+
+nulcopy.arena:                                    ; preds = %nulcopy
   %nulcopy.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %arg.str.ptr64, i64 1)
   %sum66 = extractvalue { i64, i1 } %nulcopy.len, 0
   %arena.cur71 = load ptr, ptr @dva_active_arena_tls, align 8
   %nulcopy.buf = call ptr @dva_arena_alloc(ptr %arena.cur71, i64 %sum66)
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %nulcopy.buf, ptr align 1 %view.data, i64 %arg.str.ptr64, i1 false)
-  %nulcopy.nul = getelementptr i8, ptr %nulcopy.buf, i64 %arg.str.ptr64
+  br label %nulcopy.do
+
+nulcopy.do:                                       ; preds = %nulcopy, %nulcopy.arena
+  %nulcopy.ptr = phi ptr [ %nulcopy.buf, %nulcopy.arena ], [ %cstr.sbuf.0, %nulcopy ]
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %nulcopy.ptr, ptr align 1 %view.data, i64 %arg.str.ptr64, i1 false)
+  %nulcopy.nul = getelementptr i8, ptr %nulcopy.ptr, i64 %arg.str.ptr64
   store i8 0, ptr %nulcopy.nul, align 1
   br label %nulmerge
 
-nulmerge:                                         ; preds = %choice.exit, %nulcopy
-  %arg.str.ptr72 = phi ptr [ %nulcopy.buf, %nulcopy ], [ %view.data, %choice.exit ]
+nulmerge:                                         ; preds = %choice.exit, %nulcopy.do
+  %arg.str.ptr72 = phi ptr [ %nulcopy.ptr, %nulcopy.do ], [ %view.data, %choice.exit ]
   %str.len.query75 = load i64, ptr %str.view, align 8
   %str.len.query76 = and i64 %str.len.query75, 281474976710655
   %call.res = call i64 @write(i32 1, ptr %arg.str.ptr72, i64 %str.len.query76)
   %cmptmp78 = icmp sle i64 %call.res, 0
-  br i1 %cmptmp78, label %loop.exit.908, label %choice.exit80
+  br i1 %cmptmp78, label %loop.exit.937, label %choice.exit80
 
 choice.exit80:                                    ; preds = %nulmerge
   %addtmp = add i64 %"var.off'.0", %call.res
-  %loop.next = add i64 %loop.idx.908.0, 1
-  br label %loop.header.908
+  %loop.next = add i64 %loop.idx.937.0, 1
+  br label %loop.header.937
 }
 
-define i64 @"lsp::hex_val"(i64 %0) #3 {
+define i64 @"lsp::hex_val"(i64 %0) #0 {
 entry:
   %cmptmp15 = icmp sge i64 %0, 65
   %cmptmp16 = icmp sle i64 %0, 70
-  %and.911.phi = select i1 %cmptmp15, i1 %cmptmp16, i1 false
+  %and.940.phi = select i1 %cmptmp15, i1 %cmptmp16, i1 false
   %subtmp18 = sub i64 %0, 65
   %addtmp19 = add i64 %subtmp18, 10
-  %choice.res = select i1 %and.911.phi, i64 %addtmp19, i64 -1
+  %choice.res = select i1 %and.940.phi, i64 %addtmp19, i64 -1
   ret i64 %choice.res
 }
 
-define { i64, ptr } @"lsp::uri_to_path"(ptr %0) #3 {
+define { i64, ptr } @"lsp::uri_to_path"(ptr %0) #0 {
 entry:
   %str.len.query1 = load i64, ptr %0, align 8
   %str.len.query2 = and i64 %str.len.query1, 281474976710655
   %cmptmp = icmp sge i64 %str.len.query2, 7
-  br i1 %cmptmp, label %and.912.then, label %choice.exit
+  br i1 %cmptmp, label %and.941.then, label %choice.exit
 
-and.912.then:                                     ; preds = %entry
-  %s.read.data = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+and.941.then:                                     ; preds = %entry
+  %s.read.data = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %s.read.data10 = load ptr, ptr %s.read.data, align 8
   %eq.memcmp = call i32 @memcmp(ptr %s.read.data10, ptr @str.16, i64 7)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
   br i1 %eq.cmp.zero, label %choice.then, label %choice.exit
 
-choice.then:                                      ; preds = %and.912.then
+choice.then:                                      ; preds = %and.941.then
   %s.read.len22 = load i64, ptr %0, align 8
   %s.read.len23 = and i64 %s.read.len22, 281474976710655
   %s.read.data25 = load ptr, ptr %s.read.data, align 8
@@ -4003,12 +4005,12 @@ choice.then:                                      ; preds = %and.912.then
   %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
   %str.view = call ptr @dva_arena_alloc(ptr %arena.cur, i64 16)
   store i64 %view.len49, ptr %str.view, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %str.view, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %str.view, i32 0, i32 1
   store ptr %view.data50, ptr %str.build.data.gep, align 8
   br label %choice.exit
 
-choice.exit:                                      ; preds = %and.912.then, %entry, %choice.then
-  %choice.res = phi ptr [ %str.view, %choice.then ], [ %0, %entry ], [ %0, %and.912.then ]
+choice.exit:                                      ; preds = %and.941.then, %entry, %choice.then
+  %choice.res = phi ptr [ %str.view, %choice.then ], [ %0, %entry ], [ %0, %and.941.then ]
   %str.len.query54 = load i64, ptr %choice.res, align 8
   %str.len.query55 = and i64 %str.len.query54, 281474976710655
   %b.buf.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %str.len.query55, i64 1)
@@ -4018,26 +4020,26 @@ choice.exit:                                      ; preds = %and.912.then, %entr
   store i8 0, ptr %b.buf, align 1
   %str.len.query60 = load i64, ptr %choice.res, align 8
   %str.len.query61 = and i64 %str.len.query60, 281474976710655
-  br label %loop.header.913
+  br label %loop.header.942
 
-loop.header.913:                                  ; preds = %choice.exit82, %choice.exit
+loop.header.942:                                  ; preds = %choice.exit82, %choice.exit
   %builder.new.salloc.sroa.24.0 = phi i64 [ %str.len.query55, %choice.exit ], [ %builder.new.salloc.sroa.24.1, %choice.exit82 ]
   %builder.new.salloc.sroa.12.0 = phi ptr [ %b.buf, %choice.exit ], [ %builder.new.salloc.sroa.12.1, %choice.exit82 ]
   %builder.new.salloc.sroa.0.0 = phi i64 [ 0, %choice.exit ], [ %builder.new.salloc.sroa.0.1, %choice.exit82 ]
   %"var.i'.0" = phi i64 [ 0, %choice.exit ], [ %"var.i'.1", %choice.exit82 ]
-  %loop.idx.913.0 = phi i64 [ 0, %choice.exit ], [ %loop.next, %choice.exit82 ]
+  %loop.idx.942.0 = phi i64 [ 0, %choice.exit ], [ %loop.next, %choice.exit82 ]
   %cmptmp64 = icmp sge i64 %"var.i'.0", %str.len.query61
   br i1 %cmptmp64, label %choice.then65, label %choice.exit66
 
-choice.then65:                                    ; preds = %loop.header.913
+choice.then65:                                    ; preds = %loop.header.942
   %ret.pack.fca.0.insert = insertvalue { i64, ptr } poison, i64 %builder.new.salloc.sroa.0.0, 0
   %ret.pack.fca.1.insert = insertvalue { i64, ptr } %ret.pack.fca.0.insert, ptr %builder.new.salloc.sroa.12.0, 1
   ret { i64, ptr } %ret.pack.fca.1.insert
 
-choice.exit66:                                    ; preds = %loop.header.913
+choice.exit66:                                    ; preds = %loop.header.942
   %s.read.len69 = load i64, ptr %choice.res, align 8
   %s.read.len70 = and i64 %s.read.len69, 281474976710655
-  %s.read.data71 = getelementptr inbounds { i64, ptr }, ptr %choice.res, i32 0, i32 1
+  %s.read.data71 = getelementptr inbounds nuw { i64, ptr }, ptr %choice.res, i32 0, i32 1
   %s.read.data72 = load ptr, ptr %s.read.data71, align 8
   %idx.oob = icmp uge i64 %"var.i'.0", %s.read.len70
   br i1 %idx.oob, label %idx_oob, label %idx_ok
@@ -4049,8 +4051,8 @@ idx_ok:                                           ; preds = %choice.exit66
   %cmptmp76 = icmp eq i64 %s.byte.val, 37
   %addtmp = add nuw nsw i64 %"var.i'.0", 2
   %cmptmp79 = icmp slt i64 %addtmp, %str.len.query61
-  %and.914.phi = select i1 %cmptmp76, i1 %cmptmp79, i1 false
-  br i1 %and.914.phi, label %choice.then80, label %b.byte_ok187
+  %and.943.phi = select i1 %cmptmp76, i1 %cmptmp79, i1 false
+  br i1 %and.943.phi, label %choice.then80, label %b.byte_ok187
 
 idx_oob:                                          ; preds = %choice.exit66
   call void @dva_abort_str_oob_msg()
@@ -4066,8 +4068,8 @@ choice.exit82:                                    ; preds = %b.push_done, %b.pus
   %builder.new.salloc.sroa.12.1 = phi ptr [ %builder.new.salloc.sroa.12.5, %b.push_done200 ], [ %builder.new.salloc.sroa.12.3, %b.push_done ], [ %builder.new.salloc.sroa.12.4, %b.push_done157 ]
   %builder.new.salloc.sroa.0.1 = phi i64 [ %b.next.len220, %b.push_done200 ], [ %b.next.len, %b.push_done ], [ %b.next.len177, %b.push_done157 ]
   %"var.i'.1" = phi i64 [ %addtmp224, %b.push_done200 ], [ %addtmp138, %b.push_done ], [ %addtmp90, %b.push_done157 ]
-  %loop.next = add i64 %loop.idx.913.0, 1
-  br label %loop.header.913
+  %loop.next = add i64 %loop.idx.942.0, 1
+  br label %loop.header.942
 
 idx_ok92:                                         ; preds = %choice.then80
   %s.byte.gep95 = getelementptr i8, ptr %s.read.data72, i64 %addtmp90
@@ -4091,8 +4093,8 @@ idx_ok107:                                        ; preds = %idx_ok92
   %call.res113 = call i64 @"lsp::hex_val"(i64 %s.byte.val112)
   %cmptmp115 = icmp sge i64 %call.res, 0
   %cmptmp117 = icmp sge i64 %call.res113, 0
-  %and.915.phi = select i1 %cmptmp115, i1 %cmptmp117, i1 false
-  br i1 %and.915.phi, label %choice.then118, label %b.byte_ok144
+  %and.944.phi = select i1 %cmptmp115, i1 %cmptmp117, i1 false
+  br i1 %and.944.phi, label %choice.then118, label %b.byte_ok144
 
 idx_oob108:                                       ; preds = %idx_ok92
   call void @dva_abort_str_oob_msg()
@@ -4107,7 +4109,7 @@ choice.then118:                                   ; preds = %idx_ok107
   br i1 %b.byte.range, label %b.byte_ok, label %b.byte_err
 
 b.byte_ok:                                        ; preds = %choice.then118
-  %b.byte.i8 = trunc i64 %addtmp123 to i8
+  %b.byte.i8 = trunc nuw i64 %addtmp123 to i8
   %b.needs.grow = icmp eq i64 %builder.new.salloc.sroa.0.0, %builder.new.salloc.sroa.24.0
   br i1 %b.needs.grow, label %b.grow, label %b.push_done
 
@@ -4219,26 +4221,26 @@ str_overflow_abort208:                            ; preds = %b.grow198
   unreachable
 }
 
-define { i64, ptr } @"lsp::path_to_uri"(ptr %0) #3 {
+define { i64, ptr } @"lsp::path_to_uri"(ptr %0) #0 {
 entry:
-  %concat.str = alloca { i64, ptr }, align 8
+  %concat.str.sroa.0 = alloca i64, align 8
+  %concat.str.sroa.2 = alloca ptr, align 8
   %str.len.query1 = load i64, ptr %0, align 8
   %str.len.query2 = and i64 %str.len.query1, 281474976710655
   %cmptmp = icmp sge i64 %str.len.query2, 7
-  br i1 %cmptmp, label %and.916.then, label %choice.else
+  %choice.res.sroa.gep23 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
+  br i1 %cmptmp, label %and.945.then, label %choice.else
 
-and.916.then:                                     ; preds = %entry
-  %s.read.data = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
-  %s.read.data6 = load ptr, ptr %s.read.data, align 8
+and.945.then:                                     ; preds = %entry
+  %s.read.data6 = load ptr, ptr %choice.res.sroa.gep23, align 8
   %eq.memcmp = call i32 @memcmp(ptr %s.read.data6, ptr @str.16, i64 7)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
   br i1 %eq.cmp.zero, label %choice.exit, label %choice.else
 
-choice.else:                                      ; preds = %entry, %and.916.then
+choice.else:                                      ; preds = %entry, %and.945.then
   %concat.rhs13 = load i64, ptr %0, align 8
   %concat.rhs14 = and i64 %concat.rhs13, 281474976710655
-  %concat.rhs15 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
-  %concat.rhs16 = load ptr, ptr %concat.rhs15, align 8
+  %concat.rhs16 = load ptr, ptr %choice.res.sroa.gep23, align 8
   %concat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 7, i64 %concat.rhs14)
   %sum = extractvalue { i64, i1 } %concat.sum.len, 0
   %concat.tot.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum, i64 1)
@@ -4250,22 +4252,21 @@ choice.else:                                      ; preds = %entry, %and.916.the
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.mid, ptr align 1 %concat.rhs16, i64 %concat.rhs14, i1 false)
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum
   store i8 0, ptr %concat.nul, align 1
-  store i64 %sum, ptr %concat.str, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
-  store ptr %concat.buf, ptr %str.build.data.gep, align 8
+  store i64 %sum, ptr %concat.str.sroa.0, align 8
+  store ptr %concat.buf, ptr %concat.str.sroa.2, align 8
   br label %choice.exit
 
-choice.exit:                                      ; preds = %and.916.then, %choice.else
-  %choice.res = phi ptr [ %concat.str, %choice.else ], [ %0, %and.916.then ]
+choice.exit:                                      ; preds = %and.945.then, %choice.else
+  %choice.res.sroa.phi = phi ptr [ %concat.str.sroa.2, %choice.else ], [ %choice.res.sroa.gep23, %and.945.then ]
+  %choice.res = phi ptr [ %concat.str.sroa.0, %choice.else ], [ %0, %and.945.then ]
   %ret.pack.fca.0.load = load i64, ptr %choice.res, align 8
   %ret.pack.fca.0.insert = insertvalue { i64, ptr } poison, i64 %ret.pack.fca.0.load, 0
-  %ret.pack.fca.1.gep = getelementptr inbounds { i64, ptr }, ptr %choice.res, i32 0, i32 1
-  %ret.pack.fca.1.load = load ptr, ptr %ret.pack.fca.1.gep, align 8
+  %ret.pack.fca.1.load = load ptr, ptr %choice.res.sroa.phi, align 8
   %ret.pack.fca.1.insert = insertvalue { i64, ptr } %ret.pack.fca.0.insert, ptr %ret.pack.fca.1.load, 1
   ret { i64, ptr } %ret.pack.fca.1.insert
 }
 
-define { i64, ptr } @"lsp::format_value_type"(ptr %0) #3 {
+define { i64, ptr } @"lsp::format_value_type"(ptr %0) #0 {
 entry:
   %tag.id = load i64, ptr %0, align 8
   switch i64 %tag.id, label %choice.next92 [
@@ -4357,17 +4358,15 @@ choice.next92:                                    ; preds = %entry
   br label %choice.exit
 }
 
-define { i64, ptr } @"lsp::format_type_info"(ptr %0) #3 {
+define { i64, ptr } @"lsp::format_type_info"(ptr %0) #0 {
 entry:
   %concat.str1840 = alloca { i64, ptr }, align 8
   %cat.ibuf = alloca [24 x i8], align 1
   %builder.freeze1777 = alloca { i64, ptr }, align 8
   %concat.str1185 = alloca { i64, ptr }, align 8
-  %ret.ub.salloc1144.sroa.0 = alloca i64, align 8
-  %ret.ub.salloc1144.sroa.2 = alloca ptr, align 8
+  %ret.ub.salloc1144 = alloca { i64, ptr }, align 8
   %concat.str1096 = alloca { i64, ptr }, align 8
-  %ret.ub.salloc1033.sroa.0 = alloca i64, align 8
-  %ret.ub.salloc1033.sroa.2 = alloca ptr, align 8
+  %ret.ub.salloc1033 = alloca { i64, ptr }, align 8
   %builder.freeze988 = alloca { i64, ptr }, align 8
   %concat.str552 = alloca { i64, ptr }, align 8
   %ret.ub.salloc493 = alloca { i64, ptr }, align 8
@@ -4394,32 +4393,32 @@ choice.exit:                                      ; preds = %entry, %a.rd.ok, %a
   %choice.res1843 = phi ptr [ %ret.ub.salloc, %choice.case ], [ %payload.ptr8, %choice.case2 ], [ %concat.str401, %choice.case361 ], [ %concat.str552, %choice.exit461 ], [ %builder.freeze988, %b.freeze.done967 ], [ %concat.str1096, %choice.exit1048 ], [ %concat.str1185, %choice.exit1138 ], [ %builder.freeze1777, %b.freeze.done1756 ], [ %concat.str1840, %concat.tot.len1828 ], [ %builder.freeze, %b.freeze.done ], [ %concat.str, %a.rd.ok ], [ @str.37.struct, %a.after ], [ @str.7.struct, %entry ]
   %ret.pack.fca.0.load = load i64, ptr %choice.res1843, align 8
   %ret.pack.fca.0.insert = insertvalue { i64, ptr } poison, i64 %ret.pack.fca.0.load, 0
-  %ret.pack.fca.1.gep = getelementptr inbounds { i64, ptr }, ptr %choice.res1843, i32 0, i32 1
+  %ret.pack.fca.1.gep = getelementptr inbounds nuw { i64, ptr }, ptr %choice.res1843, i32 0, i32 1
   %ret.pack.fca.1.load = load ptr, ptr %ret.pack.fca.1.gep, align 8
   %ret.pack.fca.1.insert = insertvalue { i64, ptr } %ret.pack.fca.0.insert, ptr %ret.pack.fca.1.load, 1
   ret { i64, ptr } %ret.pack.fca.1.insert
 
 choice.case:                                      ; preds = %entry
-  %pay.gep = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %pay.gep = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %payload.ptr = load ptr, ptr %pay.gep, align 8
   %call.res = call { i64, ptr } @"lsp::format_value_type"(ptr %payload.ptr)
   %call.res.fca.0.extract = extractvalue { i64, ptr } %call.res, 0
   store i64 %call.res.fca.0.extract, ptr %ret.ub.salloc, align 8
   %call.res.fca.1.extract = extractvalue { i64, ptr } %call.res, 1
-  %call.res.fca.1.gep = getelementptr inbounds { i64, ptr }, ptr %ret.ub.salloc, i32 0, i32 1
+  %call.res.fca.1.gep = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.salloc, i32 0, i32 1
   store ptr %call.res.fca.1.extract, ptr %call.res.fca.1.gep, align 8
   br label %choice.exit
 
 choice.case2:                                     ; preds = %entry
-  %pay.gep7 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %pay.gep7 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %payload.ptr8 = load ptr, ptr %pay.gep7, align 8
   br label %choice.exit
 
 choice.case11:                                    ; preds = %entry
-  %pay.gep16 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %pay.gep16 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %payload.ptr17 = load ptr, ptr %pay.gep16, align 8
   %fld.load = load ptr, ptr %payload.ptr17, align 8
-  %fld.gep21 = getelementptr inbounds { ptr, i1, i1, ptr, i64, i1 }, ptr %payload.ptr17, i32 0, i32 1
+  %fld.gep21 = getelementptr inbounds nuw { ptr, i1, i1, ptr, i64, i1 }, ptr %payload.ptr17, i32 0, i32 1
   %fld.load22 = load i1, ptr %fld.gep21, align 1
   br i1 %fld.load22, label %choice.then, label %choice.else
 
@@ -4430,8 +4429,8 @@ choice.then:                                      ; preds = %choice.case11
 choice.else:                                      ; preds = %choice.case11
   %arena.cur88 = load ptr, ptr @dva_active_arena_tls, align 8
   %builder.new = call ptr @dva_arena_alloc(ptr %arena.cur88, i64 24)
-  %b.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %builder.new, i32 0, i32 1
-  %b.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %builder.new, i32 0, i32 2
+  %b.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %builder.new, i32 0, i32 1
+  %b.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %builder.new, i32 0, i32 2
   %arena.cur94 = load ptr, ptr @dva_active_arena_tls, align 8
   %b.buf = call ptr @dva_arena_alloc(ptr %arena.cur94, i64 65)
   store i8 0, ptr %b.buf, align 1
@@ -4450,9 +4449,9 @@ a.create:                                         ; preds = %choice.then
   %arena.cur27 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur27, i64 128)
   store i64 0, ptr %a.create26, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create26, i32 0, i32 1
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create26, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create26, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create26, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
   br label %a.after
 
@@ -4463,11 +4462,11 @@ a.after:                                          ; preds = %a.create, %choice.t
   br i1 %cmptmp, label %a.rd.ok, label %choice.exit
 
 a.rd.ok:                                          ; preds = %a.after
-  %a.rd.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.fs.0, i32 0, i32 1
+  %a.rd.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.fs.0, i32 0, i32 1
   %a.rd.data46 = load ptr, ptr %a.rd.data, align 8
   %a.rd.elem = load i64, ptr %a.rd.data46, align 8
   %pay.ptr = inttoptr i64 %a.rd.elem to ptr
-  %fld.gep71 = getelementptr inbounds { ptr, ptr, ptr, i1, ptr }, ptr %pay.ptr, i32 0, i32 2
+  %fld.gep71 = getelementptr inbounds nuw { ptr, ptr, ptr, i1, ptr }, ptr %pay.ptr, i32 0, i32 2
   %fld.load72 = load ptr, ptr %fld.gep71, align 8
   %call.res73 = call { i64, ptr } @"lsp::format_type_info"(ptr %fld.load72)
   %call.res73.fca.0.extract = extractvalue { i64, ptr } %call.res73, 0
@@ -4485,7 +4484,7 @@ a.rd.ok:                                          ; preds = %a.after
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum
   store i8 0, ptr %concat.nul, align 1
   store i64 %sum, ptr %concat.str, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   br label %choice.exit
 
@@ -4528,46 +4527,46 @@ a.create116:                                      ; preds = %b.grow_done
   %arena.cur120 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf121 = call ptr @dva_arena_alloc(ptr %arena.cur120, i64 128)
   store i64 0, ptr %a.create119, align 8
-  %a.data.gep123 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create119, i32 0, i32 1
+  %a.data.gep123 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create119, i32 0, i32 1
   store ptr %a.buf121, ptr %a.data.gep123, align 8
-  %a.cap.gep124 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create119, i32 0, i32 2
+  %a.cap.gep124 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create119, i32 0, i32 2
   store i64 16, ptr %a.cap.gep124, align 8
   br label %a.after117
 
 a.after117:                                       ; preds = %a.create116, %b.grow_done
   %var.fs.2 = phi ptr [ %a.create119, %a.create116 ], [ %fld.load, %b.grow_done ]
   %arr.cycle.len126 = load i64, ptr %var.fs.2, align 8
-  %arr.cycle.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.fs.2, i32 0, i32 1
+  %arr.cycle.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.fs.2, i32 0, i32 1
   %arr.cycle.data127 = load ptr, ptr %arr.cycle.data, align 8
-  br label %loop.header.919
+  br label %loop.header.948
 
-loop.header.919:                                  ; preds = %b.grow_done284, %a.after117
-  %loop.idx.919.0 = phi i64 [ 0, %a.after117 ], [ %loop.next, %b.grow_done284 ]
-  %loop.cond = icmp slt i64 %loop.idx.919.0, %arr.cycle.len126
-  br i1 %loop.cond, label %loop.body.919, label %loop.exit.919
+loop.header.948:                                  ; preds = %b.grow_done284, %a.after117
+  %loop.idx.948.0 = phi i64 [ 0, %a.after117 ], [ %loop.next, %b.grow_done284 ]
+  %loop.cond = icmp slt i64 %loop.idx.948.0, %arr.cycle.len126
+  br i1 %loop.cond, label %loop.body.948, label %loop.exit.948
 
-loop.body.919:                                    ; preds = %loop.header.919
-  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data127, i64 %loop.idx.919.0
+loop.body.948:                                    ; preds = %loop.header.948
+  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data127, i64 %loop.idx.948.0
   %arr.elem.raw = load i64, ptr %arr.elem.gep, align 8
   %slot.i2p = inttoptr i64 %arr.elem.raw to ptr
-  %cmptmp130 = icmp sgt i64 %loop.idx.919.0, 0
+  %cmptmp130 = icmp sgt i64 %loop.idx.948.0, 0
   br i1 %cmptmp130, label %choice.then131, label %choice.exit132
 
-loop.exit.919:                                    ; preds = %loop.header.919
+loop.exit.948:                                    ; preds = %loop.header.948
   %b.app.cur.len315 = load i64, ptr %builder.new, align 8
   %b.app.new.len316 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %b.app.cur.len315, i64 1)
   %sum317 = extractvalue { i64, i1 } %b.app.new.len316, 0
   %ovf318 = extractvalue { i64, i1 } %b.app.new.len316, 1
   br i1 %ovf318, label %str_overflow_abort320, label %b.app.new.len319
 
-choice.then131:                                   ; preds = %loop.body.919
+choice.then131:                                   ; preds = %loop.body.948
   %b.app.cur.len138 = load i64, ptr %builder.new, align 8
   %b.app.new.len139 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %b.app.cur.len138, i64 2)
   %sum140 = extractvalue { i64, i1 } %b.app.new.len139, 0
   %ovf141 = extractvalue { i64, i1 } %b.app.new.len139, 1
   br i1 %ovf141, label %str_overflow_abort143, label %b.app.new.len142
 
-choice.exit132:                                   ; preds = %b.grow_done150, %loop.body.919
+choice.exit132:                                   ; preds = %b.grow_done150, %loop.body.948
   %fld.load178 = load ptr, ptr %slot.i2p, align 8
   %eq.lhs.len179 = load i64, ptr %fld.load178, align 8
   %eq.lhs.len180 = and i64 %eq.lhs.len179, 281474976710655
@@ -4619,7 +4618,7 @@ str_overflow_abort164:                            ; preds = %b.grow2148
   unreachable
 
 str.eq.then:                                      ; preds = %choice.exit132
-  %eq.lhs.data = getelementptr inbounds { i64, ptr }, ptr %fld.load178, i32 0, i32 1
+  %eq.lhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load178, i32 0, i32 1
   %eq.lhs.data182 = load ptr, ptr %eq.lhs.data, align 8
   %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data182, ptr @str.0, i64 0)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
@@ -4642,7 +4641,7 @@ choice.then183:                                   ; preds = %str.eq.merge
   br i1 %ovf196, label %str_overflow_abort198, label %b.rec.new.len197
 
 choice.exit184:                                   ; preds = %b.grow_done205, %str.eq.merge
-  %fld.gep233 = getelementptr inbounds { ptr, ptr, ptr, i1, ptr }, ptr %slot.i2p, i32 0, i32 2
+  %fld.gep233 = getelementptr inbounds nuw { ptr, ptr, ptr, i1, ptr }, ptr %slot.i2p, i32 0, i32 2
   %fld.load234 = load ptr, ptr %fld.gep233, align 8
   %call.res235 = call { i64, ptr } @"lsp::format_type_info"(ptr %fld.load234)
   %arena.cur236 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -4677,7 +4676,7 @@ b.grow2203:                                       ; preds = %b.rec.new.len197
 b.grow_done205:                                   ; preds = %b.rec.new.len197, %b.new.buf.len2218
   %b.rec.data226 = load ptr, ptr %b.data.gep, align 8
   %b.rec.dst = getelementptr i8, ptr %b.rec.data226, i64 %b.rec.cur.len194
-  %b.str.data = getelementptr inbounds { i64, ptr }, ptr %fld.load188, i32 0, i32 1
+  %b.str.data = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load188, i32 0, i32 1
   %b.str.data227 = load ptr, ptr %b.str.data, align 8
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %b.rec.dst, ptr align 1 %b.str.data227, i64 %b.str.len190, i1 false)
   %b.rec.off = add i64 %b.rec.cur.len194, %b.str.len190
@@ -4703,7 +4702,7 @@ str_overflow_abort219:                            ; preds = %b.grow2203
   unreachable
 
 str.eq.then245:                                   ; preds = %choice.exit184
-  %eq.lhs.data248 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc, i32 0, i32 1
+  %eq.lhs.data248 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc, i32 0, i32 1
   %eq.lhs.data249 = load ptr, ptr %eq.lhs.data248, align 8
   %eq.memcmp251 = call i32 @memcmp(ptr %eq.lhs.data249, ptr @str.7, i64 1)
   %eq.cmp.zero252 = icmp eq i32 %eq.memcmp251, 0
@@ -4715,7 +4714,7 @@ str.eq.merge247:                                  ; preds = %choice.exit184, %st
   br i1 %str.neq254, label %choice.exit257, label %choice.else256
 
 choice.else256:                                   ; preds = %str.eq.merge247
-  %fld.gep260 = getelementptr inbounds { ptr, ptr, ptr, i1, ptr }, ptr %slot.i2p, i32 0, i32 1
+  %fld.gep260 = getelementptr inbounds nuw { ptr, ptr, ptr, i1, ptr }, ptr %slot.i2p, i32 0, i32 1
   %fld.load261 = load ptr, ptr %fld.gep260, align 8
   %call.res262 = call { i64, ptr } @"lsp::format_value_type"(ptr %fld.load261)
   %arena.cur263 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -4727,7 +4726,7 @@ choice.exit257:                                   ; preds = %str.eq.merge247, %c
   %choice.res265 = phi ptr [ %ret.ub.alloc264, %choice.else256 ], [ %ret.ub.alloc, %str.eq.merge247 ]
   %app.str.len267 = load i64, ptr %choice.res265, align 8
   %app.str.len268 = and i64 %app.str.len267, 281474976710655
-  %app.str.data269 = getelementptr inbounds { i64, ptr }, ptr %choice.res265, i32 0, i32 1
+  %app.str.data269 = getelementptr inbounds nuw { i64, ptr }, ptr %choice.res265, i32 0, i32 1
   %app.str.data270 = load ptr, ptr %app.str.data269, align 8
   %b.app.cur.len272 = load i64, ptr %builder.new, align 8
   %b.app.new.len273 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %b.app.cur.len272, i64 %app.str.len268)
@@ -4763,8 +4762,8 @@ b.grow_done284:                                   ; preds = %b.app.new.len276, %
   %b.app.nul308 = getelementptr i8, ptr %b.app.data306, i64 %sum274
   store i8 0, ptr %b.app.nul308, align 1
   store i64 %sum274, ptr %builder.new, align 8
-  %loop.next = add i64 %loop.idx.919.0, 1
-  br label %loop.header.919
+  %loop.next = add i64 %loop.idx.948.0, 1
+  br label %loop.header.948
 
 b.new.buf.len2297:                                ; preds = %b.grow2282
   %arena.cur300 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -4780,12 +4779,12 @@ str_overflow_abort298:                            ; preds = %b.grow2282
   call void @dva_abort_str_overflow_msg()
   unreachable
 
-b.app.new.len319:                                 ; preds = %loop.exit.919
+b.app.new.len319:                                 ; preds = %loop.exit.948
   %b.cap323 = load i64, ptr %b.cap.gep, align 8
   %b.need.grow324 = icmp slt i64 %b.cap323, %sum317
   br i1 %b.need.grow324, label %b.grow2325, label %b.grow_done327
 
-str_overflow_abort320:                            ; preds = %loop.exit.919
+str_overflow_abort320:                            ; preds = %loop.exit.948
   call void @dva_abort_str_overflow_msg()
   unreachable
 
@@ -4810,7 +4809,7 @@ b.grow_done327:                                   ; preds = %b.app.new.len319, %
   store i64 %sum317, ptr %builder.new, align 8
   %b.freeze.data355 = load ptr, ptr %b.data.gep, align 8
   %b.freeze.arena = load ptr, ptr @dva_active_arena_tls, align 8
-  %b.freeze.nc.gep = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 1
+  %b.freeze.nc.gep = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 1
   %b.freeze.nc = load i64, ptr %b.freeze.nc.gep, align 8
   %b.freeze.has.chunk = icmp sgt i64 %b.freeze.nc, 0
   br i1 %b.freeze.has.chunk, label %b.freeze.check, label %b.freeze.done
@@ -4831,10 +4830,10 @@ str_overflow_abort341:                            ; preds = %b.grow2325
 
 b.freeze.check:                                   ; preds = %b.grow_done327
   %b.freeze.last.idx = sub nuw nsw i64 %b.freeze.nc, 1
-  %b.freeze.chunks.gep = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 3
+  %b.freeze.chunks.gep = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 3
   %b.freeze.chunk.slot = getelementptr [16384 x ptr], ptr %b.freeze.chunks.gep, i64 0, i64 %b.freeze.last.idx
   %b.freeze.last.chunk = load ptr, ptr %b.freeze.chunk.slot, align 8
-  %b.freeze.off.gep = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 2
+  %b.freeze.off.gep = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 2
   %b.freeze.off = load i64, ptr %b.freeze.off.gep, align 8
   %b.freeze.bump = getelementptr i8, ptr %b.freeze.last.chunk, i64 %b.freeze.off
   %b.freeze.cap = load i64, ptr %b.freeze.arena, align 8
@@ -4857,7 +4856,7 @@ b.freeze.copy:                                    ; preds = %b.freeze.check
 b.freeze.done:                                    ; preds = %b.freeze.copy, %b.freeze.check, %b.grow_done327
   %b.freeze.data357 = phi ptr [ %b.freeze.data355, %b.grow_done327 ], [ %b.freeze.data355, %b.freeze.check ], [ %b.freeze.fresh, %b.freeze.copy ]
   store i64 %sum317, ptr %builder.freeze, align 8
-  %str.build.data.gep359 = getelementptr inbounds { i64, ptr }, ptr %builder.freeze, i32 0, i32 1
+  %str.build.data.gep359 = getelementptr inbounds nuw { i64, ptr }, ptr %builder.freeze, i32 0, i32 1
   store ptr %b.freeze.data357, ptr %str.build.data.gep359, align 8
   store i64 0, ptr %builder.new, align 8
   store ptr null, ptr %b.data.gep, align 8
@@ -4865,9 +4864,9 @@ b.freeze.done:                                    ; preds = %b.freeze.copy, %b.f
   br label %choice.exit
 
 choice.case361:                                   ; preds = %entry
-  %pay.gep366 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %pay.gep366 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %payload.ptr367 = load ptr, ptr %pay.gep366, align 8
-  %fld.gep370 = getelementptr inbounds { ptr, ptr, i64 }, ptr %payload.ptr367, i32 0, i32 1
+  %fld.gep370 = getelementptr inbounds nuw { ptr, ptr, i64 }, ptr %payload.ptr367, i32 0, i32 1
   %fld.load371 = load ptr, ptr %fld.gep370, align 8
   %call.res372 = call { i64, ptr } @"lsp::format_value_type"(ptr %fld.load371)
   %call.res372.fca.0.extract = extractvalue { i64, ptr } %call.res372, 0
@@ -4890,19 +4889,19 @@ choice.case361:                                   ; preds = %entry
   %concat.nul400 = getelementptr i8, ptr %concat.buf397, i64 %sum385
   store i8 0, ptr %concat.nul400, align 1
   store i64 %sum385, ptr %concat.str401, align 8
-  %str.build.data.gep403 = getelementptr inbounds { i64, ptr }, ptr %concat.str401, i32 0, i32 1
+  %str.build.data.gep403 = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str401, i32 0, i32 1
   store ptr %concat.buf397, ptr %str.build.data.gep403, align 8
   br label %choice.exit
 
 choice.case404:                                   ; preds = %entry
-  %pay.gep409 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %pay.gep409 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %payload.ptr410 = load ptr, ptr %pay.gep409, align 8
-  %fld.gep415 = getelementptr inbounds { { i1, ptr, ptr }, { i1, ptr, ptr } }, ptr %payload.ptr410, i32 0, i32 1
+  %fld.gep415 = getelementptr inbounds nuw { { i1, ptr, ptr }, { i1, ptr, ptr } }, ptr %payload.ptr410, i32 0, i32 1
   %fld.load418 = load i1, ptr %payload.ptr410, align 1
   br i1 %fld.load418, label %choice.then419, label %choice.exit421
 
 choice.then419:                                   ; preds = %choice.case404
-  %fld.gep423 = getelementptr inbounds { i1, ptr, ptr }, ptr %payload.ptr410, i32 0, i32 2
+  %fld.gep423 = getelementptr inbounds nuw { i1, ptr, ptr }, ptr %payload.ptr410, i32 0, i32 2
   %fld.load424 = load ptr, ptr %fld.gep423, align 8
   %call.res425 = call { i64, ptr } @"lsp::format_type_info"(ptr %fld.load424)
   %arena.cur426 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -4919,7 +4918,7 @@ choice.exit421:                                   ; preds = %choice.else446, %st
   br i1 %fld.load458, label %choice.then459, label %choice.exit461
 
 str.eq.then435:                                   ; preds = %choice.then419
-  %eq.lhs.data438 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc427, i32 0, i32 1
+  %eq.lhs.data438 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc427, i32 0, i32 1
   %eq.lhs.data439 = load ptr, ptr %eq.lhs.data438, align 8
   %eq.memcmp441 = call i32 @memcmp(ptr %eq.lhs.data439, ptr @str.7, i64 1)
   %eq.cmp.zero442 = icmp eq i32 %eq.memcmp441, 0
@@ -4931,18 +4930,18 @@ str.eq.merge437:                                  ; preds = %choice.then419, %st
   br i1 %str.neq444, label %choice.exit421, label %choice.else446
 
 choice.else446:                                   ; preds = %str.eq.merge437
-  %fld.gep450 = getelementptr inbounds { i1, ptr, ptr }, ptr %payload.ptr410, i32 0, i32 1
+  %fld.gep450 = getelementptr inbounds nuw { i1, ptr, ptr }, ptr %payload.ptr410, i32 0, i32 1
   %fld.load451 = load ptr, ptr %fld.gep450, align 8
   %call.res452 = call { i64, ptr } @"lsp::format_value_type"(ptr %fld.load451)
   %call.res452.fca.0.extract = extractvalue { i64, ptr } %call.res452, 0
   store i64 %call.res452.fca.0.extract, ptr %ret.ub.salloc453, align 8
   %call.res452.fca.1.extract = extractvalue { i64, ptr } %call.res452, 1
-  %call.res452.fca.1.gep = getelementptr inbounds { i64, ptr }, ptr %ret.ub.salloc453, i32 0, i32 1
+  %call.res452.fca.1.gep = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.salloc453, i32 0, i32 1
   store ptr %call.res452.fca.1.extract, ptr %call.res452.fca.1.gep, align 8
   br label %choice.exit421
 
 choice.then459:                                   ; preds = %choice.exit421
-  %fld.gep463 = getelementptr inbounds { i1, ptr, ptr }, ptr %fld.gep415, i32 0, i32 2
+  %fld.gep463 = getelementptr inbounds nuw { i1, ptr, ptr }, ptr %fld.gep415, i32 0, i32 2
   %fld.load464 = load ptr, ptr %fld.gep463, align 8
   %call.res465 = call { i64, ptr } @"lsp::format_type_info"(ptr %fld.load464)
   %arena.cur466 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -4957,11 +4956,11 @@ choice.exit461:                                   ; preds = %choice.else486, %st
   %choice.res495 = phi ptr [ @str.0.struct, %choice.exit421 ], [ %ret.ub.salloc493, %choice.else486 ], [ %ret.ub.alloc467, %str.eq.merge477 ]
   %cat.seg499 = load i64, ptr %choice.res455, align 8
   %cat.seg500 = and i64 %cat.seg499, 281474976710655
-  %cat.seg501 = getelementptr inbounds { i64, ptr }, ptr %choice.res455, i32 0, i32 1
+  %cat.seg501 = getelementptr inbounds nuw { i64, ptr }, ptr %choice.res455, i32 0, i32 1
   %cat.seg502 = load ptr, ptr %cat.seg501, align 8
   %cat.seg506 = load i64, ptr %choice.res495, align 8
   %cat.seg507 = and i64 %cat.seg506, 281474976710655
-  %cat.seg508 = getelementptr inbounds { i64, ptr }, ptr %choice.res495, i32 0, i32 1
+  %cat.seg508 = getelementptr inbounds nuw { i64, ptr }, ptr %choice.res495, i32 0, i32 1
   %cat.seg509 = load ptr, ptr %cat.seg508, align 8
   %cat.sum.len511 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 2, i64 %cat.seg500)
   %sum512 = extractvalue { i64, i1 } %cat.sum.len511, 0
@@ -4990,12 +4989,12 @@ choice.exit461:                                   ; preds = %choice.else486, %st
   %concat.nul551 = getelementptr i8, ptr %concat.buf542, i64 %sum530
   store i8 0, ptr %concat.nul551, align 1
   store i64 %sum530, ptr %concat.str552, align 8
-  %str.build.data.gep554 = getelementptr inbounds { i64, ptr }, ptr %concat.str552, i32 0, i32 1
+  %str.build.data.gep554 = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str552, i32 0, i32 1
   store ptr %concat.buf542, ptr %str.build.data.gep554, align 8
   br label %choice.exit
 
 str.eq.then475:                                   ; preds = %choice.then459
-  %eq.lhs.data478 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc467, i32 0, i32 1
+  %eq.lhs.data478 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc467, i32 0, i32 1
   %eq.lhs.data479 = load ptr, ptr %eq.lhs.data478, align 8
   %eq.memcmp481 = call i32 @memcmp(ptr %eq.lhs.data479, ptr @str.7, i64 1)
   %eq.cmp.zero482 = icmp eq i32 %eq.memcmp481, 0
@@ -5007,23 +5006,23 @@ str.eq.merge477:                                  ; preds = %choice.then459, %st
   br i1 %str.neq484, label %choice.exit461, label %choice.else486
 
 choice.else486:                                   ; preds = %str.eq.merge477
-  %fld.gep490 = getelementptr inbounds { i1, ptr, ptr }, ptr %fld.gep415, i32 0, i32 1
+  %fld.gep490 = getelementptr inbounds nuw { i1, ptr, ptr }, ptr %fld.gep415, i32 0, i32 1
   %fld.load491 = load ptr, ptr %fld.gep490, align 8
   %call.res492 = call { i64, ptr } @"lsp::format_value_type"(ptr %fld.load491)
   %call.res492.fca.0.extract = extractvalue { i64, ptr } %call.res492, 0
   store i64 %call.res492.fca.0.extract, ptr %ret.ub.salloc493, align 8
   %call.res492.fca.1.extract = extractvalue { i64, ptr } %call.res492, 1
-  %call.res492.fca.1.gep = getelementptr inbounds { i64, ptr }, ptr %ret.ub.salloc493, i32 0, i32 1
+  %call.res492.fca.1.gep = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.salloc493, i32 0, i32 1
   store ptr %call.res492.fca.1.extract, ptr %call.res492.fca.1.gep, align 8
   br label %choice.exit461
 
 choice.case555:                                   ; preds = %entry
-  %pay.gep560 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %pay.gep560 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %payload.ptr561 = load ptr, ptr %pay.gep560, align 8
   %arena.cur563 = load ptr, ptr @dva_active_arena_tls, align 8
   %builder.new564 = call ptr @dva_arena_alloc(ptr %arena.cur563, i64 24)
-  %b.data.gep565 = getelementptr inbounds { i64, ptr, i64 }, ptr %builder.new564, i32 0, i32 1
-  %b.cap.gep567 = getelementptr inbounds { i64, ptr, i64 }, ptr %builder.new564, i32 0, i32 2
+  %b.data.gep565 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %builder.new564, i32 0, i32 1
+  %b.cap.gep567 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %builder.new564, i32 0, i32 2
   %arena.cur574 = load ptr, ptr @dva_active_arena_tls, align 8
   %b.buf575 = call ptr @dva_arena_alloc(ptr %arena.cur574, i64 65)
   store i8 0, ptr %b.buf575, align 1
@@ -5075,50 +5074,50 @@ a.create624:                                      ; preds = %b.grow_done595
   %arena.cur628 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf629 = call ptr @dva_arena_alloc(ptr %arena.cur628, i64 128)
   store i64 0, ptr %a.create627, align 8
-  %a.data.gep631 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create627, i32 0, i32 1
+  %a.data.gep631 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create627, i32 0, i32 1
   store ptr %a.buf629, ptr %a.data.gep631, align 8
-  %a.cap.gep632 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create627, i32 0, i32 2
+  %a.cap.gep632 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create627, i32 0, i32 2
   store i64 16, ptr %a.cap.gep632, align 8
   br label %a.after625
 
 a.after625:                                       ; preds = %a.create624, %b.grow_done595
   %var.slots.0 = phi ptr [ %a.create627, %a.create624 ], [ %payload.ptr561, %b.grow_done595 ]
   %arr.cycle.len635 = load i64, ptr %var.slots.0, align 8
-  %arr.cycle.data636 = getelementptr inbounds { i64, ptr, i64 }, ptr %var.slots.0, i32 0, i32 1
+  %arr.cycle.data636 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.slots.0, i32 0, i32 1
   %arr.cycle.data637 = load ptr, ptr %arr.cycle.data636, align 8
-  br label %loop.header.920
+  br label %loop.header.949
 
-loop.header.920:                                  ; preds = %choice.exit746, %a.after625
-  %loop.idx.920.0 = phi i64 [ 0, %a.after625 ], [ %loop.next912, %choice.exit746 ]
-  %loop.cond639 = icmp slt i64 %loop.idx.920.0, %arr.cycle.len635
-  br i1 %loop.cond639, label %loop.body.920, label %loop.exit.920
+loop.header.949:                                  ; preds = %choice.exit746, %a.after625
+  %loop.idx.949.0 = phi i64 [ 0, %a.after625 ], [ %loop.next912, %choice.exit746 ]
+  %loop.cond639 = icmp slt i64 %loop.idx.949.0, %arr.cycle.len635
+  br i1 %loop.cond639, label %loop.body.949, label %loop.exit.949
 
-loop.body.920:                                    ; preds = %loop.header.920
-  %arr.elem.gep641 = getelementptr i64, ptr %arr.cycle.data637, i64 %loop.idx.920.0
+loop.body.949:                                    ; preds = %loop.header.949
+  %arr.elem.gep641 = getelementptr i64, ptr %arr.cycle.data637, i64 %loop.idx.949.0
   %arr.elem.raw642 = load i64, ptr %arr.elem.gep641, align 8
   %slot.i2p643 = inttoptr i64 %arr.elem.raw642 to ptr
-  %cmptmp648 = icmp sgt i64 %loop.idx.920.0, 0
+  %cmptmp648 = icmp sgt i64 %loop.idx.949.0, 0
   br i1 %cmptmp648, label %choice.then649, label %choice.exit650
 
-loop.exit.920:                                    ; preds = %loop.header.920
+loop.exit.949:                                    ; preds = %loop.header.949
   %b.app.cur.len918 = load i64, ptr %builder.new564, align 8
   %b.app.new.len919 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %b.app.cur.len918, i64 2)
   %sum920 = extractvalue { i64, i1 } %b.app.new.len919, 0
   %ovf921 = extractvalue { i64, i1 } %b.app.new.len919, 1
   br i1 %ovf921, label %str_overflow_abort923, label %b.app.new.len922
 
-choice.then649:                                   ; preds = %loop.body.920
+choice.then649:                                   ; preds = %loop.body.949
   %b.app.cur.len656 = load i64, ptr %builder.new564, align 8
   %b.app.new.len657 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %b.app.cur.len656, i64 2)
   %sum658 = extractvalue { i64, i1 } %b.app.new.len657, 0
   %ovf659 = extractvalue { i64, i1 } %b.app.new.len657, 1
   br i1 %ovf659, label %str_overflow_abort661, label %b.app.new.len660
 
-choice.exit650:                                   ; preds = %b.grow_done668, %loop.body.920
+choice.exit650:                                   ; preds = %b.grow_done668, %loop.body.949
   %fld.load697 = load ptr, ptr %slot.i2p643, align 8
   %app.str.len699 = load i64, ptr %fld.load697, align 8
   %app.str.len700 = and i64 %app.str.len699, 281474976710655
-  %app.str.data701 = getelementptr inbounds { i64, ptr }, ptr %fld.load697, i32 0, i32 1
+  %app.str.data701 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load697, i32 0, i32 1
   %app.str.data702 = load ptr, ptr %app.str.data701, align 8
   %b.app.cur.len704 = load i64, ptr %builder.new564, align 8
   %b.app.new.len705 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %b.app.cur.len704, i64 %app.str.len700)
@@ -5198,7 +5197,7 @@ b.grow_done716:                                   ; preds = %b.app.new.len708, %
   %b.app.nul740 = getelementptr i8, ptr %b.app.data738, i64 %sum706
   store i8 0, ptr %b.app.nul740, align 1
   store i64 %sum706, ptr %builder.new564, align 8
-  %fld.gep743 = getelementptr inbounds { ptr, i1, ptr, ptr }, ptr %slot.i2p643, i32 0, i32 1
+  %fld.gep743 = getelementptr inbounds nuw { ptr, i1, ptr, ptr }, ptr %slot.i2p643, i32 0, i32 1
   %fld.load744 = load i1, ptr %fld.gep743, align 1
   br i1 %fld.load744, label %choice.then745, label %choice.exit746
 
@@ -5217,7 +5216,7 @@ str_overflow_abort730:                            ; preds = %b.grow2714
   unreachable
 
 choice.then745:                                   ; preds = %b.grow_done716
-  %fld.gep748 = getelementptr inbounds { ptr, i1, ptr, ptr }, ptr %slot.i2p643, i32 0, i32 3
+  %fld.gep748 = getelementptr inbounds nuw { ptr, i1, ptr, ptr }, ptr %slot.i2p643, i32 0, i32 3
   %fld.load749 = load ptr, ptr %fld.gep748, align 8
   %call.res750 = call { i64, ptr } @"lsp::format_type_info"(ptr %fld.load749)
   %arena.cur751 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -5230,8 +5229,8 @@ choice.then745:                                   ; preds = %b.grow_done716
   br i1 %ovf762, label %str_overflow_abort764, label %b.app.new.len763
 
 choice.exit746:                                   ; preds = %b.grow_done885, %b.grow_done716
-  %loop.next912 = add i64 %loop.idx.920.0, 1
-  br label %loop.header.920
+  %loop.next912 = add i64 %loop.idx.949.0, 1
+  br label %loop.header.949
 
 b.app.new.len763:                                 ; preds = %choice.then745
   %b.cap767 = load i64, ptr %b.cap.gep567, align 8
@@ -5281,7 +5280,7 @@ str_overflow_abort785:                            ; preds = %b.grow2769
   unreachable
 
 str.eq.then804:                                   ; preds = %b.grow_done771
-  %eq.lhs.data807 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc752, i32 0, i32 1
+  %eq.lhs.data807 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc752, i32 0, i32 1
   %eq.lhs.data808 = load ptr, ptr %eq.lhs.data807, align 8
   %eq.memcmp810 = call i32 @memcmp(ptr %eq.lhs.data808, ptr @str.7, i64 1)
   %eq.cmp.zero811 = icmp eq i32 %eq.memcmp810, 0
@@ -5293,7 +5292,7 @@ str.eq.merge806:                                  ; preds = %b.grow_done771, %st
   br i1 %str.neq813, label %choice.exit816, label %choice.else815
 
 choice.else815:                                   ; preds = %str.eq.merge806
-  %fld.gep819 = getelementptr inbounds { ptr, i1, ptr, ptr }, ptr %slot.i2p643, i32 0, i32 2
+  %fld.gep819 = getelementptr inbounds nuw { ptr, i1, ptr, ptr }, ptr %slot.i2p643, i32 0, i32 2
   %fld.load820 = load ptr, ptr %fld.gep819, align 8
   %call.res821 = call { i64, ptr } @"lsp::format_value_type"(ptr %fld.load820)
   %arena.cur822 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -5305,7 +5304,7 @@ choice.exit816:                                   ; preds = %str.eq.merge806, %c
   %choice.res824 = phi ptr [ %ret.ub.alloc823, %choice.else815 ], [ %ret.ub.alloc752, %str.eq.merge806 ]
   %app.str.len826 = load i64, ptr %choice.res824, align 8
   %app.str.len827 = and i64 %app.str.len826, 281474976710655
-  %app.str.data828 = getelementptr inbounds { i64, ptr }, ptr %choice.res824, i32 0, i32 1
+  %app.str.data828 = getelementptr inbounds nuw { i64, ptr }, ptr %choice.res824, i32 0, i32 1
   %app.str.data829 = load ptr, ptr %app.str.data828, align 8
   %b.app.cur.len831 = load i64, ptr %builder.new564, align 8
   %b.app.new.len832 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %b.app.cur.len831, i64 %app.str.len827)
@@ -5404,12 +5403,12 @@ str_overflow_abort899:                            ; preds = %b.grow2883
   call void @dva_abort_str_overflow_msg()
   unreachable
 
-b.app.new.len922:                                 ; preds = %loop.exit.920
+b.app.new.len922:                                 ; preds = %loop.exit.949
   %b.cap926 = load i64, ptr %b.cap.gep567, align 8
   %b.need.grow927 = icmp slt i64 %b.cap926, %sum920
   br i1 %b.need.grow927, label %b.grow2928, label %b.grow_done930
 
-str_overflow_abort923:                            ; preds = %loop.exit.920
+str_overflow_abort923:                            ; preds = %loop.exit.949
   call void @dva_abort_str_overflow_msg()
   unreachable
 
@@ -5434,7 +5433,7 @@ b.grow_done930:                                   ; preds = %b.app.new.len922, %
   store i64 %sum920, ptr %builder.new564, align 8
   %b.freeze.data960 = load ptr, ptr %b.data.gep565, align 8
   %b.freeze.arena961 = load ptr, ptr @dva_active_arena_tls, align 8
-  %b.freeze.nc.gep962 = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena961, i32 0, i32 1
+  %b.freeze.nc.gep962 = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena961, i32 0, i32 1
   %b.freeze.nc963 = load i64, ptr %b.freeze.nc.gep962, align 8
   %b.freeze.has.chunk964 = icmp sgt i64 %b.freeze.nc963, 0
   br i1 %b.freeze.has.chunk964, label %b.freeze.check965, label %b.freeze.done967
@@ -5455,10 +5454,10 @@ str_overflow_abort944:                            ; preds = %b.grow2928
 
 b.freeze.check965:                                ; preds = %b.grow_done930
   %b.freeze.last.idx968 = sub nuw nsw i64 %b.freeze.nc963, 1
-  %b.freeze.chunks.gep969 = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena961, i32 0, i32 3
+  %b.freeze.chunks.gep969 = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena961, i32 0, i32 3
   %b.freeze.chunk.slot970 = getelementptr [16384 x ptr], ptr %b.freeze.chunks.gep969, i64 0, i64 %b.freeze.last.idx968
   %b.freeze.last.chunk971 = load ptr, ptr %b.freeze.chunk.slot970, align 8
-  %b.freeze.off.gep972 = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena961, i32 0, i32 2
+  %b.freeze.off.gep972 = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena961, i32 0, i32 2
   %b.freeze.off973 = load i64, ptr %b.freeze.off.gep972, align 8
   %b.freeze.bump974 = getelementptr i8, ptr %b.freeze.last.chunk971, i64 %b.freeze.off973
   %b.freeze.cap976 = load i64, ptr %b.freeze.arena961, align 8
@@ -5481,7 +5480,7 @@ b.freeze.copy966:                                 ; preds = %b.freeze.check965
 b.freeze.done967:                                 ; preds = %b.freeze.copy966, %b.freeze.check965, %b.grow_done930
   %b.freeze.data987 = phi ptr [ %b.freeze.data960, %b.grow_done930 ], [ %b.freeze.data960, %b.freeze.check965 ], [ %b.freeze.fresh985, %b.freeze.copy966 ]
   store i64 %sum920, ptr %builder.freeze988, align 8
-  %str.build.data.gep990 = getelementptr inbounds { i64, ptr }, ptr %builder.freeze988, i32 0, i32 1
+  %str.build.data.gep990 = getelementptr inbounds nuw { i64, ptr }, ptr %builder.freeze988, i32 0, i32 1
   store ptr %b.freeze.data987, ptr %str.build.data.gep990, align 8
   store i64 0, ptr %builder.new564, align 8
   store ptr null, ptr %b.data.gep565, align 8
@@ -5489,14 +5488,13 @@ b.freeze.done967:                                 ; preds = %b.freeze.copy966, %
   br label %choice.exit
 
 choice.case994:                                   ; preds = %entry
-  %pay.gep999 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %pay.gep999 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %payload.ptr1000 = load ptr, ptr %pay.gep999, align 8
-  %fld.gep1003 = getelementptr inbounds { ptr, ptr, i64 }, ptr %payload.ptr1000, i32 0, i32 1
+  %fld.gep1003 = getelementptr inbounds nuw { ptr, ptr, i64 }, ptr %payload.ptr1000, i32 0, i32 1
   %fld.load1004 = load ptr, ptr %fld.gep1003, align 8
   %call.res1005 = call { i64, ptr } @"lsp::format_type_info"(ptr %fld.load1004)
   %arena.cur1006 = load ptr, ptr @dva_active_arena_tls, align 8
   %ret.ub.alloc1007 = call ptr @dva_arena_alloc(ptr %arena.cur1006, i64 16)
-  %ret.ub.alloc1007.sroa.gep = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc1007, i32 0, i32 1
   store { i64, ptr } %call.res1005, ptr %ret.ub.alloc1007, align 8
   %eq.lhs.len1010 = load i64, ptr %ret.ub.alloc1007, align 8
   %eq.lhs.len1011 = and i64 %eq.lhs.len1010, 281474976710655
@@ -5504,7 +5502,8 @@ choice.case994:                                   ; preds = %entry
   br i1 %eq.len1014, label %str.eq.then1015, label %str.eq.merge1017
 
 str.eq.then1015:                                  ; preds = %choice.case994
-  %eq.lhs.data1019 = load ptr, ptr %ret.ub.alloc1007.sroa.gep, align 8
+  %eq.lhs.data1018 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc1007, i32 0, i32 1
+  %eq.lhs.data1019 = load ptr, ptr %eq.lhs.data1018, align 8
   %eq.memcmp1021 = call i32 @memcmp(ptr %eq.lhs.data1019, ptr @str.7, i64 1)
   %eq.cmp.zero1022 = icmp eq i32 %eq.memcmp1021, 0
   br label %str.eq.merge1017
@@ -5518,18 +5517,19 @@ choice.else1026:                                  ; preds = %str.eq.merge1017
   %fld.load1031 = load ptr, ptr %payload.ptr1000, align 8
   %call.res1032 = call { i64, ptr } @"lsp::format_value_type"(ptr %fld.load1031)
   %call.res1032.fca.0.extract = extractvalue { i64, ptr } %call.res1032, 0
-  store i64 %call.res1032.fca.0.extract, ptr %ret.ub.salloc1033.sroa.0, align 8
+  store i64 %call.res1032.fca.0.extract, ptr %ret.ub.salloc1033, align 8
   %call.res1032.fca.1.extract = extractvalue { i64, ptr } %call.res1032, 1
-  store ptr %call.res1032.fca.1.extract, ptr %ret.ub.salloc1033.sroa.2, align 8
+  %call.res1032.fca.1.gep = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.salloc1033, i32 0, i32 1
+  store ptr %call.res1032.fca.1.extract, ptr %call.res1032.fca.1.gep, align 8
   br label %choice.exit1027
 
 choice.exit1027:                                  ; preds = %str.eq.merge1017, %choice.else1026
-  %choice.res1034 = phi ptr [ %ret.ub.salloc1033.sroa.0, %choice.else1026 ], [ %ret.ub.alloc1007, %str.eq.merge1017 ]
-  %choice.res1034.sroa.phi = phi ptr [ %ret.ub.salloc1033.sroa.2, %choice.else1026 ], [ %ret.ub.alloc1007.sroa.gep, %str.eq.merge1017 ]
+  %choice.res1034 = phi ptr [ %ret.ub.salloc1033, %choice.else1026 ], [ %ret.ub.alloc1007, %str.eq.merge1017 ]
   %cat.seg1037 = load i64, ptr %choice.res1034, align 8
   %cat.seg1038 = and i64 %cat.seg1037, 281474976710655
-  %cat.seg1040 = load ptr, ptr %choice.res1034.sroa.phi, align 8
-  %fld.gep1043 = getelementptr inbounds { ptr, ptr, i64 }, ptr %payload.ptr1000, i32 0, i32 2
+  %cat.seg1039 = getelementptr inbounds nuw { i64, ptr }, ptr %choice.res1034, i32 0, i32 1
+  %cat.seg1040 = load ptr, ptr %cat.seg1039, align 8
+  %fld.gep1043 = getelementptr inbounds nuw { ptr, ptr, i64 }, ptr %payload.ptr1000, i32 0, i32 2
   %fld.load1044 = load i64, ptr %fld.gep1043, align 8
   %cmptmp1045 = icmp sgt i64 %fld.load1044, 0
   br i1 %cmptmp1045, label %choice.then1046, label %choice.exit1048
@@ -5545,7 +5545,7 @@ choice.exit1048:                                  ; preds = %choice.exit1027, %c
   %choice.res1055 = phi ptr [ %ret.ub.alloc1054, %choice.then1046 ], [ @str.0.struct, %choice.exit1027 ]
   %cat.seg1057 = load i64, ptr %choice.res1055, align 8
   %cat.seg1058 = and i64 %cat.seg1057, 281474976710655
-  %cat.seg1059 = getelementptr inbounds { i64, ptr }, ptr %choice.res1055, i32 0, i32 1
+  %cat.seg1059 = getelementptr inbounds nuw { i64, ptr }, ptr %choice.res1055, i32 0, i32 1
   %cat.seg1060 = load ptr, ptr %cat.seg1059, align 8
   %cat.sum.len1062 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %cat.seg1038, i64 1)
   %sum1063 = extractvalue { i64, i1 } %cat.sum.len1062, 0
@@ -5569,23 +5569,22 @@ choice.exit1048:                                  ; preds = %choice.exit1027, %c
   %concat.nul1095 = getelementptr i8, ptr %concat.buf1087, i64 %sum1075
   store i8 0, ptr %concat.nul1095, align 1
   store i64 %sum1075, ptr %concat.str1096, align 8
-  %str.build.data.gep1098 = getelementptr inbounds { i64, ptr }, ptr %concat.str1096, i32 0, i32 1
+  %str.build.data.gep1098 = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str1096, i32 0, i32 1
   store ptr %concat.buf1087, ptr %str.build.data.gep1098, align 8
   br label %choice.exit
 
 choice.case1099:                                  ; preds = %entry
-  %pay.gep1104 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %pay.gep1104 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %payload.ptr1105 = load ptr, ptr %pay.gep1104, align 8
   %fld.load1109 = load ptr, ptr %payload.ptr1105, align 8
   %call.res1110 = call { i64, ptr } @"lsp::format_value_type"(ptr %fld.load1109)
   %call.res1110.fca.0.extract = extractvalue { i64, ptr } %call.res1110, 0
   %call.res1110.fca.1.extract = extractvalue { i64, ptr } %call.res1110, 1
-  %fld.gep1113 = getelementptr inbounds { ptr, ptr, ptr }, ptr %payload.ptr1105, i32 0, i32 2
+  %fld.gep1113 = getelementptr inbounds nuw { ptr, ptr, ptr }, ptr %payload.ptr1105, i32 0, i32 2
   %fld.load1114 = load ptr, ptr %fld.gep1113, align 8
   %call.res1115 = call { i64, ptr } @"lsp::format_type_info"(ptr %fld.load1114)
   %arena.cur1116 = load ptr, ptr @dva_active_arena_tls, align 8
   %ret.ub.alloc1117 = call ptr @dva_arena_alloc(ptr %arena.cur1116, i64 16)
-  %ret.ub.alloc1117.sroa.gep = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc1117, i32 0, i32 1
   store { i64, ptr } %call.res1115, ptr %ret.ub.alloc1117, align 8
   %eq.lhs.len1121 = load i64, ptr %ret.ub.alloc1117, align 8
   %eq.lhs.len1122 = and i64 %eq.lhs.len1121, 281474976710655
@@ -5593,7 +5592,8 @@ choice.case1099:                                  ; preds = %entry
   br i1 %eq.len1125, label %str.eq.then1126, label %str.eq.merge1128
 
 str.eq.then1126:                                  ; preds = %choice.case1099
-  %eq.lhs.data1130 = load ptr, ptr %ret.ub.alloc1117.sroa.gep, align 8
+  %eq.lhs.data1129 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc1117, i32 0, i32 1
+  %eq.lhs.data1130 = load ptr, ptr %eq.lhs.data1129, align 8
   %eq.memcmp1132 = call i32 @memcmp(ptr %eq.lhs.data1130, ptr @str.7, i64 1)
   %eq.cmp.zero1133 = icmp eq i32 %eq.memcmp1132, 0
   br label %str.eq.merge1128
@@ -5604,22 +5604,23 @@ str.eq.merge1128:                                 ; preds = %choice.case1099, %s
   br i1 %str.neq1135, label %choice.exit1138, label %choice.else1137
 
 choice.else1137:                                  ; preds = %str.eq.merge1128
-  %fld.gep1141 = getelementptr inbounds { ptr, ptr, ptr }, ptr %payload.ptr1105, i32 0, i32 1
+  %fld.gep1141 = getelementptr inbounds nuw { ptr, ptr, ptr }, ptr %payload.ptr1105, i32 0, i32 1
   %fld.load1142 = load ptr, ptr %fld.gep1141, align 8
   %call.res1143 = call { i64, ptr } @"lsp::format_value_type"(ptr %fld.load1142)
   %call.res1143.fca.0.extract = extractvalue { i64, ptr } %call.res1143, 0
-  store i64 %call.res1143.fca.0.extract, ptr %ret.ub.salloc1144.sroa.0, align 8
+  store i64 %call.res1143.fca.0.extract, ptr %ret.ub.salloc1144, align 8
   %call.res1143.fca.1.extract = extractvalue { i64, ptr } %call.res1143, 1
-  store ptr %call.res1143.fca.1.extract, ptr %ret.ub.salloc1144.sroa.2, align 8
+  %call.res1143.fca.1.gep = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.salloc1144, i32 0, i32 1
+  store ptr %call.res1143.fca.1.extract, ptr %call.res1143.fca.1.gep, align 8
   br label %choice.exit1138
 
 choice.exit1138:                                  ; preds = %str.eq.merge1128, %choice.else1137
-  %choice.res1145 = phi ptr [ %ret.ub.salloc1144.sroa.0, %choice.else1137 ], [ %ret.ub.alloc1117, %str.eq.merge1128 ]
-  %choice.res1145.sroa.phi = phi ptr [ %ret.ub.salloc1144.sroa.2, %choice.else1137 ], [ %ret.ub.alloc1117.sroa.gep, %str.eq.merge1128 ]
+  %choice.res1145 = phi ptr [ %ret.ub.salloc1144, %choice.else1137 ], [ %ret.ub.alloc1117, %str.eq.merge1128 ]
   %cat.seg1149 = and i64 %call.res1110.fca.0.extract, 281474976710655
   %cat.seg1155 = load i64, ptr %choice.res1145, align 8
   %cat.seg1156 = and i64 %cat.seg1155, 281474976710655
-  %cat.seg1158 = load ptr, ptr %choice.res1145.sroa.phi, align 8
+  %cat.seg1157 = getelementptr inbounds nuw { i64, ptr }, ptr %choice.res1145, i32 0, i32 1
+  %cat.seg1158 = load ptr, ptr %cat.seg1157, align 8
   %cat.sum.len1159 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %cat.seg1149, i64 3)
   %sum1160 = extractvalue { i64, i1 } %cat.sum.len1159, 0
   %cat.sum.len1165 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum1160, i64 %cat.seg1156)
@@ -5637,24 +5638,24 @@ choice.exit1138:                                  ; preds = %str.eq.merge1128, %
   %concat.nul1184 = getelementptr i8, ptr %concat.buf1178, i64 %sum1166
   store i8 0, ptr %concat.nul1184, align 1
   store i64 %sum1166, ptr %concat.str1185, align 8
-  %str.build.data.gep1187 = getelementptr inbounds { i64, ptr }, ptr %concat.str1185, i32 0, i32 1
+  %str.build.data.gep1187 = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str1185, i32 0, i32 1
   store ptr %concat.buf1178, ptr %str.build.data.gep1187, align 8
   br label %choice.exit
 
 choice.case1188:                                  ; preds = %entry
-  %pay.gep1193 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %pay.gep1193 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %payload.ptr1194 = load ptr, ptr %pay.gep1193, align 8
   %fld.load1199 = load ptr, ptr %payload.ptr1194, align 8
-  %fld.gep1201 = getelementptr inbounds { ptr, ptr, ptr, ptr, ptr }, ptr %payload.ptr1194, i32 0, i32 1
+  %fld.gep1201 = getelementptr inbounds nuw { ptr, ptr, ptr, ptr, ptr }, ptr %payload.ptr1194, i32 0, i32 1
   %fld.load1202 = load ptr, ptr %fld.gep1201, align 8
-  %fld.gep1204 = getelementptr inbounds { ptr, ptr, ptr, ptr, ptr }, ptr %payload.ptr1194, i32 0, i32 2
+  %fld.gep1204 = getelementptr inbounds nuw { ptr, ptr, ptr, ptr, ptr }, ptr %payload.ptr1194, i32 0, i32 2
   %fld.load1205 = load ptr, ptr %fld.gep1204, align 8
-  %fld.gep1207 = getelementptr inbounds { ptr, ptr, ptr, ptr, ptr }, ptr %payload.ptr1194, i32 0, i32 3
+  %fld.gep1207 = getelementptr inbounds nuw { ptr, ptr, ptr, ptr, ptr }, ptr %payload.ptr1194, i32 0, i32 3
   %fld.load1208 = load ptr, ptr %fld.gep1207, align 8
   %arena.cur1209 = load ptr, ptr @dva_active_arena_tls, align 8
   %builder.new1210 = call ptr @dva_arena_alloc(ptr %arena.cur1209, i64 24)
-  %b.data.gep1211 = getelementptr inbounds { i64, ptr, i64 }, ptr %builder.new1210, i32 0, i32 1
-  %b.cap.gep1213 = getelementptr inbounds { i64, ptr, i64 }, ptr %builder.new1210, i32 0, i32 2
+  %b.data.gep1211 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %builder.new1210, i32 0, i32 1
+  %b.cap.gep1213 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %builder.new1210, i32 0, i32 2
   %arena.cur1220 = load ptr, ptr @dva_active_arena_tls, align 8
   %b.buf1221 = call ptr @dva_arena_alloc(ptr %arena.cur1220, i64 65)
   store i8 0, ptr %b.buf1221, align 1
@@ -5670,9 +5671,9 @@ a.create1227:                                     ; preds = %choice.case1188
   %arena.cur1231 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf1232 = call ptr @dva_arena_alloc(ptr %arena.cur1231, i64 128)
   store i64 0, ptr %a.create1230, align 8
-  %a.data.gep1234 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1230, i32 0, i32 1
+  %a.data.gep1234 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1230, i32 0, i32 1
   store ptr %a.buf1232, ptr %a.data.gep1234, align 8
-  %a.cap.gep1235 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1230, i32 0, i32 2
+  %a.cap.gep1235 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1230, i32 0, i32 2
   store i64 16, ptr %a.cap.gep1235, align 8
   br label %a.after1228
 
@@ -5680,7 +5681,7 @@ a.after1228:                                      ; preds = %a.create1227, %choi
   %var.p_vts.0 = phi ptr [ %a.create1230, %a.create1227 ], [ %fld.load1199, %choice.case1188 ]
   %a.len.query1238 = load i64, ptr %var.p_vts.0, align 8
   %cmptmp1239 = icmp eq i64 %a.len.query1238, 0
-  br i1 %cmptmp1239, label %choice.then1240, label %loop.header.921
+  br i1 %cmptmp1239, label %choice.then1240, label %loop.header.950
 
 choice.then1240:                                  ; preds = %a.after1228
   %b.app.cur.len1248 = load i64, ptr %builder.new1210, align 8
@@ -5689,7 +5690,7 @@ choice.then1240:                                  ; preds = %a.after1228
   %ovf1251 = extractvalue { i64, i1 } %b.app.new.len1249, 1
   br i1 %ovf1251, label %str_overflow_abort1253, label %b.app.new.len1252
 
-choice.exit1242:                                  ; preds = %loop.header.921, %b.grow_done1260
+choice.exit1242:                                  ; preds = %loop.header.950, %b.grow_done1260
   %b.app.cur.len1632 = load i64, ptr %builder.new1210, align 8
   %b.app.new.len1633 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %b.app.cur.len1632, i64 4)
   %sum1634 = extractvalue { i64, i1 } %b.app.new.len1633, 0
@@ -5740,25 +5741,25 @@ str_overflow_abort1274:                           ; preds = %b.grow21258
   call void @dva_abort_str_overflow_msg()
   unreachable
 
-loop.header.921:                                  ; preds = %a.after1228, %b.grow_done1599
+loop.header.950:                                  ; preds = %a.after1228, %b.grow_done1599
   %var.p_vts.2 = phi ptr [ %var.p_vts.3, %b.grow_done1599 ], [ %var.p_vts.0, %a.after1228 ]
   %var.p_tis.0 = phi ptr [ %var.p_tis.1, %b.grow_done1599 ], [ %fld.load1202, %a.after1228 ]
-  %loop.idx.921.0 = phi i64 [ %loop.next1626, %b.grow_done1599 ], [ 0, %a.after1228 ]
-  %loop.cond1302 = icmp slt i64 %loop.idx.921.0, %a.len.query1238
-  br i1 %loop.cond1302, label %loop.body.921, label %choice.exit1242
+  %loop.idx.950.0 = phi i64 [ %loop.next1626, %b.grow_done1599 ], [ 0, %a.after1228 ]
+  %loop.cond1302 = icmp slt i64 %loop.idx.950.0, %a.len.query1238
+  br i1 %loop.cond1302, label %loop.body.950, label %choice.exit1242
 
-loop.body.921:                                    ; preds = %loop.header.921
-  %cmptmp1308 = icmp sgt i64 %loop.idx.921.0, 0
+loop.body.950:                                    ; preds = %loop.header.950
+  %cmptmp1308 = icmp sgt i64 %loop.idx.950.0, 0
   br i1 %cmptmp1308, label %choice.then1309, label %choice.exit1310
 
-choice.then1309:                                  ; preds = %loop.body.921
+choice.then1309:                                  ; preds = %loop.body.950
   %b.app.cur.len1316 = load i64, ptr %builder.new1210, align 8
   %b.app.new.len1317 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %b.app.cur.len1316, i64 2)
   %sum1318 = extractvalue { i64, i1 } %b.app.new.len1317, 0
   %ovf1319 = extractvalue { i64, i1 } %b.app.new.len1317, 1
   br i1 %ovf1319, label %str_overflow_abort1321, label %b.app.new.len1320
 
-choice.exit1310:                                  ; preds = %b.grow_done1328, %loop.body.921
+choice.exit1310:                                  ; preds = %b.grow_done1328, %loop.body.950
   %a.null1357 = icmp eq ptr %var.p_tis.0, null
   br i1 %a.null1357, label %a.create1358, label %a.after1359
 
@@ -5812,33 +5813,33 @@ a.create1358:                                     ; preds = %choice.exit1310
   %arena.cur1362 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf1363 = call ptr @dva_arena_alloc(ptr %arena.cur1362, i64 128)
   store i64 0, ptr %a.create1361, align 8
-  %a.data.gep1365 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1361, i32 0, i32 1
+  %a.data.gep1365 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1361, i32 0, i32 1
   store ptr %a.buf1363, ptr %a.data.gep1365, align 8
-  %a.cap.gep1366 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1361, i32 0, i32 2
+  %a.cap.gep1366 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1361, i32 0, i32 2
   store i64 16, ptr %a.cap.gep1366, align 8
   br label %a.after1359
 
 a.after1359:                                      ; preds = %a.create1358, %choice.exit1310
   %var.p_tis.1 = phi ptr [ %a.create1361, %a.create1358 ], [ %var.p_tis.0, %choice.exit1310 ]
   %a.len.query1369 = load i64, ptr %var.p_tis.1, align 8
-  %cmptmp1370 = icmp slt i64 %loop.idx.921.0, %a.len.query1369
+  %cmptmp1370 = icmp slt i64 %loop.idx.950.0, %a.len.query1369
   br i1 %cmptmp1370, label %a.rd.check1389, label %choice.exit1373
 
-choice.exit1373:                                  ; preds = %a.after1359, %unwrap.pos.922
-  %choice.res1465 = phi ptr [ %ret.ub.alloc1464, %unwrap.pos.922 ], [ @str.7.struct, %a.after1359 ]
+choice.exit1373:                                  ; preds = %a.after1359, %unwrap.pos.951
+  %choice.res1465 = phi ptr [ %ret.ub.alloc1464, %unwrap.pos.951 ], [ @str.7.struct, %a.after1359 ]
   %eq.lhs.len1469 = load i64, ptr %choice.res1465, align 8
   %eq.lhs.len1470 = and i64 %eq.lhs.len1469, 281474976710655
   %eq.len1473 = icmp eq i64 %eq.lhs.len1470, 1
   br i1 %eq.len1473, label %str.eq.then1474, label %str.eq.merge1476
 
 a.rd.check1389:                                   ; preds = %a.after1359
-  %a.rd.ge0 = icmp sge i64 %loop.idx.921.0, 0
+  %a.rd.ge0 = icmp sge i64 %loop.idx.950.0, 0
   br i1 %a.rd.ge0, label %a.rd.ok1390, label %a.rd.err.oob1392
 
 a.rd.ok1390:                                      ; preds = %a.rd.check1389
-  %a.rd.data1398 = getelementptr inbounds { i64, ptr, i64 }, ptr %var.p_tis.1, i32 0, i32 1
+  %a.rd.data1398 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.p_tis.1, i32 0, i32 1
   %a.rd.data1399 = load ptr, ptr %a.rd.data1398, align 8
-  %a.rd.elem.gep1400 = getelementptr i64, ptr %a.rd.data1399, i64 %loop.idx.921.0
+  %a.rd.elem.gep1400 = getelementptr i64, ptr %a.rd.data1399, i64 %loop.idx.950.0
   %a.rd.elem1401 = load i64, ptr %a.rd.elem.gep1400, align 8
   br label %a.rd.done1393
 
@@ -5846,17 +5847,17 @@ a.rd.err.oob1392:                                 ; preds = %a.rd.check1389
   %arena.cur1413 = load ptr, ptr @dva_active_arena_tls, align 8
   %err.alloc1414 = call ptr @dva_arena_alloc(ptr %arena.cur1413, i64 56)
   store i64 4011, ptr %err.alloc1414, align 8
-  %err.msg.gep1416 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1414, i32 0, i32 1
+  %err.msg.gep1416 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1414, i32 0, i32 1
   store ptr @str.4.struct, ptr %err.msg.gep1416, align 8
-  %err.file.gep1417 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1414, i32 0, i32 2
+  %err.file.gep1417 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1414, i32 0, i32 2
   store ptr @str.3.struct, ptr %err.file.gep1417, align 8
-  %err.line.gep1418 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1414, i32 0, i32 3
+  %err.line.gep1418 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1414, i32 0, i32 3
   store i64 334, ptr %err.line.gep1418, align 8
-  %err.col.gep1419 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1414, i32 0, i32 4
+  %err.col.gep1419 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1414, i32 0, i32 4
   store i64 67, ptr %err.col.gep1419, align 8
-  %err.ctx.gep1420 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1414, i32 0, i32 5
-  store i64 %loop.idx.921.0, ptr %err.ctx.gep1420, align 8
-  %err.ctx1.gep1422 = getelementptr inbounds { i64, i64 }, ptr %err.ctx.gep1420, i32 0, i32 1
+  %err.ctx.gep1420 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1414, i32 0, i32 5
+  store i64 %loop.idx.950.0, ptr %err.ctx.gep1420, align 8
+  %err.ctx1.gep1422 = getelementptr inbounds nuw { i64, i64 }, ptr %err.ctx.gep1420, i32 0, i32 1
   store i64 %a.len.query1369, ptr %err.ctx1.gep1422, align 8
   %err.p2i1423 = ptrtoint ptr %err.alloc1414 to i64
   br label %a.rd.done1393
@@ -5864,9 +5865,9 @@ a.rd.err.oob1392:                                 ; preds = %a.rd.check1389
 a.rd.done1393:                                    ; preds = %a.rd.err.oob1392, %a.rd.ok1390
   %a.rd.tag1424 = phi i1 [ true, %a.rd.ok1390 ], [ false, %a.rd.err.oob1392 ]
   %a.rd.pay1425 = phi i64 [ %a.rd.elem1401, %a.rd.ok1390 ], [ %err.p2i1423, %a.rd.err.oob1392 ]
-  br i1 %a.rd.tag1424, label %unwrap.pos.922, label %unwrap.abort.922
+  br i1 %a.rd.tag1424, label %unwrap.pos.951, label %unwrap.abort.951
 
-unwrap.pos.922:                                   ; preds = %a.rd.done1393
+unwrap.pos.951:                                   ; preds = %a.rd.done1393
   %pay.ptr1461 = inttoptr i64 %a.rd.pay1425 to ptr
   %call.res1462 = call { i64, ptr } @"lsp::format_type_info"(ptr %pay.ptr1461)
   %arena.cur1463 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -5874,47 +5875,47 @@ unwrap.pos.922:                                   ; preds = %a.rd.done1393
   store { i64, ptr } %call.res1462, ptr %ret.ub.alloc1464, align 8
   br label %choice.exit1373
 
-unwrap.abort.922:                                 ; preds = %a.rd.done1393
-  %1 = call i64 @write(i32 2, ptr @expect.reason.923, i64 22)
+unwrap.abort.951:                                 ; preds = %a.rd.done1393
+  %1 = call i64 @write(i32 2, ptr @expect.reason.952, i64 22)
   %err.ptr1430 = inttoptr i64 %a.rd.pay1425 to ptr
   %err.code1432 = load i64, ptr %err.ptr1430, align 8
-  %err.msg.gep1433 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr1430, i32 0, i32 1
+  %err.msg.gep1433 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr1430, i32 0, i32 1
   %err.msg.struct1434 = load ptr, ptr %err.msg.gep1433, align 8
-  %err.file.gep1435 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr1430, i32 0, i32 2
+  %err.file.gep1435 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr1430, i32 0, i32 2
   %err.file.struct1436 = load ptr, ptr %err.file.gep1435, align 8
-  %err.line.gep1437 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr1430, i32 0, i32 3
+  %err.line.gep1437 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr1430, i32 0, i32 3
   %err.line1438 = load i64, ptr %err.line.gep1437, align 8
-  %err.col.gep1439 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr1430, i32 0, i32 4
+  %err.col.gep1439 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr1430, i32 0, i32 4
   %err.col1440 = load i64, ptr %err.col.gep1439, align 8
   %err.msg.len1442 = load i64, ptr %err.msg.struct1434, align 8
   %err.msg.len1443 = and i64 %err.msg.len1442, 281474976710655
   %err.msg.len321444 = trunc i64 %err.msg.len1443 to i32
-  %err.msg.data1445 = getelementptr inbounds { i64, ptr }, ptr %err.msg.struct1434, i32 0, i32 1
+  %err.msg.data1445 = getelementptr inbounds nuw { i64, ptr }, ptr %err.msg.struct1434, i32 0, i32 1
   %err.msg.data1446 = load ptr, ptr %err.msg.data1445, align 8
   %err.file.len1448 = load i64, ptr %err.file.struct1436, align 8
   %err.file.len1449 = and i64 %err.file.len1448, 281474976710655
   %err.file.len321450 = trunc i64 %err.file.len1449 to i32
-  %err.file.data1451 = getelementptr inbounds { i64, ptr }, ptr %err.file.struct1436, i32 0, i32 1
+  %err.file.data1451 = getelementptr inbounds nuw { i64, ptr }, ptr %err.file.struct1436, i32 0, i32 1
   %err.file.data1452 = load ptr, ptr %err.file.data1451, align 8
   %err.thread.rec1453 = load ptr, ptr @dva_thread_rec, align 8
   %err.is.thread1454 = icmp ne ptr %err.thread.rec1453, null
   br i1 %err.is.thread1454, label %err.thread1455, label %err.normal1456
 
-err.thread1455:                                   ; preds = %unwrap.abort.922
-  %err.haserr.gep1457 = getelementptr inbounds { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec1453, i32 0, i32 6
+err.thread1455:                                   ; preds = %unwrap.abort.951
+  %err.haserr.gep1457 = getelementptr inbounds nuw { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec1453, i32 0, i32 6
   store i64 1, ptr %err.haserr.gep1457, align 8
-  %err.err.gep1458 = getelementptr inbounds { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec1453, i32 0, i32 7
+  %err.err.gep1458 = getelementptr inbounds nuw { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec1453, i32 0, i32 7
   store ptr %err.ptr1430, ptr %err.err.gep1458, align 8
   call void @pthread_exit(ptr null)
   unreachable
 
-err.normal1456:                                   ; preds = %unwrap.abort.922
+err.normal1456:                                   ; preds = %unwrap.abort.951
   %err.panic.printf1459 = call i32 (ptr, ...) @printf(ptr @fmt_error, i64 %err.code1432, i32 %err.msg.len321444, ptr %err.msg.data1446, i32 %err.file.len321450, ptr %err.file.data1452, i64 %err.line1438, i64 %err.col1440)
   call void @exit(i32 1)
   unreachable
 
 str.eq.then1474:                                  ; preds = %choice.exit1373
-  %eq.lhs.data1477 = getelementptr inbounds { i64, ptr }, ptr %choice.res1465, i32 0, i32 1
+  %eq.lhs.data1477 = getelementptr inbounds nuw { i64, ptr }, ptr %choice.res1465, i32 0, i32 1
   %eq.lhs.data1478 = load ptr, ptr %eq.lhs.data1477, align 8
   %eq.memcmp1480 = call i32 @memcmp(ptr %eq.lhs.data1478, ptr @str.7, i64 1)
   %eq.cmp.zero1481 = icmp eq i32 %eq.memcmp1480, 0
@@ -5929,12 +5930,12 @@ choice.else1485:                                  ; preds = %str.eq.merge1476
   %a.null1490 = icmp eq ptr %var.p_vts.2, null
   br i1 %a.null1490, label %a.create1491, label %a.rd.check1503
 
-choice.exit1486:                                  ; preds = %str.eq.merge1476, %unwrap.pos.924
-  %var.p_vts.3 = phi ptr [ %var.p_vts.4, %unwrap.pos.924 ], [ %var.p_vts.2, %str.eq.merge1476 ]
-  %choice.res1580 = phi ptr [ %ret.ub.alloc1579, %unwrap.pos.924 ], [ %choice.res1465, %str.eq.merge1476 ]
+choice.exit1486:                                  ; preds = %str.eq.merge1476, %unwrap.pos.953
+  %var.p_vts.3 = phi ptr [ %var.p_vts.4, %unwrap.pos.953 ], [ %var.p_vts.2, %str.eq.merge1476 ]
+  %choice.res1580 = phi ptr [ %ret.ub.alloc1579, %unwrap.pos.953 ], [ %choice.res1465, %str.eq.merge1476 ]
   %app.str.len1582 = load i64, ptr %choice.res1580, align 8
   %app.str.len1583 = and i64 %app.str.len1582, 281474976710655
-  %app.str.data1584 = getelementptr inbounds { i64, ptr }, ptr %choice.res1580, i32 0, i32 1
+  %app.str.data1584 = getelementptr inbounds nuw { i64, ptr }, ptr %choice.res1580, i32 0, i32 1
   %app.str.data1585 = load ptr, ptr %app.str.data1584, align 8
   %b.app.cur.len1587 = load i64, ptr %builder.new1210, align 8
   %b.app.new.len1588 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %b.app.cur.len1587, i64 %app.str.len1583)
@@ -5948,24 +5949,24 @@ a.create1491:                                     ; preds = %choice.else1485
   %arena.cur1495 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf1496 = call ptr @dva_arena_alloc(ptr %arena.cur1495, i64 128)
   store i64 0, ptr %a.create1494, align 8
-  %a.data.gep1498 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1494, i32 0, i32 1
+  %a.data.gep1498 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1494, i32 0, i32 1
   store ptr %a.buf1496, ptr %a.data.gep1498, align 8
-  %a.cap.gep1499 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1494, i32 0, i32 2
+  %a.cap.gep1499 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1494, i32 0, i32 2
   store i64 16, ptr %a.cap.gep1499, align 8
   br label %a.rd.check1503
 
 a.rd.check1503:                                   ; preds = %choice.else1485, %a.create1491
   %var.p_vts.4 = phi ptr [ %a.create1494, %a.create1491 ], [ %var.p_vts.2, %choice.else1485 ]
   %a.rd.len1509 = load i64, ptr %var.p_vts.4, align 8
-  %a.rd.ge01510 = icmp sge i64 %loop.idx.921.0, 0
-  %a.rd.lt1511 = icmp slt i64 %loop.idx.921.0, %a.rd.len1509
+  %a.rd.ge01510 = icmp sge i64 %loop.idx.950.0, 0
+  %a.rd.lt1511 = icmp slt i64 %loop.idx.950.0, %a.rd.len1509
   %a.rd.bounds1512 = and i1 %a.rd.ge01510, %a.rd.lt1511
   br i1 %a.rd.bounds1512, label %a.rd.ok1504, label %a.rd.err.oob1506
 
 a.rd.ok1504:                                      ; preds = %a.rd.check1503
-  %a.rd.data1513 = getelementptr inbounds { i64, ptr, i64 }, ptr %var.p_vts.4, i32 0, i32 1
+  %a.rd.data1513 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.p_vts.4, i32 0, i32 1
   %a.rd.data1514 = load ptr, ptr %a.rd.data1513, align 8
-  %a.rd.elem.gep1515 = getelementptr i64, ptr %a.rd.data1514, i64 %loop.idx.921.0
+  %a.rd.elem.gep1515 = getelementptr i64, ptr %a.rd.data1514, i64 %loop.idx.950.0
   %a.rd.elem1516 = load i64, ptr %a.rd.elem.gep1515, align 8
   br label %a.rd.done1507
 
@@ -5973,17 +5974,17 @@ a.rd.err.oob1506:                                 ; preds = %a.rd.check1503
   %arena.cur1528 = load ptr, ptr @dva_active_arena_tls, align 8
   %err.alloc1529 = call ptr @dva_arena_alloc(ptr %arena.cur1528, i64 56)
   store i64 4011, ptr %err.alloc1529, align 8
-  %err.msg.gep1531 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1529, i32 0, i32 1
+  %err.msg.gep1531 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1529, i32 0, i32 1
   store ptr @str.4.struct, ptr %err.msg.gep1531, align 8
-  %err.file.gep1532 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1529, i32 0, i32 2
+  %err.file.gep1532 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1529, i32 0, i32 2
   store ptr @str.3.struct, ptr %err.file.gep1532, align 8
-  %err.line.gep1533 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1529, i32 0, i32 3
+  %err.line.gep1533 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1529, i32 0, i32 3
   store i64 335, ptr %err.line.gep1533, align 8
-  %err.col.gep1534 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1529, i32 0, i32 4
+  %err.col.gep1534 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1529, i32 0, i32 4
   store i64 72, ptr %err.col.gep1534, align 8
-  %err.ctx.gep1535 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1529, i32 0, i32 5
-  store i64 %loop.idx.921.0, ptr %err.ctx.gep1535, align 8
-  %err.ctx1.gep1537 = getelementptr inbounds { i64, i64 }, ptr %err.ctx.gep1535, i32 0, i32 1
+  %err.ctx.gep1535 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1529, i32 0, i32 5
+  store i64 %loop.idx.950.0, ptr %err.ctx.gep1535, align 8
+  %err.ctx1.gep1537 = getelementptr inbounds nuw { i64, i64 }, ptr %err.ctx.gep1535, i32 0, i32 1
   store i64 %a.rd.len1509, ptr %err.ctx1.gep1537, align 8
   %err.p2i1538 = ptrtoint ptr %err.alloc1529 to i64
   br label %a.rd.done1507
@@ -5991,9 +5992,9 @@ a.rd.err.oob1506:                                 ; preds = %a.rd.check1503
 a.rd.done1507:                                    ; preds = %a.rd.err.oob1506, %a.rd.ok1504
   %a.rd.tag1539 = phi i1 [ true, %a.rd.ok1504 ], [ false, %a.rd.err.oob1506 ]
   %a.rd.pay1540 = phi i64 [ %a.rd.elem1516, %a.rd.ok1504 ], [ %err.p2i1538, %a.rd.err.oob1506 ]
-  br i1 %a.rd.tag1539, label %unwrap.pos.924, label %unwrap.abort.924
+  br i1 %a.rd.tag1539, label %unwrap.pos.953, label %unwrap.abort.953
 
-unwrap.pos.924:                                   ; preds = %a.rd.done1507
+unwrap.pos.953:                                   ; preds = %a.rd.done1507
   %pay.ptr1576 = inttoptr i64 %a.rd.pay1540 to ptr
   %call.res1577 = call { i64, ptr } @"lsp::format_value_type"(ptr %pay.ptr1576)
   %arena.cur1578 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -6001,41 +6002,41 @@ unwrap.pos.924:                                   ; preds = %a.rd.done1507
   store { i64, ptr } %call.res1577, ptr %ret.ub.alloc1579, align 8
   br label %choice.exit1486
 
-unwrap.abort.924:                                 ; preds = %a.rd.done1507
-  %2 = call i64 @write(i32 2, ptr @expect.reason.925, i64 22)
+unwrap.abort.953:                                 ; preds = %a.rd.done1507
+  %2 = call i64 @write(i32 2, ptr @expect.reason.954, i64 22)
   %err.ptr1545 = inttoptr i64 %a.rd.pay1540 to ptr
   %err.code1547 = load i64, ptr %err.ptr1545, align 8
-  %err.msg.gep1548 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr1545, i32 0, i32 1
+  %err.msg.gep1548 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr1545, i32 0, i32 1
   %err.msg.struct1549 = load ptr, ptr %err.msg.gep1548, align 8
-  %err.file.gep1550 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr1545, i32 0, i32 2
+  %err.file.gep1550 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr1545, i32 0, i32 2
   %err.file.struct1551 = load ptr, ptr %err.file.gep1550, align 8
-  %err.line.gep1552 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr1545, i32 0, i32 3
+  %err.line.gep1552 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr1545, i32 0, i32 3
   %err.line1553 = load i64, ptr %err.line.gep1552, align 8
-  %err.col.gep1554 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr1545, i32 0, i32 4
+  %err.col.gep1554 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr1545, i32 0, i32 4
   %err.col1555 = load i64, ptr %err.col.gep1554, align 8
   %err.msg.len1557 = load i64, ptr %err.msg.struct1549, align 8
   %err.msg.len1558 = and i64 %err.msg.len1557, 281474976710655
   %err.msg.len321559 = trunc i64 %err.msg.len1558 to i32
-  %err.msg.data1560 = getelementptr inbounds { i64, ptr }, ptr %err.msg.struct1549, i32 0, i32 1
+  %err.msg.data1560 = getelementptr inbounds nuw { i64, ptr }, ptr %err.msg.struct1549, i32 0, i32 1
   %err.msg.data1561 = load ptr, ptr %err.msg.data1560, align 8
   %err.file.len1563 = load i64, ptr %err.file.struct1551, align 8
   %err.file.len1564 = and i64 %err.file.len1563, 281474976710655
   %err.file.len321565 = trunc i64 %err.file.len1564 to i32
-  %err.file.data1566 = getelementptr inbounds { i64, ptr }, ptr %err.file.struct1551, i32 0, i32 1
+  %err.file.data1566 = getelementptr inbounds nuw { i64, ptr }, ptr %err.file.struct1551, i32 0, i32 1
   %err.file.data1567 = load ptr, ptr %err.file.data1566, align 8
   %err.thread.rec1568 = load ptr, ptr @dva_thread_rec, align 8
   %err.is.thread1569 = icmp ne ptr %err.thread.rec1568, null
   br i1 %err.is.thread1569, label %err.thread1570, label %err.normal1571
 
-err.thread1570:                                   ; preds = %unwrap.abort.924
-  %err.haserr.gep1572 = getelementptr inbounds { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec1568, i32 0, i32 6
+err.thread1570:                                   ; preds = %unwrap.abort.953
+  %err.haserr.gep1572 = getelementptr inbounds nuw { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec1568, i32 0, i32 6
   store i64 1, ptr %err.haserr.gep1572, align 8
-  %err.err.gep1573 = getelementptr inbounds { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec1568, i32 0, i32 7
+  %err.err.gep1573 = getelementptr inbounds nuw { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec1568, i32 0, i32 7
   store ptr %err.ptr1545, ptr %err.err.gep1573, align 8
   call void @pthread_exit(ptr null)
   unreachable
 
-err.normal1571:                                   ; preds = %unwrap.abort.924
+err.normal1571:                                   ; preds = %unwrap.abort.953
   %err.panic.printf1574 = call i32 (ptr, ...) @printf(ptr @fmt_error, i64 %err.code1547, i32 %err.msg.len321559, ptr %err.msg.data1561, i32 %err.file.len321565, ptr %err.file.data1567, i64 %err.line1553, i64 %err.col1555)
   call void @exit(i32 1)
   unreachable
@@ -6068,8 +6069,8 @@ b.grow_done1599:                                  ; preds = %b.app.new.len1591, 
   %b.app.nul1623 = getelementptr i8, ptr %b.app.data1621, i64 %sum1589
   store i8 0, ptr %b.app.nul1623, align 1
   store i64 %sum1589, ptr %builder.new1210, align 8
-  %loop.next1626 = add nsw i64 %loop.idx.921.0, 1
-  br label %loop.header.921
+  %loop.next1626 = add nsw i64 %loop.idx.950.0, 1
+  br label %loop.header.950
 
 b.new.buf.len21612:                               ; preds = %b.grow21597
   %arena.cur1615 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -6137,7 +6138,7 @@ str_overflow_abort1658:                           ; preds = %b.grow21642
   unreachable
 
 str.eq.then1682:                                  ; preds = %b.grow_done1644
-  %eq.lhs.data1685 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc1673, i32 0, i32 1
+  %eq.lhs.data1685 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc1673, i32 0, i32 1
   %eq.lhs.data1686 = load ptr, ptr %eq.lhs.data1685, align 8
   %eq.memcmp1688 = call i32 @memcmp(ptr %eq.lhs.data1686, ptr @str.7, i64 1)
   %eq.cmp.zero1689 = icmp eq i32 %eq.memcmp1688, 0
@@ -6159,7 +6160,7 @@ choice.exit1694:                                  ; preds = %str.eq.merge1684, %
   %choice.res1700 = phi ptr [ %ret.ub.alloc1699, %choice.else1693 ], [ %ret.ub.alloc1673, %str.eq.merge1684 ]
   %app.str.len1702 = load i64, ptr %choice.res1700, align 8
   %app.str.len1703 = and i64 %app.str.len1702, 281474976710655
-  %app.str.data1704 = getelementptr inbounds { i64, ptr }, ptr %choice.res1700, i32 0, i32 1
+  %app.str.data1704 = getelementptr inbounds nuw { i64, ptr }, ptr %choice.res1700, i32 0, i32 1
   %app.str.data1705 = load ptr, ptr %app.str.data1704, align 8
   %b.app.cur.len1707 = load i64, ptr %builder.new1210, align 8
   %b.app.new.len1708 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %b.app.cur.len1707, i64 %app.str.len1703)
@@ -6197,7 +6198,7 @@ b.grow_done1719:                                  ; preds = %b.app.new.len1711, 
   store i64 %sum1709, ptr %builder.new1210, align 8
   %b.freeze.data1749 = load ptr, ptr %b.data.gep1211, align 8
   %b.freeze.arena1750 = load ptr, ptr @dva_active_arena_tls, align 8
-  %b.freeze.nc.gep1751 = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena1750, i32 0, i32 1
+  %b.freeze.nc.gep1751 = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena1750, i32 0, i32 1
   %b.freeze.nc1752 = load i64, ptr %b.freeze.nc.gep1751, align 8
   %b.freeze.has.chunk1753 = icmp sgt i64 %b.freeze.nc1752, 0
   br i1 %b.freeze.has.chunk1753, label %b.freeze.check1754, label %b.freeze.done1756
@@ -6218,10 +6219,10 @@ str_overflow_abort1733:                           ; preds = %b.grow21717
 
 b.freeze.check1754:                               ; preds = %b.grow_done1719
   %b.freeze.last.idx1757 = sub nuw nsw i64 %b.freeze.nc1752, 1
-  %b.freeze.chunks.gep1758 = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena1750, i32 0, i32 3
+  %b.freeze.chunks.gep1758 = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena1750, i32 0, i32 3
   %b.freeze.chunk.slot1759 = getelementptr [16384 x ptr], ptr %b.freeze.chunks.gep1758, i64 0, i64 %b.freeze.last.idx1757
   %b.freeze.last.chunk1760 = load ptr, ptr %b.freeze.chunk.slot1759, align 8
-  %b.freeze.off.gep1761 = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena1750, i32 0, i32 2
+  %b.freeze.off.gep1761 = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena1750, i32 0, i32 2
   %b.freeze.off1762 = load i64, ptr %b.freeze.off.gep1761, align 8
   %b.freeze.bump1763 = getelementptr i8, ptr %b.freeze.last.chunk1760, i64 %b.freeze.off1762
   %b.freeze.cap1765 = load i64, ptr %b.freeze.arena1750, align 8
@@ -6244,7 +6245,7 @@ b.freeze.copy1755:                                ; preds = %b.freeze.check1754
 b.freeze.done1756:                                ; preds = %b.freeze.copy1755, %b.freeze.check1754, %b.grow_done1719
   %b.freeze.data1776 = phi ptr [ %b.freeze.data1749, %b.grow_done1719 ], [ %b.freeze.data1749, %b.freeze.check1754 ], [ %b.freeze.fresh1774, %b.freeze.copy1755 ]
   store i64 %sum1709, ptr %builder.freeze1777, align 8
-  %str.build.data.gep1779 = getelementptr inbounds { i64, ptr }, ptr %builder.freeze1777, i32 0, i32 1
+  %str.build.data.gep1779 = getelementptr inbounds nuw { i64, ptr }, ptr %builder.freeze1777, i32 0, i32 1
   store ptr %b.freeze.data1776, ptr %str.build.data.gep1779, align 8
   store i64 0, ptr %builder.new1210, align 8
   store ptr null, ptr %b.data.gep1211, align 8
@@ -6252,11 +6253,11 @@ b.freeze.done1756:                                ; preds = %b.freeze.copy1755, 
   br label %choice.exit
 
 choice.case1783:                                  ; preds = %entry
-  %pay.gep1788 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %pay.gep1788 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %payload.ptr1789 = load ptr, ptr %pay.gep1788, align 8
   %fld.load1795 = load i64, ptr %payload.ptr1789, align 8
   %cat.ilen = call i64 @dva_fmt_i64_buf(ptr %cat.ibuf, i64 %fld.load1795, i1 false)
-  %fld.gep1798 = getelementptr inbounds { i64, ptr }, ptr %payload.ptr1789, i32 0, i32 1
+  %fld.gep1798 = getelementptr inbounds nuw { i64, ptr }, ptr %payload.ptr1789, i32 0, i32 1
   %fld.load1799 = load ptr, ptr %fld.gep1798, align 8
   %call.res1800 = call { i64, ptr } @"lsp::format_type_info"(ptr %fld.load1799)
   %call.res1800.fca.0.extract = extractvalue { i64, ptr } %call.res1800, 0
@@ -6312,7 +6313,7 @@ concat.tot.len1828:                               ; preds = %cat.sum.len1822
   %concat.nul1839 = getelementptr i8, ptr %concat.buf1832, i64 %sum1820
   store i8 0, ptr %concat.nul1839, align 1
   store i64 %sum1820, ptr %concat.str1840, align 8
-  %str.build.data.gep1842 = getelementptr inbounds { i64, ptr }, ptr %concat.str1840, i32 0, i32 1
+  %str.build.data.gep1842 = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str1840, i32 0, i32 1
   store ptr %concat.buf1832, ptr %str.build.data.gep1842, align 8
   br label %choice.exit
 
@@ -6321,44 +6322,44 @@ str_overflow_abort1829:                           ; preds = %cat.sum.len1822
   unreachable
 }
 
-declare { i64, ptr } @"str::from_int"(i64) #3
+declare { i64, ptr } @"str::from_int"(i64) #0
 
-define i1 @"lsp::is_fwd_marker"(ptr %0) #3 {
+define i1 @"lsp::is_fwd_marker"(ptr %0) #0 {
 entry:
   %tag.id = load i64, ptr %0, align 8
   %tag.match = icmp eq i64 %tag.id, 3
   br i1 %tag.match, label %choice.case, label %choice.exit
 
-choice.exit:                                      ; preds = %and.926.then, %choice.case, %entry
-  %choice.res = phi i1 [ false, %entry ], [ %eq.cmp.zero, %and.926.then ], [ false, %choice.case ]
+choice.exit:                                      ; preds = %and.955.then, %choice.case, %entry
+  %choice.res = phi i1 [ false, %entry ], [ %eq.cmp.zero, %and.955.then ], [ false, %choice.case ]
   ret i1 %choice.res
 
 choice.case:                                      ; preds = %entry
-  %pay.gep = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %pay.gep = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %payload.ptr = load ptr, ptr %pay.gep, align 8
   %str.len.query2 = load i64, ptr %payload.ptr, align 8
   %str.len.query3 = and i64 %str.len.query2, 281474976710655
   %cmptmp = icmp sge i64 %str.len.query3, 5
-  br i1 %cmptmp, label %and.926.then, label %choice.exit
+  br i1 %cmptmp, label %and.955.then, label %choice.exit
 
-and.926.then:                                     ; preds = %choice.case
-  %s.read.data = getelementptr inbounds { i64, ptr }, ptr %payload.ptr, i32 0, i32 1
+and.955.then:                                     ; preds = %choice.case
+  %s.read.data = getelementptr inbounds nuw { i64, ptr }, ptr %payload.ptr, i32 0, i32 1
   %s.read.data7 = load ptr, ptr %s.read.data, align 8
   %eq.memcmp = call i32 @memcmp(ptr %s.read.data7, ptr @str.50, i64 5)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
   br label %choice.exit
 }
 
-define ptr @"lsp::extract_symbols"(ptr %0, ptr %1, ptr %2) #3 {
+define ptr @"lsp::extract_symbols"(ptr %0, ptr %1, ptr %2) #0 {
 entry:
   %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
   %a.new = call ptr @dva_arena_alloc(ptr %arena.cur, i64 24)
   %arena.cur1 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur1, i64 128)
   store i64 0, ptr %a.new, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.new, i32 0, i32 1
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.new, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.new, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.new, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
   %a.null = icmp eq ptr %0, null
   br i1 %a.null, label %a.create, label %a.after
@@ -6369,54 +6370,54 @@ a.create:                                         ; preds = %entry
   %arena.cur4 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf5 = call ptr @dva_arena_alloc(ptr %arena.cur4, i64 128)
   store i64 0, ptr %a.create3, align 8
-  %a.data.gep7 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create3, i32 0, i32 1
+  %a.data.gep7 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create3, i32 0, i32 1
   store ptr %a.buf5, ptr %a.data.gep7, align 8
-  %a.cap.gep8 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create3, i32 0, i32 2
+  %a.cap.gep8 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create3, i32 0, i32 2
   store i64 16, ptr %a.cap.gep8, align 8
   br label %a.after
 
 a.after:                                          ; preds = %a.create, %entry
   %var.stmts.0 = phi ptr [ %a.create3, %a.create ], [ %0, %entry ]
   %arr.cycle.len9 = load i64, ptr %var.stmts.0, align 8
-  %arr.cycle.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.stmts.0, i32 0, i32 1
+  %arr.cycle.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.stmts.0, i32 0, i32 1
   %arr.cycle.data10 = load ptr, ptr %arr.cycle.data, align 8
-  br label %loop.header.928
+  br label %loop.header.956
 
-loop.header.928:                                  ; preds = %choice.exit150, %a.after
-  %loop.idx.928.0 = phi i64 [ 0, %a.after ], [ %loop.next1374, %choice.exit150 ]
+loop.header.956:                                  ; preds = %choice.exit150, %a.after
+  %loop.idx.956.0 = phi i64 [ 0, %a.after ], [ %loop.next1374, %choice.exit150 ]
   %var.syms.0 = phi ptr [ %a.new, %a.after ], [ %var.syms.1, %choice.exit150 ]
   %var.cols.0 = phi ptr [ %2, %a.after ], [ %var.cols.1, %choice.exit150 ]
   %var.lines.0 = phi ptr [ %1, %a.after ], [ %var.lines.1, %choice.exit150 ]
-  %loop.cond = icmp slt i64 %loop.idx.928.0, %arr.cycle.len9
-  br i1 %loop.cond, label %loop.body.928, label %loop.exit.928
+  %loop.cond = icmp slt i64 %loop.idx.956.0, %arr.cycle.len9
+  br i1 %loop.cond, label %loop.body.956, label %loop.exit.956
 
-loop.body.928:                                    ; preds = %loop.header.928
-  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data10, i64 %loop.idx.928.0
+loop.body.956:                                    ; preds = %loop.header.956
+  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data10, i64 %loop.idx.956.0
   %arr.elem.raw = load i64, ptr %arr.elem.gep, align 8
   %slot.i2p = inttoptr i64 %arr.elem.raw to ptr
   %a.null14 = icmp eq ptr %var.lines.0, null
   br i1 %a.null14, label %a.create15, label %a.after16
 
-loop.exit.928:                                    ; preds = %loop.header.928
+loop.exit.956:                                    ; preds = %loop.header.956
   %a.null1377 = icmp eq ptr %var.syms.0, null
   br i1 %a.null1377, label %a.create1378, label %a.after1379
 
-a.create15:                                       ; preds = %loop.body.928
+a.create15:                                       ; preds = %loop.body.956
   %arena.cur17 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.create18 = call ptr @dva_arena_alloc(ptr %arena.cur17, i64 24)
   %arena.cur19 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf20 = call ptr @dva_arena_alloc(ptr %arena.cur19, i64 128)
   store i64 0, ptr %a.create18, align 8
-  %a.data.gep22 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create18, i32 0, i32 1
+  %a.data.gep22 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create18, i32 0, i32 1
   store ptr %a.buf20, ptr %a.data.gep22, align 8
-  %a.cap.gep23 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create18, i32 0, i32 2
+  %a.cap.gep23 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create18, i32 0, i32 2
   store i64 16, ptr %a.cap.gep23, align 8
   br label %a.after16
 
-a.after16:                                        ; preds = %a.create15, %loop.body.928
-  %var.lines.1 = phi ptr [ %a.create18, %a.create15 ], [ %var.lines.0, %loop.body.928 ]
+a.after16:                                        ; preds = %a.create15, %loop.body.956
+  %var.lines.1 = phi ptr [ %a.create18, %a.create15 ], [ %var.lines.0, %loop.body.956 ]
   %a.len.query25 = load i64, ptr %var.lines.1, align 8
-  %cmptmp = icmp slt i64 %loop.idx.928.0, %a.len.query25
+  %cmptmp = icmp slt i64 %loop.idx.956.0, %a.len.query25
   br i1 %cmptmp, label %a.rd.check, label %choice.exit
 
 choice.exit:                                      ; preds = %a.after16, %a.rd.done
@@ -6425,13 +6426,13 @@ choice.exit:                                      ; preds = %a.after16, %a.rd.do
   br i1 %a.null66, label %a.create67, label %a.after68
 
 a.rd.check:                                       ; preds = %a.after16
-  %a.rd.ge0 = icmp sge i64 %loop.idx.928.0, 0
+  %a.rd.ge0 = icmp sge i64 %loop.idx.956.0, 0
   br i1 %a.rd.ge0, label %a.rd.ok, label %a.rd.err.oob
 
 a.rd.ok:                                          ; preds = %a.rd.check
-  %a.rd.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.lines.1, i32 0, i32 1
+  %a.rd.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.lines.1, i32 0, i32 1
   %a.rd.data41 = load ptr, ptr %a.rd.data, align 8
-  %a.rd.elem.gep = getelementptr i64, ptr %a.rd.data41, i64 %loop.idx.928.0
+  %a.rd.elem.gep = getelementptr i64, ptr %a.rd.data41, i64 %loop.idx.956.0
   %a.rd.elem = load i64, ptr %a.rd.elem.gep, align 8
   br label %a.rd.done
 
@@ -6439,17 +6440,17 @@ a.rd.err.oob:                                     ; preds = %a.rd.check
   %arena.cur43 = load ptr, ptr @dva_active_arena_tls, align 8
   %err.alloc44 = call ptr @dva_arena_alloc(ptr %arena.cur43, i64 56)
   store i64 4011, ptr %err.alloc44, align 8
-  %err.msg.gep46 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc44, i32 0, i32 1
+  %err.msg.gep46 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc44, i32 0, i32 1
   store ptr @str.4.struct, ptr %err.msg.gep46, align 8
-  %err.file.gep47 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc44, i32 0, i32 2
+  %err.file.gep47 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc44, i32 0, i32 2
   store ptr @str.3.struct, ptr %err.file.gep47, align 8
-  %err.line.gep48 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc44, i32 0, i32 3
+  %err.line.gep48 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc44, i32 0, i32 3
   store i64 355, ptr %err.line.gep48, align 8
-  %err.col.gep49 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc44, i32 0, i32 4
+  %err.col.gep49 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc44, i32 0, i32 4
   store i64 39, ptr %err.col.gep49, align 8
-  %err.ctx.gep50 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc44, i32 0, i32 5
-  store i64 %loop.idx.928.0, ptr %err.ctx.gep50, align 8
-  %err.ctx1.gep52 = getelementptr inbounds { i64, i64 }, ptr %err.ctx.gep50, i32 0, i32 1
+  %err.ctx.gep50 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc44, i32 0, i32 5
+  store i64 %loop.idx.956.0, ptr %err.ctx.gep50, align 8
+  %err.ctx1.gep52 = getelementptr inbounds nuw { i64, i64 }, ptr %err.ctx.gep50, i32 0, i32 1
   store i64 %a.len.query25, ptr %err.ctx1.gep52, align 8
   %err.p2i53 = ptrtoint ptr %err.alloc44 to i64
   br label %a.rd.done
@@ -6466,16 +6467,16 @@ a.create67:                                       ; preds = %choice.exit
   %arena.cur71 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf72 = call ptr @dva_arena_alloc(ptr %arena.cur71, i64 128)
   store i64 0, ptr %a.create70, align 8
-  %a.data.gep74 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create70, i32 0, i32 1
+  %a.data.gep74 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create70, i32 0, i32 1
   store ptr %a.buf72, ptr %a.data.gep74, align 8
-  %a.cap.gep75 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create70, i32 0, i32 2
+  %a.cap.gep75 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create70, i32 0, i32 2
   store i64 16, ptr %a.cap.gep75, align 8
   br label %a.after68
 
 a.after68:                                        ; preds = %a.create67, %choice.exit
   %var.cols.1 = phi ptr [ %a.create70, %a.create67 ], [ %var.cols.0, %choice.exit ]
   %a.len.query78 = load i64, ptr %var.cols.1, align 8
-  %cmptmp79 = icmp slt i64 %loop.idx.928.0, %a.len.query78
+  %cmptmp79 = icmp slt i64 %loop.idx.956.0, %a.len.query78
   br i1 %cmptmp79, label %a.rd.check98, label %choice.exit82
 
 choice.exit82:                                    ; preds = %a.after68, %a.rd.done102
@@ -6488,13 +6489,13 @@ choice.exit82:                                    ; preds = %a.after68, %a.rd.do
   ]
 
 a.rd.check98:                                     ; preds = %a.after68
-  %a.rd.ge0105 = icmp sge i64 %loop.idx.928.0, 0
+  %a.rd.ge0105 = icmp sge i64 %loop.idx.956.0, 0
   br i1 %a.rd.ge0105, label %a.rd.ok99, label %a.rd.err.oob101
 
 a.rd.ok99:                                        ; preds = %a.rd.check98
-  %a.rd.data108 = getelementptr inbounds { i64, ptr, i64 }, ptr %var.cols.1, i32 0, i32 1
+  %a.rd.data108 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.cols.1, i32 0, i32 1
   %a.rd.data109 = load ptr, ptr %a.rd.data108, align 8
-  %a.rd.elem.gep110 = getelementptr i64, ptr %a.rd.data109, i64 %loop.idx.928.0
+  %a.rd.elem.gep110 = getelementptr i64, ptr %a.rd.data109, i64 %loop.idx.956.0
   %a.rd.elem111 = load i64, ptr %a.rd.elem.gep110, align 8
   br label %a.rd.done102
 
@@ -6502,17 +6503,17 @@ a.rd.err.oob101:                                  ; preds = %a.rd.check98
   %arena.cur123 = load ptr, ptr @dva_active_arena_tls, align 8
   %err.alloc124 = call ptr @dva_arena_alloc(ptr %arena.cur123, i64 56)
   store i64 4011, ptr %err.alloc124, align 8
-  %err.msg.gep126 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc124, i32 0, i32 1
+  %err.msg.gep126 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc124, i32 0, i32 1
   store ptr @str.4.struct, ptr %err.msg.gep126, align 8
-  %err.file.gep127 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc124, i32 0, i32 2
+  %err.file.gep127 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc124, i32 0, i32 2
   store ptr @str.3.struct, ptr %err.file.gep127, align 8
-  %err.line.gep128 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc124, i32 0, i32 3
+  %err.line.gep128 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc124, i32 0, i32 3
   store i64 356, ptr %err.line.gep128, align 8
-  %err.col.gep129 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc124, i32 0, i32 4
+  %err.col.gep129 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc124, i32 0, i32 4
   store i64 37, ptr %err.col.gep129, align 8
-  %err.ctx.gep130 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc124, i32 0, i32 5
-  store i64 %loop.idx.928.0, ptr %err.ctx.gep130, align 8
-  %err.ctx1.gep132 = getelementptr inbounds { i64, i64 }, ptr %err.ctx.gep130, i32 0, i32 1
+  %err.ctx.gep130 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc124, i32 0, i32 5
+  store i64 %loop.idx.956.0, ptr %err.ctx.gep130, align 8
+  %err.ctx1.gep132 = getelementptr inbounds nuw { i64, i64 }, ptr %err.ctx.gep130, i32 0, i32 1
   store i64 %a.len.query78, ptr %err.ctx1.gep132, align 8
   %err.p2i133 = ptrtoint ptr %err.alloc124 to i64
   br label %a.rd.done102
@@ -6525,13 +6526,13 @@ a.rd.done102:                                     ; preds = %a.rd.err.oob101, %a
 
 choice.exit150:                                   ; preds = %choice.exit1058, %a.store1359, %choice.exit82, %a.store638, %a.store
   %var.syms.1 = phi ptr [ %var.syms.2, %a.store ], [ %var.syms.3, %a.store638 ], [ %var.syms.0, %choice.exit82 ], [ %var.syms.11, %a.store1359 ], [ %var.syms.4, %choice.exit1058 ]
-  %loop.next1374 = add i64 %loop.idx.928.0, 1
-  br label %loop.header.928
+  %loop.next1374 = add i64 %loop.idx.956.0, 1
+  br label %loop.header.956
 
 choice.case:                                      ; preds = %choice.exit82
-  %pay.gep = getelementptr inbounds { i64, ptr }, ptr %slot.i2p, i32 0, i32 1
+  %pay.gep = getelementptr inbounds nuw { i64, ptr }, ptr %slot.i2p, i32 0, i32 1
   %payload.ptr = load ptr, ptr %pay.gep, align 8
-  %fld.gep = getelementptr inbounds { ptr, ptr }, ptr %payload.ptr, i32 0, i32 1
+  %fld.gep = getelementptr inbounds nuw { ptr, ptr }, ptr %payload.ptr, i32 0, i32 1
   %fld.load = load ptr, ptr %fld.gep, align 8
   %tag.id157 = load i64, ptr %fld.load, align 8
   %tag.match158 = icmp eq i64 %tag.id157, 5
@@ -6541,7 +6542,7 @@ choice.case:                                      ; preds = %choice.exit82
   %fld.load167 = load ptr, ptr %payload.ptr, align 8
   %cat.seg168 = load i64, ptr %fld.load167, align 8
   %cat.seg169 = and i64 %cat.seg168, 281474976710655
-  %cat.seg170 = getelementptr inbounds { i64, ptr }, ptr %fld.load167, i32 0, i32 1
+  %cat.seg170 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load167, i32 0, i32 1
   %cat.seg171 = load ptr, ptr %cat.seg170, align 8
   %fld.load175 = load ptr, ptr %fld.gep, align 8
   %call.res = call { i64, ptr } @"lsp::format_type_info"(ptr %fld.load175)
@@ -6572,7 +6573,7 @@ choice.case:                                      ; preds = %choice.exit82
   %arena.cur204 = load ptr, ptr @dva_active_arena_tls, align 8
   %concat.str = call ptr @dva_arena_alloc(ptr %arena.cur204, i64 16)
   store i64 %sum189, ptr %concat.str, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   %fld.load207 = load ptr, ptr %payload.ptr, align 8
   %str.len.query217 = load i64, ptr %fld.load207, align 8
@@ -6581,21 +6582,21 @@ choice.case:                                      ; preds = %choice.exit82
   %arena.cur219 = load ptr, ptr @dva_active_arena_tls, align 8
   %rec.alloc = call ptr @dva_arena_alloc(ptr %arena.cur219, i64 ptrtoint (ptr getelementptr ({ ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr null, i32 1) to i64))
   store ptr %fld.load207, ptr %rec.alloc, align 8
-  %rec.fld220 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 1
+  %rec.fld220 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 1
   store ptr %concat.str, ptr %rec.fld220, align 8
-  %rec.fld221 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 2
+  %rec.fld221 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 2
   store i64 %choice.res164, ptr %rec.fld221, align 8
-  %rec.fld222 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 3
+  %rec.fld222 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 3
   store i64 %choice.res62, ptr %rec.fld222, align 8
-  %rec.fld223 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 4
+  %rec.fld223 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 4
   store i64 %choice.res148, ptr %rec.fld223, align 8
-  %rec.fld224 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 5
+  %rec.fld224 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 5
   store i64 %choice.res62, ptr %rec.fld224, align 8
-  %rec.fld225 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 6
+  %rec.fld225 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 6
   store i64 %addtmp, ptr %rec.fld225, align 8
-  %rec.fld226 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 7
+  %rec.fld226 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 7
   store i1 true, ptr %rec.fld226, align 1
-  %rec.fld227 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 8
+  %rec.fld227 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 8
   store i1 false, ptr %rec.fld227, align 1
   %a.null229 = icmp eq ptr %var.syms.0, null
   br i1 %a.null229, label %a.create230, label %a.check
@@ -6606,16 +6607,16 @@ a.create230:                                      ; preds = %choice.case
   %arena.cur234 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf235 = call ptr @dva_arena_alloc(ptr %arena.cur234, i64 128)
   store i64 0, ptr %a.create233, align 8
-  %a.data.gep237 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create233, i32 0, i32 1
+  %a.data.gep237 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create233, i32 0, i32 1
   store ptr %a.buf235, ptr %a.data.gep237, align 8
-  %a.cap.gep238 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create233, i32 0, i32 2
+  %a.cap.gep238 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create233, i32 0, i32 2
   store i64 16, ptr %a.cap.gep238, align 8
   br label %a.check
 
 a.check:                                          ; preds = %choice.case, %a.create230
   %var.syms.2 = phi ptr [ %a.create233, %a.create230 ], [ %var.syms.0, %choice.case ]
   %a.len240 = load i64, ptr %var.syms.2, align 8
-  %a.cap = getelementptr inbounds { i64, ptr, i64 }, ptr %var.syms.2, i32 0, i32 2
+  %a.cap = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.syms.2, i32 0, i32 2
   %a.cap241 = load i64, ptr %a.cap, align 8
   %a.needs.grow = icmp eq i64 %a.len240, %a.cap241
   br i1 %a.needs.grow, label %a.grow, label %a.store
@@ -6625,7 +6626,7 @@ a.grow:                                           ; preds = %a.check
   br label %a.store
 
 a.store:                                          ; preds = %a.grow, %a.check
-  %a.cur.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.syms.2, i32 0, i32 1
+  %a.cur.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.syms.2, i32 0, i32 1
   %a.cur.data242 = load ptr, ptr %a.cur.data, align 8
   %a.cur.len243 = load i64, ptr %var.syms.2, align 8
   %a.elem.gep = getelementptr i64, ptr %a.cur.data242, i64 %a.cur.len243
@@ -6636,19 +6637,19 @@ a.store:                                          ; preds = %a.grow, %a.check
   br label %choice.exit150
 
 choice.case244:                                   ; preds = %choice.exit82
-  %pay.gep249 = getelementptr inbounds { i64, ptr }, ptr %slot.i2p, i32 0, i32 1
+  %pay.gep249 = getelementptr inbounds nuw { i64, ptr }, ptr %slot.i2p, i32 0, i32 1
   %payload.ptr250 = load ptr, ptr %pay.gep249, align 8
   %arena.cur252 = load ptr, ptr @dva_active_arena_tls, align 8
   %builder.new = call ptr @dva_arena_alloc(ptr %arena.cur252, i64 24)
-  %b.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %builder.new, i32 0, i32 1
-  %b.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %builder.new, i32 0, i32 2
+  %b.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %builder.new, i32 0, i32 1
+  %b.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %builder.new, i32 0, i32 2
   %arena.cur259 = load ptr, ptr @dva_active_arena_tls, align 8
   %b.buf = call ptr @dva_arena_alloc(ptr %arena.cur259, i64 65)
   store i8 0, ptr %b.buf, align 1
   store i64 0, ptr %builder.new, align 8
   store ptr %b.buf, ptr %b.data.gep, align 8
   store i64 64, ptr %b.cap.gep, align 8
-  %fld.gep262 = getelementptr inbounds { ptr, ptr, ptr, ptr, ptr, ptr, i1 }, ptr %payload.ptr250, i32 0, i32 1
+  %fld.gep262 = getelementptr inbounds nuw { ptr, ptr, ptr, ptr, ptr, ptr, i1, i1 }, ptr %payload.ptr250, i32 0, i32 1
   %fld.load263 = load ptr, ptr %fld.gep262, align 8
   %b.str.len265 = load i64, ptr %fld.load263, align 8
   %b.str.len266 = and i64 %b.str.len265, 281474976710655
@@ -6689,7 +6690,7 @@ b.grow_done:                                      ; preds = %b.rec.new.len274, %
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %b.rec.dst, ptr align 1 @str.53, i64 9, i1 false)
   %b.rec.off = add i64 %b.rec.cur.len271, 9
   %b.rec.dst287 = getelementptr i8, ptr %b.rec.data286, i64 %b.rec.off
-  %b.str.data288 = getelementptr inbounds { i64, ptr }, ptr %fld.load263, i32 0, i32 1
+  %b.str.data288 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load263, i32 0, i32 1
   %b.str.data289 = load ptr, ptr %b.str.data288, align 8
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %b.rec.dst287, ptr align 1 %b.str.data289, i64 %b.str.len266, i1 false)
   %b.rec.off290 = add i64 %b.rec.off, %b.str.len266
@@ -6698,7 +6699,7 @@ b.grow_done:                                      ; preds = %b.rec.new.len274, %
   %b.rec.nul = getelementptr i8, ptr %b.rec.data286, i64 %sum272
   store i8 0, ptr %b.rec.nul, align 1
   store i64 %sum272, ptr %builder.new, align 8
-  %fld.gep296 = getelementptr inbounds { ptr, ptr, ptr, ptr, ptr, ptr, i1 }, ptr %payload.ptr250, i32 0, i32 3
+  %fld.gep296 = getelementptr inbounds nuw { ptr, ptr, ptr, ptr, ptr, ptr, i1, i1 }, ptr %payload.ptr250, i32 0, i32 3
   %fld.load297 = load ptr, ptr %fld.gep296, align 8
   %a.len.query299 = load i64, ptr %fld.load297, align 8
   %cmptmp300 = icmp eq i64 %a.len.query299, 0
@@ -6711,11 +6712,11 @@ choice.then301:                                   ; preds = %b.grow_done
   br i1 %ovf308, label %str_overflow_abort310, label %b.app.new.len309
 
 choice.else302:                                   ; preds = %b.grow_done
-  %arr.cycle.data345 = getelementptr inbounds { i64, ptr, i64 }, ptr %fld.load297, i32 0, i32 1
+  %arr.cycle.data345 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %fld.load297, i32 0, i32 1
   %arr.cycle.data346 = load ptr, ptr %arr.cycle.data345, align 8
-  br label %loop.header.929
+  br label %loop.header.957
 
-choice.exit303:                                   ; preds = %loop.header.929, %b.grow_done317
+choice.exit303:                                   ; preds = %loop.header.957, %b.grow_done317
   %b.app.cur.len473 = load i64, ptr %builder.new, align 8
   %b.app.new.len474 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %b.app.cur.len473, i64 4)
   %sum475 = extractvalue { i64, i1 } %b.app.new.len474, 0
@@ -6766,27 +6767,27 @@ str_overflow_abort331:                            ; preds = %b.grow2315
   call void @dva_abort_str_overflow_msg()
   unreachable
 
-loop.header.929:                                  ; preds = %b.grow_done442, %choice.else302
-  %loop.idx.929.0 = phi i64 [ 0, %choice.else302 ], [ %loop.next, %b.grow_done442 ]
-  %loop.cond348 = icmp slt i64 %loop.idx.929.0, %a.len.query299
-  br i1 %loop.cond348, label %loop.body.929, label %choice.exit303
+loop.header.957:                                  ; preds = %b.grow_done442, %choice.else302
+  %loop.idx.957.0 = phi i64 [ 0, %choice.else302 ], [ %loop.next, %b.grow_done442 ]
+  %loop.cond348 = icmp slt i64 %loop.idx.957.0, %a.len.query299
+  br i1 %loop.cond348, label %loop.body.957, label %choice.exit303
 
-loop.body.929:                                    ; preds = %loop.header.929
-  %arr.elem.gep350 = getelementptr i64, ptr %arr.cycle.data346, i64 %loop.idx.929.0
+loop.body.957:                                    ; preds = %loop.header.957
+  %arr.elem.gep350 = getelementptr i64, ptr %arr.cycle.data346, i64 %loop.idx.957.0
   %arr.elem.raw351 = load i64, ptr %arr.elem.gep350, align 8
   %slot.i2p352 = inttoptr i64 %arr.elem.raw351 to ptr
-  %cmptmp356 = icmp sgt i64 %loop.idx.929.0, 0
+  %cmptmp356 = icmp sgt i64 %loop.idx.957.0, 0
   br i1 %cmptmp356, label %choice.then357, label %choice.exit358
 
-choice.then357:                                   ; preds = %loop.body.929
+choice.then357:                                   ; preds = %loop.body.957
   %b.app.cur.len364 = load i64, ptr %builder.new, align 8
   %b.app.new.len365 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %b.app.cur.len364, i64 2)
   %sum366 = extractvalue { i64, i1 } %b.app.new.len365, 0
   %ovf367 = extractvalue { i64, i1 } %b.app.new.len365, 1
   br i1 %ovf367, label %str_overflow_abort369, label %b.app.new.len368
 
-choice.exit358:                                   ; preds = %b.grow_done376, %loop.body.929
-  %fld.gep403 = getelementptr inbounds { ptr, ptr, ptr }, ptr %slot.i2p352, i32 0, i32 2
+choice.exit358:                                   ; preds = %b.grow_done376, %loop.body.957
+  %fld.gep403 = getelementptr inbounds nuw { ptr, ptr, ptr }, ptr %slot.i2p352, i32 0, i32 2
   %fld.load404 = load ptr, ptr %fld.gep403, align 8
   %call.res405 = call { i64, ptr } @"lsp::format_type_info"(ptr %fld.load404)
   %arena.cur406 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -6842,7 +6843,7 @@ str_overflow_abort390:                            ; preds = %b.grow2374
   unreachable
 
 str.eq.then:                                      ; preds = %choice.exit358
-  %eq.lhs.data = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc, i32 0, i32 1
+  %eq.lhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc, i32 0, i32 1
   %eq.lhs.data412 = load ptr, ptr %eq.lhs.data, align 8
   %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data412, ptr @str.7, i64 1)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
@@ -6854,7 +6855,7 @@ str.eq.merge:                                     ; preds = %choice.exit358, %st
   br i1 %str.neq, label %choice.exit415, label %choice.else414
 
 choice.else414:                                   ; preds = %str.eq.merge
-  %fld.gep418 = getelementptr inbounds { ptr, ptr, ptr }, ptr %slot.i2p352, i32 0, i32 1
+  %fld.gep418 = getelementptr inbounds nuw { ptr, ptr, ptr }, ptr %slot.i2p352, i32 0, i32 1
   %fld.load419 = load ptr, ptr %fld.gep418, align 8
   %call.res420 = call { i64, ptr } @"lsp::format_value_type"(ptr %fld.load419)
   %arena.cur421 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -6866,7 +6867,7 @@ choice.exit415:                                   ; preds = %str.eq.merge, %choi
   %choice.res423 = phi ptr [ %ret.ub.alloc422, %choice.else414 ], [ %ret.ub.alloc, %str.eq.merge ]
   %app.str.len425 = load i64, ptr %choice.res423, align 8
   %app.str.len426 = and i64 %app.str.len425, 281474976710655
-  %app.str.data427 = getelementptr inbounds { i64, ptr }, ptr %choice.res423, i32 0, i32 1
+  %app.str.data427 = getelementptr inbounds nuw { i64, ptr }, ptr %choice.res423, i32 0, i32 1
   %app.str.data428 = load ptr, ptr %app.str.data427, align 8
   %b.app.cur.len430 = load i64, ptr %builder.new, align 8
   %b.app.new.len431 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %b.app.cur.len430, i64 %app.str.len426)
@@ -6902,8 +6903,8 @@ b.grow_done442:                                   ; preds = %b.app.new.len434, %
   %b.app.nul466 = getelementptr i8, ptr %b.app.data464, i64 %sum432
   store i8 0, ptr %b.app.nul466, align 1
   store i64 %sum432, ptr %builder.new, align 8
-  %loop.next = add nsw i64 %loop.idx.929.0, 1
-  br label %loop.header.929
+  %loop.next = add nsw i64 %loop.idx.957.0, 1
+  br label %loop.header.957
 
 b.new.buf.len2455:                                ; preds = %b.grow2440
   %arena.cur458 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -6947,7 +6948,7 @@ b.grow_done485:                                   ; preds = %b.app.new.len477, %
   %b.app.nul509 = getelementptr i8, ptr %b.app.data507, i64 %sum475
   store i8 0, ptr %b.app.nul509, align 1
   store i64 %sum475, ptr %builder.new, align 8
-  %fld.gep512 = getelementptr inbounds { ptr, ptr, ptr, ptr, ptr, ptr, i1 }, ptr %payload.ptr250, i32 0, i32 5
+  %fld.gep512 = getelementptr inbounds nuw { ptr, ptr, ptr, ptr, ptr, ptr, i1, i1 }, ptr %payload.ptr250, i32 0, i32 5
   %fld.load513 = load ptr, ptr %fld.gep512, align 8
   %call.res514 = call { i64, ptr } @"lsp::format_type_info"(ptr %fld.load513)
   %arena.cur515 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -6973,7 +6974,7 @@ str_overflow_abort499:                            ; preds = %b.grow2483
   unreachable
 
 str.eq.then525:                                   ; preds = %b.grow_done485
-  %eq.lhs.data528 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc516, i32 0, i32 1
+  %eq.lhs.data528 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc516, i32 0, i32 1
   %eq.lhs.data529 = load ptr, ptr %eq.lhs.data528, align 8
   %eq.memcmp531 = call i32 @memcmp(ptr %eq.lhs.data529, ptr @str.7, i64 1)
   %eq.cmp.zero532 = icmp eq i32 %eq.memcmp531, 0
@@ -6985,7 +6986,7 @@ str.eq.merge527:                                  ; preds = %b.grow_done485, %st
   br i1 %str.neq534, label %choice.exit537, label %choice.else536
 
 choice.else536:                                   ; preds = %str.eq.merge527
-  %fld.gep540 = getelementptr inbounds { ptr, ptr, ptr, ptr, ptr, ptr, i1 }, ptr %payload.ptr250, i32 0, i32 4
+  %fld.gep540 = getelementptr inbounds nuw { ptr, ptr, ptr, ptr, ptr, ptr, i1, i1 }, ptr %payload.ptr250, i32 0, i32 4
   %fld.load541 = load ptr, ptr %fld.gep540, align 8
   %call.res542 = call { i64, ptr } @"lsp::format_value_type"(ptr %fld.load541)
   %arena.cur543 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -6997,7 +6998,7 @@ choice.exit537:                                   ; preds = %str.eq.merge527, %c
   %choice.res545 = phi ptr [ %ret.ub.alloc544, %choice.else536 ], [ %ret.ub.alloc516, %str.eq.merge527 ]
   %app.str.len547 = load i64, ptr %choice.res545, align 8
   %app.str.len548 = and i64 %app.str.len547, 281474976710655
-  %app.str.data549 = getelementptr inbounds { i64, ptr }, ptr %choice.res545, i32 0, i32 1
+  %app.str.data549 = getelementptr inbounds nuw { i64, ptr }, ptr %choice.res545, i32 0, i32 1
   %app.str.data550 = load ptr, ptr %app.str.data549, align 8
   %b.app.cur.len552 = load i64, ptr %builder.new, align 8
   %b.app.new.len553 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %b.app.cur.len552, i64 %app.str.len548)
@@ -7036,7 +7037,7 @@ b.grow_done564:                                   ; preds = %b.app.new.len556, %
   %fld.load592 = load ptr, ptr %fld.gep262, align 8
   %b.freeze.data595 = load ptr, ptr %b.data.gep, align 8
   %b.freeze.arena = load ptr, ptr @dva_active_arena_tls, align 8
-  %b.freeze.nc.gep = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 1
+  %b.freeze.nc.gep = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 1
   %b.freeze.nc = load i64, ptr %b.freeze.nc.gep, align 8
   %b.freeze.has.chunk = icmp sgt i64 %b.freeze.nc, 0
   br i1 %b.freeze.has.chunk, label %b.freeze.check, label %b.freeze.done
@@ -7057,10 +7058,10 @@ str_overflow_abort578:                            ; preds = %b.grow2562
 
 b.freeze.check:                                   ; preds = %b.grow_done564
   %b.freeze.last.idx = sub nuw nsw i64 %b.freeze.nc, 1
-  %b.freeze.chunks.gep = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 3
+  %b.freeze.chunks.gep = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 3
   %b.freeze.chunk.slot = getelementptr [16384 x ptr], ptr %b.freeze.chunks.gep, i64 0, i64 %b.freeze.last.idx
   %b.freeze.last.chunk = load ptr, ptr %b.freeze.chunk.slot, align 8
-  %b.freeze.off.gep = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 2
+  %b.freeze.off.gep = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 2
   %b.freeze.off = load i64, ptr %b.freeze.off.gep, align 8
   %b.freeze.bump = getelementptr i8, ptr %b.freeze.last.chunk, i64 %b.freeze.off
   %b.freeze.cap = load i64, ptr %b.freeze.arena, align 8
@@ -7085,7 +7086,7 @@ b.freeze.done:                                    ; preds = %b.freeze.copy, %b.f
   %arena.cur598 = load ptr, ptr @dva_active_arena_tls, align 8
   %builder.freeze = call ptr @dva_arena_alloc(ptr %arena.cur598, i64 16)
   store i64 %sum554, ptr %builder.freeze, align 8
-  %str.build.data.gep600 = getelementptr inbounds { i64, ptr }, ptr %builder.freeze, i32 0, i32 1
+  %str.build.data.gep600 = getelementptr inbounds nuw { i64, ptr }, ptr %builder.freeze, i32 0, i32 1
   store ptr %b.freeze.data597, ptr %str.build.data.gep600, align 8
   store i64 0, ptr %builder.new, align 8
   store ptr null, ptr %b.data.gep, align 8
@@ -7098,21 +7099,21 @@ b.freeze.done:                                    ; preds = %b.freeze.copy, %b.f
   %arena.cur613 = load ptr, ptr @dva_active_arena_tls, align 8
   %rec.alloc614 = call ptr @dva_arena_alloc(ptr %arena.cur613, i64 ptrtoint (ptr getelementptr ({ ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr null, i32 1) to i64))
   store ptr %fld.load592, ptr %rec.alloc614, align 8
-  %rec.fld616 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc614, i32 0, i32 1
+  %rec.fld616 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc614, i32 0, i32 1
   store ptr %builder.freeze, ptr %rec.fld616, align 8
-  %rec.fld617 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc614, i32 0, i32 2
+  %rec.fld617 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc614, i32 0, i32 2
   store i64 %var.load601, ptr %rec.fld617, align 8
-  %rec.fld618 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc614, i32 0, i32 3
+  %rec.fld618 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc614, i32 0, i32 3
   store i64 %choice.res62, ptr %rec.fld618, align 8
-  %rec.fld619 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc614, i32 0, i32 4
+  %rec.fld619 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc614, i32 0, i32 4
   store i64 %choice.res148, ptr %rec.fld619, align 8
-  %rec.fld620 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc614, i32 0, i32 5
+  %rec.fld620 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc614, i32 0, i32 5
   store i64 %choice.res62, ptr %rec.fld620, align 8
-  %rec.fld621 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc614, i32 0, i32 6
+  %rec.fld621 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc614, i32 0, i32 6
   store i64 %addtmp612, ptr %rec.fld621, align 8
-  %rec.fld622 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc614, i32 0, i32 7
+  %rec.fld622 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc614, i32 0, i32 7
   store i1 true, ptr %rec.fld622, align 1
-  %rec.fld623 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc614, i32 0, i32 8
+  %rec.fld623 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc614, i32 0, i32 8
   store i1 false, ptr %rec.fld623, align 1
   %a.null625 = icmp eq ptr %var.syms.0, null
   br i1 %a.null625, label %a.create626, label %a.check636
@@ -7123,16 +7124,16 @@ a.create626:                                      ; preds = %b.freeze.done
   %arena.cur630 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf631 = call ptr @dva_arena_alloc(ptr %arena.cur630, i64 128)
   store i64 0, ptr %a.create629, align 8
-  %a.data.gep633 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create629, i32 0, i32 1
+  %a.data.gep633 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create629, i32 0, i32 1
   store ptr %a.buf631, ptr %a.data.gep633, align 8
-  %a.cap.gep634 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create629, i32 0, i32 2
+  %a.cap.gep634 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create629, i32 0, i32 2
   store i64 16, ptr %a.cap.gep634, align 8
   br label %a.check636
 
 a.check636:                                       ; preds = %b.freeze.done, %a.create626
   %var.syms.3 = phi ptr [ %a.create629, %a.create626 ], [ %var.syms.0, %b.freeze.done ]
   %a.len640 = load i64, ptr %var.syms.3, align 8
-  %a.cap641 = getelementptr inbounds { i64, ptr, i64 }, ptr %var.syms.3, i32 0, i32 2
+  %a.cap641 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.syms.3, i32 0, i32 2
   %a.cap642 = load i64, ptr %a.cap641, align 8
   %a.needs.grow643 = icmp eq i64 %a.len640, %a.cap642
   br i1 %a.needs.grow643, label %a.grow637, label %a.store638
@@ -7142,7 +7143,7 @@ a.grow637:                                        ; preds = %a.check636
   br label %a.store638
 
 a.store638:                                       ; preds = %a.grow637, %a.check636
-  %a.cur.data644 = getelementptr inbounds { i64, ptr, i64 }, ptr %var.syms.3, i32 0, i32 1
+  %a.cur.data644 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.syms.3, i32 0, i32 1
   %a.cur.data645 = load ptr, ptr %a.cur.data644, align 8
   %a.cur.len647 = load i64, ptr %var.syms.3, align 8
   %a.elem.gep648 = getelementptr i64, ptr %a.cur.data645, i64 %a.cur.len647
@@ -7153,33 +7154,33 @@ a.store638:                                       ; preds = %a.grow637, %a.check
   br label %choice.exit150
 
 choice.case652:                                   ; preds = %choice.exit82
-  %pay.gep657 = getelementptr inbounds { i64, ptr }, ptr %slot.i2p, i32 0, i32 1
+  %pay.gep657 = getelementptr inbounds nuw { i64, ptr }, ptr %slot.i2p, i32 0, i32 1
   %payload.ptr658 = load ptr, ptr %pay.gep657, align 8
   %fld.load662 = load ptr, ptr %payload.ptr658, align 8
-  %fld.gep664 = getelementptr inbounds { ptr, i1, i1, i1, i1, ptr, ptr, ptr, ptr }, ptr %payload.ptr658, i32 0, i32 5
+  %fld.gep664 = getelementptr inbounds nuw { ptr, i1, i1, i1, i1, ptr, ptr, ptr, ptr }, ptr %payload.ptr658, i32 0, i32 5
   %fld.load665 = load ptr, ptr %fld.gep664, align 8
-  %fld.gep667 = getelementptr inbounds { ptr, i1, i1, i1, i1, ptr, ptr, ptr, ptr }, ptr %payload.ptr658, i32 0, i32 8
+  %fld.gep667 = getelementptr inbounds nuw { ptr, i1, i1, i1, i1, ptr, ptr, ptr, ptr }, ptr %payload.ptr658, i32 0, i32 8
   %fld.load668 = load ptr, ptr %fld.gep667, align 8
   %call.res670 = call i1 @"lsp::is_fwd_marker"(ptr %fld.load665)
   %tag.id676 = load i64, ptr %fld.load665, align 8
   %tag.match677 = icmp eq i64 %tag.id676, 14
-  br i1 %tag.match677, label %or.930.exit, label %or.930.else
+  br i1 %tag.match677, label %or.958.exit, label %or.958.else
 
-or.930.else:                                      ; preds = %choice.case652
+or.958.else:                                      ; preds = %choice.case652
   %tag.id687 = load i64, ptr %fld.load668, align 8
   %tag.match688 = icmp eq i64 %tag.id687, 8
-  br label %or.930.exit
+  br label %or.958.exit
 
-or.930.exit:                                      ; preds = %or.930.else, %choice.case652
-  %or.930.phi = phi i1 [ true, %choice.case652 ], [ %tag.match688, %or.930.else ]
-  br i1 %or.930.phi, label %choice.then694, label %choice.else695
+or.958.exit:                                      ; preds = %or.958.else, %choice.case652
+  %or.958.phi = phi i1 [ true, %choice.case652 ], [ %tag.match688, %or.958.else ]
+  br i1 %or.958.phi, label %choice.then694, label %choice.else695
 
-choice.then694:                                   ; preds = %or.930.exit
+choice.then694:                                   ; preds = %or.958.exit
   %var.load697 = load i64, ptr @"var.lsp::SYM_FUNCTION", align 8
   br label %choice.exit696
 
-choice.else695:                                   ; preds = %or.930.exit
-  %fld.gep699 = getelementptr inbounds { ptr, i1, i1, i1, i1, ptr, ptr, ptr, ptr }, ptr %payload.ptr658, i32 0, i32 1
+choice.else695:                                   ; preds = %or.958.exit
+  %fld.gep699 = getelementptr inbounds nuw { ptr, i1, i1, i1, i1, ptr, ptr, ptr, ptr }, ptr %payload.ptr658, i32 0, i32 1
   %fld.load700 = load i1, ptr %fld.gep699, align 1
   %var.load704 = load i64, ptr @"var.lsp::SYM_VARIABLE", align 8
   %var.load705 = load i64, ptr @"var.lsp::SYM_CONSTANT", align 8
@@ -7208,7 +7209,7 @@ str.eq.merge720:                                  ; preds = %choice.exit696, %st
 choice.then729:                                   ; preds = %str.eq.merge720
   %cat.seg734 = load i64, ptr %fld.load662, align 8
   %cat.seg735 = and i64 %cat.seg734, 281474976710655
-  %cat.seg736 = getelementptr inbounds { i64, ptr }, ptr %fld.load662, i32 0, i32 1
+  %cat.seg736 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load662, i32 0, i32 1
   %cat.seg737 = load ptr, ptr %cat.seg736, align 8
   %cat.sum.len745 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %cat.seg735, i64 2)
   %sum746 = extractvalue { i64, i1 } %cat.sum.len745, 0
@@ -7229,7 +7230,7 @@ choice.then729:                                   ; preds = %str.eq.merge720
   %arena.cur771 = load ptr, ptr @dva_active_arena_tls, align 8
   %concat.str772 = call ptr @dva_arena_alloc(ptr %arena.cur771, i64 16)
   store i64 %sum752, ptr %concat.str772, align 8
-  %str.build.data.gep774 = getelementptr inbounds { i64, ptr }, ptr %concat.str772, i32 0, i32 1
+  %str.build.data.gep774 = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str772, i32 0, i32 1
   store ptr %concat.buf764, ptr %str.build.data.gep774, align 8
   br label %choice.exit731
 
@@ -7244,12 +7245,12 @@ choice.exit731:                                   ; preds = %choice.else730, %b.
   br i1 %nottmp, label %choice.then1057, label %choice.exit1058
 
 choice.case777:                                   ; preds = %choice.else730
-  %pay.gep782 = getelementptr inbounds { i64, ptr }, ptr %fld.load665, i32 0, i32 1
+  %pay.gep782 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load665, i32 0, i32 1
   %payload.ptr783 = load ptr, ptr %pay.gep782, align 8
   %arena.cur785 = load ptr, ptr @dva_active_arena_tls, align 8
   %builder.new786 = call ptr @dva_arena_alloc(ptr %arena.cur785, i64 24)
-  %b.data.gep787 = getelementptr inbounds { i64, ptr, i64 }, ptr %builder.new786, i32 0, i32 1
-  %b.cap.gep789 = getelementptr inbounds { i64, ptr, i64 }, ptr %builder.new786, i32 0, i32 2
+  %b.data.gep787 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %builder.new786, i32 0, i32 1
+  %b.cap.gep789 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %builder.new786, i32 0, i32 2
   %arena.cur796 = load ptr, ptr @dva_active_arena_tls, align 8
   %b.buf797 = call ptr @dva_arena_alloc(ptr %arena.cur796, i64 33)
   store i8 0, ptr %b.buf797, align 1
@@ -7269,19 +7270,19 @@ choice.then805:                                   ; preds = %choice.case777
   br i1 %ovf816, label %str_overflow_abort818, label %b.app.new.len817
 
 choice.else806:                                   ; preds = %choice.case777
-  %arr.cycle.data856 = getelementptr inbounds { i64, ptr, i64 }, ptr %fld.load801, i32 0, i32 1
+  %arr.cycle.data856 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %fld.load801, i32 0, i32 1
   %arr.cycle.data857 = load ptr, ptr %arr.cycle.data856, align 8
-  br label %loop.header.931
+  br label %loop.header.959
 
-choice.exit807:                                   ; preds = %loop.header.931, %b.grow_done825
+choice.exit807:                                   ; preds = %loop.header.959, %b.grow_done825
   %cat.seg964 = load i64, ptr %fld.load662, align 8
   %cat.seg965 = and i64 %cat.seg964, 281474976710655
-  %cat.seg966 = getelementptr inbounds { i64, ptr }, ptr %fld.load662, i32 0, i32 1
+  %cat.seg966 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load662, i32 0, i32 1
   %cat.seg967 = load ptr, ptr %cat.seg966, align 8
   %b.freeze.len971 = load i64, ptr %builder.new786, align 8
   %b.freeze.data973 = load ptr, ptr %b.data.gep787, align 8
   %b.freeze.arena974 = load ptr, ptr @dva_active_arena_tls, align 8
-  %b.freeze.nc.gep975 = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena974, i32 0, i32 1
+  %b.freeze.nc.gep975 = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena974, i32 0, i32 1
   %b.freeze.nc976 = load i64, ptr %b.freeze.nc.gep975, align 8
   %b.freeze.has.chunk977 = icmp sgt i64 %b.freeze.nc976, 0
   br i1 %b.freeze.has.chunk977, label %b.freeze.check978, label %b.freeze.done980
@@ -7318,29 +7319,29 @@ b.grow_done825:                                   ; preds = %b.app.new.len817, %
   store i64 %sum815, ptr %builder.new786, align 8
   br label %choice.exit807
 
-loop.header.931:                                  ; preds = %b.grow_done934, %choice.else806
-  %loop.idx.931.0 = phi i64 [ 0, %choice.else806 ], [ %loop.next961, %b.grow_done934 ]
-  %loop.cond859 = icmp slt i64 %loop.idx.931.0, %a.len.query803
-  br i1 %loop.cond859, label %loop.body.931, label %choice.exit807
+loop.header.959:                                  ; preds = %b.grow_done934, %choice.else806
+  %loop.idx.959.0 = phi i64 [ 0, %choice.else806 ], [ %loop.next961, %b.grow_done934 ]
+  %loop.cond859 = icmp slt i64 %loop.idx.959.0, %a.len.query803
+  br i1 %loop.cond859, label %loop.body.959, label %choice.exit807
 
-loop.body.931:                                    ; preds = %loop.header.931
-  %arr.elem.gep861 = getelementptr i64, ptr %arr.cycle.data857, i64 %loop.idx.931.0
+loop.body.959:                                    ; preds = %loop.header.959
+  %arr.elem.gep861 = getelementptr i64, ptr %arr.cycle.data857, i64 %loop.idx.959.0
   %arr.elem.raw862 = load i64, ptr %arr.elem.gep861, align 8
   %slot.i2p863 = inttoptr i64 %arr.elem.raw862 to ptr
-  %cmptmp868 = icmp sgt i64 %loop.idx.931.0, 0
+  %cmptmp868 = icmp sgt i64 %loop.idx.959.0, 0
   br i1 %cmptmp868, label %choice.then869, label %choice.exit870
 
-choice.then869:                                   ; preds = %loop.body.931
+choice.then869:                                   ; preds = %loop.body.959
   %b.app.cur.len876 = load i64, ptr %builder.new786, align 8
   %b.app.new.len877 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %b.app.cur.len876, i64 2)
   %sum878 = extractvalue { i64, i1 } %b.app.new.len877, 0
   %ovf879 = extractvalue { i64, i1 } %b.app.new.len877, 1
   br i1 %ovf879, label %str_overflow_abort881, label %b.app.new.len880
 
-choice.exit870:                                   ; preds = %b.grow_done888, %loop.body.931
+choice.exit870:                                   ; preds = %b.grow_done888, %loop.body.959
   %app.str.len917 = load i64, ptr %slot.i2p863, align 8
   %app.str.len918 = and i64 %app.str.len917, 281474976710655
-  %app.str.data919 = getelementptr inbounds { i64, ptr }, ptr %slot.i2p863, i32 0, i32 1
+  %app.str.data919 = getelementptr inbounds nuw { i64, ptr }, ptr %slot.i2p863, i32 0, i32 1
   %app.str.data920 = load ptr, ptr %app.str.data919, align 8
   %b.app.cur.len922 = load i64, ptr %builder.new786, align 8
   %b.app.new.len923 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %b.app.cur.len922, i64 %app.str.len918)
@@ -7420,8 +7421,8 @@ b.grow_done934:                                   ; preds = %b.app.new.len926, %
   %b.app.nul958 = getelementptr i8, ptr %b.app.data956, i64 %sum924
   store i8 0, ptr %b.app.nul958, align 1
   store i64 %sum924, ptr %builder.new786, align 8
-  %loop.next961 = add nsw i64 %loop.idx.931.0, 1
-  br label %loop.header.931
+  %loop.next961 = add nsw i64 %loop.idx.959.0, 1
+  br label %loop.header.959
 
 b.new.buf.len2947:                                ; preds = %b.grow2932
   %arena.cur950 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -7439,10 +7440,10 @@ str_overflow_abort948:                            ; preds = %b.grow2932
 
 b.freeze.check978:                                ; preds = %choice.exit807
   %b.freeze.last.idx981 = sub nuw nsw i64 %b.freeze.nc976, 1
-  %b.freeze.chunks.gep982 = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena974, i32 0, i32 3
+  %b.freeze.chunks.gep982 = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena974, i32 0, i32 3
   %b.freeze.chunk.slot983 = getelementptr [16384 x ptr], ptr %b.freeze.chunks.gep982, i64 0, i64 %b.freeze.last.idx981
   %b.freeze.last.chunk984 = load ptr, ptr %b.freeze.chunk.slot983, align 8
-  %b.freeze.off.gep985 = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena974, i32 0, i32 2
+  %b.freeze.off.gep985 = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena974, i32 0, i32 2
   %b.freeze.off986 = load i64, ptr %b.freeze.off.gep985, align 8
   %b.freeze.bump987 = getelementptr i8, ptr %b.freeze.last.chunk984, i64 %b.freeze.off986
   %b.freeze.cap989 = load i64, ptr %b.freeze.arena974, align 8
@@ -7467,7 +7468,7 @@ b.freeze.done980:                                 ; preds = %b.freeze.copy979, %
   %arena.cur1001 = load ptr, ptr @dva_active_arena_tls, align 8
   %builder.freeze1002 = call ptr @dva_arena_alloc(ptr %arena.cur1001, i64 16)
   store i64 %b.freeze.len971, ptr %builder.freeze1002, align 8
-  %str.build.data.gep1004 = getelementptr inbounds { i64, ptr }, ptr %builder.freeze1002, i32 0, i32 1
+  %str.build.data.gep1004 = getelementptr inbounds nuw { i64, ptr }, ptr %builder.freeze1002, i32 0, i32 1
   store ptr %b.freeze.data1000, ptr %str.build.data.gep1004, align 8
   store i64 0, ptr %builder.new786, align 8
   store ptr null, ptr %b.data.gep787, align 8
@@ -7499,7 +7500,7 @@ b.freeze.done980:                                 ; preds = %b.freeze.copy979, %
   %arena.cur1048 = load ptr, ptr @dva_active_arena_tls, align 8
   %concat.str1049 = call ptr @dva_arena_alloc(ptr %arena.cur1048, i64 16)
   store i64 %sum1027, ptr %concat.str1049, align 8
-  %str.build.data.gep1051 = getelementptr inbounds { i64, ptr }, ptr %concat.str1049, i32 0, i32 1
+  %str.build.data.gep1051 = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str1049, i32 0, i32 1
   store ptr %concat.buf1039, ptr %str.build.data.gep1051, align 8
   br label %choice.exit731
 
@@ -7507,9 +7508,9 @@ choice.then1057:                                  ; preds = %choice.exit731
   %a.null1061 = icmp eq ptr %var.syms.0, null
   br i1 %a.null1061, label %a.create1062, label %a.after1063
 
-choice.exit1058:                                  ; preds = %loop.header.932, %choice.exit731
-  %"var.updated'.0" = phi i1 [ false, %choice.exit731 ], [ %"var.updated'.1", %loop.header.932 ]
-  %var.syms.4 = phi ptr [ %var.syms.0, %choice.exit731 ], [ %var.syms.6, %loop.header.932 ]
+choice.exit1058:                                  ; preds = %loop.header.960, %choice.exit731
+  %"var.updated'.0" = phi i1 [ false, %choice.exit731 ], [ %"var.updated'.1", %loop.header.960 ]
+  %var.syms.4 = phi ptr [ %var.syms.0, %choice.exit731 ], [ %var.syms.6, %loop.header.960 ]
   %nottmp1318 = xor i1 %"var.updated'.0", true
   br i1 %nottmp1318, label %choice.then1319, label %choice.exit150
 
@@ -7519,35 +7520,35 @@ a.create1062:                                     ; preds = %choice.then1057
   %arena.cur1066 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf1067 = call ptr @dva_arena_alloc(ptr %arena.cur1066, i64 128)
   store i64 0, ptr %a.create1065, align 8
-  %a.data.gep1069 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1065, i32 0, i32 1
+  %a.data.gep1069 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1065, i32 0, i32 1
   store ptr %a.buf1067, ptr %a.data.gep1069, align 8
-  %a.cap.gep1070 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1065, i32 0, i32 2
+  %a.cap.gep1070 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1065, i32 0, i32 2
   store i64 16, ptr %a.cap.gep1070, align 8
   br label %a.after1063
 
 a.after1063:                                      ; preds = %a.create1062, %choice.then1057
   %var.syms.5 = phi ptr [ %a.create1065, %a.create1062 ], [ %var.syms.0, %choice.then1057 ]
   %a.len.query1073 = load i64, ptr %var.syms.5, align 8
-  br label %loop.header.932
+  br label %loop.header.960
 
-loop.header.932:                                  ; preds = %choice.exit1172, %a.after1063
+loop.header.960:                                  ; preds = %choice.exit1172, %a.after1063
   %"var.updated'.1" = phi i1 [ false, %a.after1063 ], [ %"var.updated'.2", %choice.exit1172 ]
-  %loop.idx.932.0 = phi i64 [ 0, %a.after1063 ], [ %loop.next1316, %choice.exit1172 ]
+  %loop.idx.960.0 = phi i64 [ 0, %a.after1063 ], [ %loop.next1316, %choice.exit1172 ]
   %var.syms.6 = phi ptr [ %var.syms.5, %a.after1063 ], [ %var.syms.6, %choice.exit1172 ]
-  %loop.cond1075 = icmp slt i64 %loop.idx.932.0, %a.len.query1073
+  %loop.cond1075 = icmp slt i64 %loop.idx.960.0, %a.len.query1073
   br i1 %loop.cond1075, label %a.rd.check1094, label %choice.exit1058
 
-a.rd.check1094:                                   ; preds = %loop.header.932
+a.rd.check1094:                                   ; preds = %loop.header.960
   %a.rd.len1100 = load i64, ptr %var.syms.6, align 8
-  %a.rd.ge01101 = icmp sge i64 %loop.idx.932.0, 0
-  %a.rd.lt1102 = icmp slt i64 %loop.idx.932.0, %a.rd.len1100
+  %a.rd.ge01101 = icmp sge i64 %loop.idx.960.0, 0
+  %a.rd.lt1102 = icmp slt i64 %loop.idx.960.0, %a.rd.len1100
   %a.rd.bounds1103 = and i1 %a.rd.ge01101, %a.rd.lt1102
   br i1 %a.rd.bounds1103, label %a.rd.ok1095, label %a.rd.err.oob1097
 
 a.rd.ok1095:                                      ; preds = %a.rd.check1094
-  %a.rd.data1104 = getelementptr inbounds { i64, ptr, i64 }, ptr %var.syms.6, i32 0, i32 1
+  %a.rd.data1104 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.syms.6, i32 0, i32 1
   %a.rd.data1105 = load ptr, ptr %a.rd.data1104, align 8
-  %a.rd.elem.gep1106 = getelementptr i64, ptr %a.rd.data1105, i64 %loop.idx.932.0
+  %a.rd.elem.gep1106 = getelementptr i64, ptr %a.rd.data1105, i64 %loop.idx.960.0
   %a.rd.elem1107 = load i64, ptr %a.rd.elem.gep1106, align 8
   br label %a.rd.done1098
 
@@ -7555,17 +7556,17 @@ a.rd.err.oob1097:                                 ; preds = %a.rd.check1094
   %arena.cur1119 = load ptr, ptr @dva_active_arena_tls, align 8
   %err.alloc1120 = call ptr @dva_arena_alloc(ptr %arena.cur1119, i64 56)
   store i64 4011, ptr %err.alloc1120, align 8
-  %err.msg.gep1122 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1120, i32 0, i32 1
+  %err.msg.gep1122 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1120, i32 0, i32 1
   store ptr @str.4.struct, ptr %err.msg.gep1122, align 8
-  %err.file.gep1123 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1120, i32 0, i32 2
+  %err.file.gep1123 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1120, i32 0, i32 2
   store ptr @str.3.struct, ptr %err.file.gep1123, align 8
-  %err.line.gep1124 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1120, i32 0, i32 3
+  %err.line.gep1124 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1120, i32 0, i32 3
   store i64 404, ptr %err.line.gep1124, align 8
-  %err.col.gep1125 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1120, i32 0, i32 4
+  %err.col.gep1125 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1120, i32 0, i32 4
   store i64 37, ptr %err.col.gep1125, align 8
-  %err.ctx.gep1126 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1120, i32 0, i32 5
-  store i64 %loop.idx.932.0, ptr %err.ctx.gep1126, align 8
-  %err.ctx1.gep1128 = getelementptr inbounds { i64, i64 }, ptr %err.ctx.gep1126, i32 0, i32 1
+  %err.ctx.gep1126 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1120, i32 0, i32 5
+  store i64 %loop.idx.960.0, ptr %err.ctx.gep1126, align 8
+  %err.ctx1.gep1128 = getelementptr inbounds nuw { i64, i64 }, ptr %err.ctx.gep1126, i32 0, i32 1
   store i64 %a.rd.len1100, ptr %err.ctx1.gep1128, align 8
   %err.p2i1129 = ptrtoint ptr %err.alloc1120 to i64
   br label %a.rd.done1098
@@ -7573,9 +7574,9 @@ a.rd.err.oob1097:                                 ; preds = %a.rd.check1094
 a.rd.done1098:                                    ; preds = %a.rd.err.oob1097, %a.rd.ok1095
   %a.rd.tag1130 = phi i1 [ true, %a.rd.ok1095 ], [ false, %a.rd.err.oob1097 ]
   %a.rd.pay1131 = phi i64 [ %a.rd.elem1107, %a.rd.ok1095 ], [ %err.p2i1129, %a.rd.err.oob1097 ]
-  br i1 %a.rd.tag1130, label %unwrap.pos.933, label %unwrap.abort.933
+  br i1 %a.rd.tag1130, label %unwrap.pos.961, label %unwrap.abort.961
 
-unwrap.pos.933:                                   ; preds = %a.rd.done1098
+unwrap.pos.961:                                   ; preds = %a.rd.done1098
   %pay.ptr1145 = inttoptr i64 %a.rd.pay1131 to ptr
   %fld.load1148 = load ptr, ptr %pay.ptr1145, align 8
   %eq.lhs.len1151 = load i64, ptr %fld.load1148, align 8
@@ -7585,62 +7586,62 @@ unwrap.pos.933:                                   ; preds = %a.rd.done1098
   %eq.len1156 = icmp eq i64 %eq.lhs.len1152, %eq.rhs.len1155
   br i1 %eq.len1156, label %str.eq.then1157, label %choice.exit1172
 
-unwrap.abort.933:                                 ; preds = %a.rd.done1098
-  %3 = call i64 @write(i32 2, ptr @expect.reason.934, i64 21)
+unwrap.abort.961:                                 ; preds = %a.rd.done1098
+  %3 = call i64 @write(i32 2, ptr @expect.reason.962, i64 21)
   %err.ptr = inttoptr i64 %a.rd.pay1131 to ptr
   %err.code = load i64, ptr %err.ptr, align 8
-  %err.msg.gep1135 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr, i32 0, i32 1
+  %err.msg.gep1135 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr, i32 0, i32 1
   %err.msg.struct = load ptr, ptr %err.msg.gep1135, align 8
-  %err.file.gep1136 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr, i32 0, i32 2
+  %err.file.gep1136 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr, i32 0, i32 2
   %err.file.struct = load ptr, ptr %err.file.gep1136, align 8
-  %err.line.gep1137 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr, i32 0, i32 3
+  %err.line.gep1137 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr, i32 0, i32 3
   %err.line = load i64, ptr %err.line.gep1137, align 8
-  %err.col.gep1138 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr, i32 0, i32 4
+  %err.col.gep1138 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr, i32 0, i32 4
   %err.col = load i64, ptr %err.col.gep1138, align 8
   %err.msg.len1139 = load i64, ptr %err.msg.struct, align 8
   %err.msg.len1140 = and i64 %err.msg.len1139, 281474976710655
   %err.msg.len32 = trunc i64 %err.msg.len1140 to i32
-  %err.msg.data = getelementptr inbounds { i64, ptr }, ptr %err.msg.struct, i32 0, i32 1
+  %err.msg.data = getelementptr inbounds nuw { i64, ptr }, ptr %err.msg.struct, i32 0, i32 1
   %err.msg.data1141 = load ptr, ptr %err.msg.data, align 8
   %err.file.len1142 = load i64, ptr %err.file.struct, align 8
   %err.file.len1143 = and i64 %err.file.len1142, 281474976710655
   %err.file.len32 = trunc i64 %err.file.len1143 to i32
-  %err.file.data = getelementptr inbounds { i64, ptr }, ptr %err.file.struct, i32 0, i32 1
+  %err.file.data = getelementptr inbounds nuw { i64, ptr }, ptr %err.file.struct, i32 0, i32 1
   %err.file.data1144 = load ptr, ptr %err.file.data, align 8
   %err.thread.rec = load ptr, ptr @dva_thread_rec, align 8
   %err.is.thread = icmp ne ptr %err.thread.rec, null
   br i1 %err.is.thread, label %err.thread, label %err.normal
 
-err.thread:                                       ; preds = %unwrap.abort.933
-  %err.haserr.gep = getelementptr inbounds { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec, i32 0, i32 6
+err.thread:                                       ; preds = %unwrap.abort.961
+  %err.haserr.gep = getelementptr inbounds nuw { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec, i32 0, i32 6
   store i64 1, ptr %err.haserr.gep, align 8
-  %err.err.gep = getelementptr inbounds { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec, i32 0, i32 7
+  %err.err.gep = getelementptr inbounds nuw { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec, i32 0, i32 7
   store ptr %err.ptr, ptr %err.err.gep, align 8
   call void @pthread_exit(ptr null)
   unreachable
 
-err.normal:                                       ; preds = %unwrap.abort.933
+err.normal:                                       ; preds = %unwrap.abort.961
   %err.panic.printf = call i32 (ptr, ...) @printf(ptr @fmt_error, i64 %err.code, i32 %err.msg.len32, ptr %err.msg.data1141, i32 %err.file.len32, ptr %err.file.data1144, i64 %err.line, i64 %err.col)
   call void @exit(i32 1)
   unreachable
 
-str.eq.then1157:                                  ; preds = %unwrap.pos.933
-  %eq.lhs.data1160 = getelementptr inbounds { i64, ptr }, ptr %fld.load1148, i32 0, i32 1
+str.eq.then1157:                                  ; preds = %unwrap.pos.961
+  %eq.lhs.data1160 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load1148, i32 0, i32 1
   %eq.lhs.data1161 = load ptr, ptr %eq.lhs.data1160, align 8
-  %eq.rhs.data1162 = getelementptr inbounds { i64, ptr }, ptr %fld.load662, i32 0, i32 1
+  %eq.rhs.data1162 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load662, i32 0, i32 1
   %eq.rhs.data1163 = load ptr, ptr %eq.rhs.data1162, align 8
   %eq.memcmp1164 = call i32 @memcmp(ptr %eq.lhs.data1161, ptr %eq.rhs.data1163, i64 %eq.lhs.len1152)
   %eq.cmp.zero1165 = icmp eq i32 %eq.memcmp1164, 0
-  br i1 %eq.cmp.zero1165, label %and.935.then, label %choice.exit1172
+  br i1 %eq.cmp.zero1165, label %and.963.then, label %choice.exit1172
 
-and.935.then:                                     ; preds = %str.eq.then1157
-  %fld.gep1168 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %pay.ptr1145, i32 0, i32 8
+and.963.then:                                     ; preds = %str.eq.then1157
+  %fld.gep1168 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %pay.ptr1145, i32 0, i32 8
   %fld.load1169 = load i1, ptr %fld.gep1168, align 1
   %nottmp1170 = xor i1 %fld.load1169, true
   br i1 %nottmp1170, label %choice.then1171, label %choice.exit1172
 
-choice.then1171:                                  ; preds = %and.935.then
-  %fld.gep1174 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %pay.ptr1145, i32 0, i32 1
+choice.then1171:                                  ; preds = %and.963.then
+  %fld.gep1174 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %pay.ptr1145, i32 0, i32 1
   %fld.load1175 = load ptr, ptr %fld.gep1174, align 8
   %eq.lhs.len1178 = load i64, ptr %fld.load1175, align 8
   %eq.lhs.len1179 = and i64 %eq.lhs.len1178, 281474976710655
@@ -7649,15 +7650,15 @@ choice.then1171:                                  ; preds = %and.935.then
   %eq.len1183 = icmp eq i64 %eq.lhs.len1179, %eq.rhs.len1182
   br i1 %eq.len1183, label %str.eq.then1184, label %str.eq.merge1186
 
-choice.exit1172:                                  ; preds = %str.eq.then1157, %unwrap.pos.933, %a.wr.done, %and.935.then
-  %"var.updated'.2" = phi i1 [ %"var.updated'.1", %and.935.then ], [ true, %a.wr.done ], [ %"var.updated'.1", %unwrap.pos.933 ], [ %"var.updated'.1", %str.eq.then1157 ]
-  %loop.next1316 = add i64 %loop.idx.932.0, 1
-  br label %loop.header.932
+choice.exit1172:                                  ; preds = %str.eq.then1157, %unwrap.pos.961, %a.wr.done, %and.963.then
+  %"var.updated'.2" = phi i1 [ %"var.updated'.1", %and.963.then ], [ true, %a.wr.done ], [ %"var.updated'.1", %unwrap.pos.961 ], [ %"var.updated'.1", %str.eq.then1157 ]
+  %loop.next1316 = add i64 %loop.idx.960.0, 1
+  br label %loop.header.960
 
 str.eq.then1184:                                  ; preds = %choice.then1171
-  %eq.lhs.data1187 = getelementptr inbounds { i64, ptr }, ptr %fld.load1175, i32 0, i32 1
+  %eq.lhs.data1187 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load1175, i32 0, i32 1
   %eq.lhs.data1188 = load ptr, ptr %eq.lhs.data1187, align 8
-  %eq.rhs.data1189 = getelementptr inbounds { i64, ptr }, ptr %fld.load662, i32 0, i32 1
+  %eq.rhs.data1189 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load662, i32 0, i32 1
   %eq.rhs.data1190 = load ptr, ptr %eq.rhs.data1189, align 8
   %eq.memcmp1191 = call i32 @memcmp(ptr %eq.lhs.data1188, ptr %eq.rhs.data1190, i64 %eq.lhs.len1179)
   %eq.cmp.zero1192 = icmp eq i32 %eq.memcmp1191, 0
@@ -7674,58 +7675,58 @@ choice.then1195:                                  ; preds = %str.eq.merge1186
 
 a.after1207:                                      ; preds = %choice.then1195, %str.eq.merge1186
   %choice.res1202 = phi ptr [ %fld.load1200, %choice.then1195 ], [ %choice.res1054, %str.eq.merge1186 ]
-  br i1 %or.930.phi, label %choice.then1220, label %choice.else1221
+  br i1 %or.958.phi, label %choice.then1220, label %choice.else1221
 
 choice.then1220:                                  ; preds = %a.after1207
   %var.load1223 = load i64, ptr @"var.lsp::SYM_FUNCTION", align 8
   br label %choice.exit1222
 
 choice.else1221:                                  ; preds = %a.after1207
-  %fld.gep1225 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %pay.ptr1145, i32 0, i32 2
+  %fld.gep1225 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %pay.ptr1145, i32 0, i32 2
   %fld.load1226 = load i64, ptr %fld.gep1225, align 8
   br label %choice.exit1222
 
 choice.exit1222:                                  ; preds = %choice.else1221, %choice.then1220
   %choice.res1227 = phi i64 [ %var.load1223, %choice.then1220 ], [ %fld.load1226, %choice.else1221 ]
-  %fld.gep1229 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %pay.ptr1145, i32 0, i32 3
+  %fld.gep1229 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %pay.ptr1145, i32 0, i32 3
   %fld.load1230 = load i64, ptr %fld.gep1229, align 8
-  %fld.gep1232 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %pay.ptr1145, i32 0, i32 4
+  %fld.gep1232 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %pay.ptr1145, i32 0, i32 4
   %fld.load1233 = load i64, ptr %fld.gep1232, align 8
   %str.len.query1238 = load i64, ptr %fld.load662, align 8
   %str.len.query1239 = and i64 %str.len.query1238, 281474976710655
   %addtmp1240 = add i64 %choice.res148, %str.len.query1239
-  %fld.gep1242 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %pay.ptr1145, i32 0, i32 7
+  %fld.gep1242 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %pay.ptr1145, i32 0, i32 7
   %fld.load1243 = load i1, ptr %fld.gep1242, align 1
   %fld.load1243.str.neq727 = select i1 %fld.load1243, i1 %fld.load1243, i1 %str.neq727
   %arena.cur1245 = load ptr, ptr @dva_active_arena_tls, align 8
   %rec.alloc1246 = call ptr @dva_arena_alloc(ptr %arena.cur1245, i64 ptrtoint (ptr getelementptr ({ ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr null, i32 1) to i64))
   store ptr %fld.load662, ptr %rec.alloc1246, align 8
-  %rec.fld1248 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1246, i32 0, i32 1
+  %rec.fld1248 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1246, i32 0, i32 1
   store ptr %choice.res1202, ptr %rec.fld1248, align 8
-  %rec.fld1249 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1246, i32 0, i32 2
+  %rec.fld1249 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1246, i32 0, i32 2
   store i64 %choice.res1227, ptr %rec.fld1249, align 8
-  %rec.fld1250 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1246, i32 0, i32 3
+  %rec.fld1250 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1246, i32 0, i32 3
   store i64 %fld.load1230, ptr %rec.fld1250, align 8
-  %rec.fld1251 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1246, i32 0, i32 4
+  %rec.fld1251 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1246, i32 0, i32 4
   store i64 %fld.load1233, ptr %rec.fld1251, align 8
-  %rec.fld1252 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1246, i32 0, i32 5
+  %rec.fld1252 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1246, i32 0, i32 5
   store i64 %choice.res62, ptr %rec.fld1252, align 8
-  %rec.fld1253 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1246, i32 0, i32 6
+  %rec.fld1253 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1246, i32 0, i32 6
   store i64 %addtmp1240, ptr %rec.fld1253, align 8
-  %rec.fld1254 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1246, i32 0, i32 7
+  %rec.fld1254 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1246, i32 0, i32 7
   store i1 %fld.load1243.str.neq727, ptr %rec.fld1254, align 1
-  %rec.fld1255 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1246, i32 0, i32 8
+  %rec.fld1255 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1246, i32 0, i32 8
   store i1 false, ptr %rec.fld1255, align 1
   %slot.p2i1256 = ptrtoint ptr %rec.alloc1246 to i64
   %a.wr.len1257 = load i64, ptr %var.syms.6, align 8
-  %a.wr.lt = icmp slt i64 %loop.idx.932.0, %a.wr.len1257
+  %a.wr.lt = icmp slt i64 %loop.idx.960.0, %a.wr.len1257
   %a.wr.bounds = and i1 %a.rd.ge01101, %a.wr.lt
   br i1 %a.wr.bounds, label %a.wr.ok, label %a.wr.err.oob
 
 a.wr.ok:                                          ; preds = %choice.exit1222
-  %a.wr.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.syms.6, i32 0, i32 1
+  %a.wr.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.syms.6, i32 0, i32 1
   %a.wr.data1258 = load ptr, ptr %a.wr.data, align 8
-  %a.elem.gep1259 = getelementptr i64, ptr %a.wr.data1258, i64 %loop.idx.932.0
+  %a.elem.gep1259 = getelementptr i64, ptr %a.wr.data1258, i64 %loop.idx.960.0
   store i64 %slot.p2i1256, ptr %a.elem.gep1259, align 8
   br label %a.wr.done
 
@@ -7733,17 +7734,17 @@ a.wr.err.oob:                                     ; preds = %choice.exit1222
   %arena.cur1270 = load ptr, ptr @dva_active_arena_tls, align 8
   %err.alloc1271 = call ptr @dva_arena_alloc(ptr %arena.cur1270, i64 56)
   store i64 4011, ptr %err.alloc1271, align 8
-  %err.msg.gep1273 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1271, i32 0, i32 1
+  %err.msg.gep1273 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1271, i32 0, i32 1
   store ptr @str.4.struct, ptr %err.msg.gep1273, align 8
-  %err.file.gep1274 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1271, i32 0, i32 2
+  %err.file.gep1274 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1271, i32 0, i32 2
   store ptr @str.3.struct, ptr %err.file.gep1274, align 8
-  %err.line.gep1275 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1271, i32 0, i32 3
+  %err.line.gep1275 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1271, i32 0, i32 3
   store i64 0, ptr %err.line.gep1275, align 8
-  %err.col.gep1276 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1271, i32 0, i32 4
+  %err.col.gep1276 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1271, i32 0, i32 4
   store i64 0, ptr %err.col.gep1276, align 8
-  %err.ctx.gep1277 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1271, i32 0, i32 5
-  store i64 %loop.idx.932.0, ptr %err.ctx.gep1277, align 8
-  %err.ctx1.gep1279 = getelementptr inbounds { i64, i64 }, ptr %err.ctx.gep1277, i32 0, i32 1
+  %err.ctx.gep1277 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc1271, i32 0, i32 5
+  store i64 %loop.idx.960.0, ptr %err.ctx.gep1277, align 8
+  %err.ctx1.gep1279 = getelementptr inbounds nuw { i64, i64 }, ptr %err.ctx.gep1277, i32 0, i32 1
   store i64 %a.wr.len1257, ptr %err.ctx1.gep1279, align 8
   br label %a.wr.done
 
@@ -7754,32 +7755,32 @@ a.wr.done:                                        ; preds = %a.wr.err.oob, %a.wr
 
 choice.else1281:                                  ; preds = %a.wr.done
   %err.code1287 = load i64, ptr %a.wr.niche, align 8
-  %err.msg.gep1288 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %a.wr.niche, i32 0, i32 1
+  %err.msg.gep1288 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %a.wr.niche, i32 0, i32 1
   %err.msg.struct1289 = load ptr, ptr %err.msg.gep1288, align 8
-  %err.file.gep1290 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %a.wr.niche, i32 0, i32 2
+  %err.file.gep1290 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %a.wr.niche, i32 0, i32 2
   %err.file.struct1291 = load ptr, ptr %err.file.gep1290, align 8
-  %err.line.gep1292 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %a.wr.niche, i32 0, i32 3
+  %err.line.gep1292 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %a.wr.niche, i32 0, i32 3
   %err.line1293 = load i64, ptr %err.line.gep1292, align 8
-  %err.col.gep1294 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %a.wr.niche, i32 0, i32 4
+  %err.col.gep1294 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %a.wr.niche, i32 0, i32 4
   %err.col1295 = load i64, ptr %err.col.gep1294, align 8
   %err.msg.len1297 = load i64, ptr %err.msg.struct1289, align 8
   %err.msg.len1298 = and i64 %err.msg.len1297, 281474976710655
   %err.msg.len321299 = trunc i64 %err.msg.len1298 to i32
-  %err.msg.data1300 = getelementptr inbounds { i64, ptr }, ptr %err.msg.struct1289, i32 0, i32 1
+  %err.msg.data1300 = getelementptr inbounds nuw { i64, ptr }, ptr %err.msg.struct1289, i32 0, i32 1
   %err.msg.data1301 = load ptr, ptr %err.msg.data1300, align 8
   %err.file.len1303 = load i64, ptr %err.file.struct1291, align 8
   %err.file.len1304 = and i64 %err.file.len1303, 281474976710655
   %err.file.len321305 = trunc i64 %err.file.len1304 to i32
-  %err.file.data1306 = getelementptr inbounds { i64, ptr }, ptr %err.file.struct1291, i32 0, i32 1
+  %err.file.data1306 = getelementptr inbounds nuw { i64, ptr }, ptr %err.file.struct1291, i32 0, i32 1
   %err.file.data1307 = load ptr, ptr %err.file.data1306, align 8
   %err.thread.rec1308 = load ptr, ptr @dva_thread_rec, align 8
   %err.is.thread1309 = icmp ne ptr %err.thread.rec1308, null
   br i1 %err.is.thread1309, label %err.thread1310, label %err.normal1311
 
 err.thread1310:                                   ; preds = %choice.else1281
-  %err.haserr.gep1312 = getelementptr inbounds { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec1308, i32 0, i32 6
+  %err.haserr.gep1312 = getelementptr inbounds nuw { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec1308, i32 0, i32 6
   store i64 1, ptr %err.haserr.gep1312, align 8
-  %err.err.gep1313 = getelementptr inbounds { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec1308, i32 0, i32 7
+  %err.err.gep1313 = getelementptr inbounds nuw { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec1308, i32 0, i32 7
   store ptr %a.wr.niche, ptr %err.err.gep1313, align 8
   call void @pthread_exit(ptr null)
   unreachable
@@ -7796,21 +7797,21 @@ choice.then1319:                                  ; preds = %choice.exit1058
   %arena.cur1334 = load ptr, ptr @dva_active_arena_tls, align 8
   %rec.alloc1335 = call ptr @dva_arena_alloc(ptr %arena.cur1334, i64 ptrtoint (ptr getelementptr ({ ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr null, i32 1) to i64))
   store ptr %fld.load662, ptr %rec.alloc1335, align 8
-  %rec.fld1337 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1335, i32 0, i32 1
+  %rec.fld1337 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1335, i32 0, i32 1
   store ptr %choice.res1054, ptr %rec.fld1337, align 8
-  %rec.fld1338 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1335, i32 0, i32 2
+  %rec.fld1338 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1335, i32 0, i32 2
   store i64 %choice.res707, ptr %rec.fld1338, align 8
-  %rec.fld1339 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1335, i32 0, i32 3
+  %rec.fld1339 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1335, i32 0, i32 3
   store i64 %choice.res62, ptr %rec.fld1339, align 8
-  %rec.fld1340 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1335, i32 0, i32 4
+  %rec.fld1340 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1335, i32 0, i32 4
   store i64 %choice.res148, ptr %rec.fld1340, align 8
-  %rec.fld1341 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1335, i32 0, i32 5
+  %rec.fld1341 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1335, i32 0, i32 5
   store i64 %choice.res62, ptr %rec.fld1341, align 8
-  %rec.fld1342 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1335, i32 0, i32 6
+  %rec.fld1342 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1335, i32 0, i32 6
   store i64 %addtmp1332, ptr %rec.fld1342, align 8
-  %rec.fld1343 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1335, i32 0, i32 7
+  %rec.fld1343 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1335, i32 0, i32 7
   store i1 %str.neq727, ptr %rec.fld1343, align 1
-  %rec.fld1344 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1335, i32 0, i32 8
+  %rec.fld1344 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc1335, i32 0, i32 8
   store i1 false, ptr %rec.fld1344, align 1
   %a.null1346 = icmp eq ptr %var.syms.4, null
   br i1 %a.null1346, label %a.create1347, label %a.check1357
@@ -7821,16 +7822,16 @@ a.create1347:                                     ; preds = %choice.then1319
   %arena.cur1351 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf1352 = call ptr @dva_arena_alloc(ptr %arena.cur1351, i64 128)
   store i64 0, ptr %a.create1350, align 8
-  %a.data.gep1354 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1350, i32 0, i32 1
+  %a.data.gep1354 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1350, i32 0, i32 1
   store ptr %a.buf1352, ptr %a.data.gep1354, align 8
-  %a.cap.gep1355 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1350, i32 0, i32 2
+  %a.cap.gep1355 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1350, i32 0, i32 2
   store i64 16, ptr %a.cap.gep1355, align 8
   br label %a.check1357
 
 a.check1357:                                      ; preds = %choice.then1319, %a.create1347
   %var.syms.11 = phi ptr [ %a.create1350, %a.create1347 ], [ %var.syms.4, %choice.then1319 ]
   %a.len1361 = load i64, ptr %var.syms.11, align 8
-  %a.cap1362 = getelementptr inbounds { i64, ptr, i64 }, ptr %var.syms.11, i32 0, i32 2
+  %a.cap1362 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.syms.11, i32 0, i32 2
   %a.cap1363 = load i64, ptr %a.cap1362, align 8
   %a.needs.grow1364 = icmp eq i64 %a.len1361, %a.cap1363
   br i1 %a.needs.grow1364, label %a.grow1358, label %a.store1359
@@ -7840,7 +7841,7 @@ a.grow1358:                                       ; preds = %a.check1357
   br label %a.store1359
 
 a.store1359:                                      ; preds = %a.grow1358, %a.check1357
-  %a.cur.data1365 = getelementptr inbounds { i64, ptr, i64 }, ptr %var.syms.11, i32 0, i32 1
+  %a.cur.data1365 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.syms.11, i32 0, i32 1
   %a.cur.data1366 = load ptr, ptr %a.cur.data1365, align 8
   %a.cur.len1368 = load i64, ptr %var.syms.11, align 8
   %a.elem.gep1369 = getelementptr i64, ptr %a.cur.data1366, i64 %a.cur.len1368
@@ -7850,24 +7851,24 @@ a.store1359:                                      ; preds = %a.grow1358, %a.chec
   store i64 %a.next.len1371, ptr %var.syms.11, align 8
   br label %choice.exit150
 
-a.create1378:                                     ; preds = %loop.exit.928
+a.create1378:                                     ; preds = %loop.exit.956
   %arena.cur1380 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.create1381 = call ptr @dva_arena_alloc(ptr %arena.cur1380, i64 24)
   %arena.cur1382 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf1383 = call ptr @dva_arena_alloc(ptr %arena.cur1382, i64 128)
   store i64 0, ptr %a.create1381, align 8
-  %a.data.gep1385 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1381, i32 0, i32 1
+  %a.data.gep1385 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1381, i32 0, i32 1
   store ptr %a.buf1383, ptr %a.data.gep1385, align 8
-  %a.cap.gep1386 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1381, i32 0, i32 2
+  %a.cap.gep1386 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1381, i32 0, i32 2
   store i64 16, ptr %a.cap.gep1386, align 8
   br label %a.after1379
 
-a.after1379:                                      ; preds = %a.create1378, %loop.exit.928
-  %var.syms.12 = phi ptr [ %a.create1381, %a.create1378 ], [ %var.syms.0, %loop.exit.928 ]
+a.after1379:                                      ; preds = %a.create1378, %loop.exit.956
+  %var.syms.12 = phi ptr [ %a.create1381, %a.create1378 ], [ %var.syms.0, %loop.exit.956 ]
   ret ptr %var.syms.12
 }
 
-define i1 @"lsp::has_use_imports"(ptr %0) #3 {
+define i1 @"lsp::has_use_imports"(ptr %0) #0 {
 entry:
   %a.null = icmp eq ptr %0, null
   br i1 %a.null, label %a.create, label %a.after
@@ -7878,42 +7879,42 @@ a.create:                                         ; preds = %entry
   %arena.cur2 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur2, i64 128)
   store i64 0, ptr %a.create1, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 1
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
   br label %a.after
 
 a.after:                                          ; preds = %a.create, %entry
   %var.stmts.0 = phi ptr [ %a.create1, %a.create ], [ %0, %entry ]
   %arr.cycle.len3 = load i64, ptr %var.stmts.0, align 8
-  %arr.cycle.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.stmts.0, i32 0, i32 1
+  %arr.cycle.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.stmts.0, i32 0, i32 1
   %arr.cycle.data4 = load ptr, ptr %arr.cycle.data, align 8
-  br label %loop.header.937
+  br label %loop.header.965
 
-loop.header.937:                                  ; preds = %choice.exit7, %a.after
-  %loop.idx.937.0 = phi i64 [ 0, %a.after ], [ %loop.next, %choice.exit7 ]
-  %loop.cond = icmp slt i64 %loop.idx.937.0, %arr.cycle.len3
-  br i1 %loop.cond, label %loop.body.937, label %loop.exit.937
+loop.header.965:                                  ; preds = %choice.exit7, %a.after
+  %loop.idx.965.0 = phi i64 [ 0, %a.after ], [ %loop.next, %choice.exit7 ]
+  %loop.cond = icmp slt i64 %loop.idx.965.0, %arr.cycle.len3
+  br i1 %loop.cond, label %loop.body.965, label %loop.exit.965
 
-loop.body.937:                                    ; preds = %loop.header.937
-  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data4, i64 %loop.idx.937.0
+loop.body.965:                                    ; preds = %loop.header.965
+  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data4, i64 %loop.idx.965.0
   %arr.elem.raw = load i64, ptr %arr.elem.gep, align 8
   %slot.i2p = inttoptr i64 %arr.elem.raw to ptr
   %tag.id = load i64, ptr %slot.i2p, align 8
   %tag.match = icmp eq i64 %tag.id, 20
-  br i1 %tag.match, label %loop.exit.937, label %choice.exit7
+  br i1 %tag.match, label %loop.exit.965, label %choice.exit7
 
-loop.exit.937:                                    ; preds = %loop.body.937, %loop.header.937
-  %"var.found'.0" = phi i1 [ false, %loop.header.937 ], [ true, %loop.body.937 ]
+loop.exit.965:                                    ; preds = %loop.body.965, %loop.header.965
+  %"var.found'.0" = phi i1 [ false, %loop.header.965 ], [ true, %loop.body.965 ]
   ret i1 %"var.found'.0"
 
-choice.exit7:                                     ; preds = %loop.body.937
-  %loop.next = add i64 %loop.idx.937.0, 1
-  br label %loop.header.937
+choice.exit7:                                     ; preds = %loop.body.965
+  %loop.next = add i64 %loop.idx.965.0, 1
+  br label %loop.header.965
 }
 
-define { i64, ptr } @"lsp::lsp_range_json"(i64 %0, i64 %1, i64 %2, i64 %3) #3 {
+define { i64, ptr } @"lsp::lsp_range_json"(i64 %0, i64 %1, i64 %2, i64 %3) #0 {
 entry:
   %cat.ibuf39 = alloca [24 x i8], align 1
   %cat.ibuf35 = alloca [24 x i8], align 1
@@ -8059,7 +8060,7 @@ str_overflow_abort88:                             ; preds = %cat.sum.len82
   unreachable
 }
 
-define { i64, ptr } @"lsp::lsp_diag_json"(i64 %0, i64 %1, i64 %2, ptr %3, i1 %4) #3 {
+define { i64, ptr } @"lsp::lsp_diag_json"(i64 %0, i64 %1, i64 %2, ptr %3, i1 %4) #0 {
 entry:
   %cat.ibuf87 = alloca [24 x i8], align 1
   %cat.ibuf83 = alloca [24 x i8], align 1
@@ -8110,14 +8111,14 @@ concat.tot.len16:                                 ; preds = %cat.sum.len11
   %str.len.query23 = and i64 %str.len.query22, 281474976710655
   %str.len.query27 = and i64 %sum9, 281474976710655
   %cmptmp = icmp sge i64 %str.len.query23, %str.len.query27
-  br i1 %cmptmp, label %and.938.then, label %choice.else43
+  br i1 %cmptmp, label %and.966.then, label %choice.else43
 
 str_overflow_abort17:                             ; preds = %cat.sum.len11
   call void @dva_abort_str_overflow_msg()
   unreachable
 
-and.938.then:                                     ; preds = %concat.tot.len16
-  %s.read.data = getelementptr inbounds { i64, ptr }, ptr %3, i32 0, i32 1
+and.966.then:                                     ; preds = %concat.tot.len16
+  %s.read.data = getelementptr inbounds nuw { i64, ptr }, ptr %3, i32 0, i32 1
   %s.read.data31 = load ptr, ptr %s.read.data, align 8
   %view.empty = icmp sle i64 %str.len.query27, 0
   %view.len = select i1 %view.empty, i64 0, i64 %str.len.query27
@@ -8125,10 +8126,10 @@ and.938.then:                                     ; preds = %concat.tot.len16
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
   br i1 %eq.cmp.zero, label %choice.exit44, label %choice.else43
 
-choice.else43:                                    ; preds = %concat.tot.len16, %and.938.then
+choice.else43:                                    ; preds = %concat.tot.len16, %and.966.then
   %concat.rhs52 = load i64, ptr %3, align 8
   %concat.rhs53 = and i64 %concat.rhs52, 281474976710655
-  %concat.rhs54 = getelementptr inbounds { i64, ptr }, ptr %3, i32 0, i32 1
+  %concat.rhs54 = getelementptr inbounds nuw { i64, ptr }, ptr %3, i32 0, i32 1
   %concat.rhs55 = load ptr, ptr %concat.rhs54, align 8
   %concat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %str.len.query27, i64 %concat.rhs53)
   %sum56 = extractvalue { i64, i1 } %concat.sum.len, 0
@@ -8144,12 +8145,12 @@ choice.else43:                                    ; preds = %concat.tot.len16, %
   %arena.cur70 = load ptr, ptr @dva_active_arena_tls, align 8
   %concat.str71 = call ptr @dva_arena_alloc(ptr %arena.cur70, i64 16)
   store i64 %sum56, ptr %concat.str71, align 8
-  %str.build.data.gep73 = getelementptr inbounds { i64, ptr }, ptr %concat.str71, i32 0, i32 1
+  %str.build.data.gep73 = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str71, i32 0, i32 1
   store ptr %concat.buf68, ptr %str.build.data.gep73, align 8
   br label %choice.exit44
 
-choice.exit44:                                    ; preds = %and.938.then, %choice.else43
-  %choice.res74 = phi ptr [ %concat.str71, %choice.else43 ], [ %3, %and.938.then ]
+choice.exit44:                                    ; preds = %and.966.then, %choice.else43
+  %choice.res74 = phi ptr [ %concat.str71, %choice.else43 ], [ %3, %and.966.then ]
   %cat.seg78 = and i64 %call.res.fca.0.extract, 281474976710655
   %cat.ilen84 = call i64 @dva_fmt_i64_buf(ptr %cat.ibuf83, i64 %., i1 false)
   %cat.ilen88 = call i64 @dva_fmt_i64_buf(ptr %cat.ibuf87, i64 %0, i1 false)
@@ -8290,9 +8291,9 @@ str_overflow_abort165:                            ; preds = %cat.sum.len158
   unreachable
 }
 
-declare { i64, ptr } @"json::escape_string"(ptr) #3
+declare { i64, ptr } @"json::escape_string"(ptr) #0
 
-define void @"lsp::publish_diagnostics"(ptr %0, ptr %1) #3 {
+define void @"lsp::publish_diagnostics"(ptr %0, ptr %1) #0 {
 entry:
   %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
   %b.buf = call ptr @dva_arena_alloc(ptr %arena.cur, i64 513)
@@ -8306,7 +8307,7 @@ entry:
   store { i64, ptr } %call.res, ptr %ret.ub.alloc, align 8
   %app.str.len23 = load i64, ptr %ret.ub.alloc, align 8
   %app.str.len24 = and i64 %app.str.len23, 281474976710655
-  %app.str.data25 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc, i32 0, i32 1
+  %app.str.data25 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc, i32 0, i32 1
   %app.str.data26 = load ptr, ptr %app.str.data25, align 8
   %b.app.new.len29 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 76, i64 %app.str.len24)
   %sum30 = extractvalue { i64, i1 } %b.app.new.len29, 0
@@ -8367,58 +8368,58 @@ a.create:                                         ; preds = %b.grow_done83
   %arena.cur112 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur112, i64 128)
   store i64 0, ptr %a.create111, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create111, i32 0, i32 1
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create111, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create111, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create111, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
   br label %a.after
 
 a.after:                                          ; preds = %a.create, %b.grow_done83
   %var.diags.0 = phi ptr [ %a.create111, %a.create ], [ %1, %b.grow_done83 ]
   %arr.cycle.len113 = load i64, ptr %var.diags.0, align 8
-  %arr.cycle.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.diags.0, i32 0, i32 1
+  %arr.cycle.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.diags.0, i32 0, i32 1
   %arr.cycle.data114 = load ptr, ptr %arr.cycle.data, align 8
-  br label %loop.header.939
+  br label %loop.header.967
 
-loop.header.939:                                  ; preds = %b.grow_done194, %a.after
+loop.header.967:                                  ; preds = %b.grow_done194, %a.after
   %builder.new.salloc.sroa.42.3 = phi i64 [ %builder.new.salloc.sroa.42.2, %a.after ], [ %builder.new.salloc.sroa.42.6, %b.grow_done194 ]
   %builder.new.salloc.sroa.21.3 = phi ptr [ %builder.new.salloc.sroa.21.2, %a.after ], [ %builder.new.salloc.sroa.21.6, %b.grow_done194 ]
   %builder.new.salloc.sroa.0.0 = phi i64 [ %sum73, %a.after ], [ %sum184, %b.grow_done194 ]
-  %loop.idx.939.0 = phi i64 [ 0, %a.after ], [ %loop.next, %b.grow_done194 ]
-  %loop.cond = icmp slt i64 %loop.idx.939.0, %arr.cycle.len113
-  br i1 %loop.cond, label %loop.body.939, label %loop.exit.939
+  %loop.idx.967.0 = phi i64 [ 0, %a.after ], [ %loop.next, %b.grow_done194 ]
+  %loop.cond = icmp slt i64 %loop.idx.967.0, %arr.cycle.len113
+  br i1 %loop.cond, label %loop.body.967, label %loop.exit.967
 
-loop.body.939:                                    ; preds = %loop.header.939
-  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data114, i64 %loop.idx.939.0
+loop.body.967:                                    ; preds = %loop.header.967
+  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data114, i64 %loop.idx.967.0
   %arr.elem.raw = load i64, ptr %arr.elem.gep, align 8
   %slot.i2p = inttoptr i64 %arr.elem.raw to ptr
-  %cmptmp = icmp sgt i64 %loop.idx.939.0, 0
+  %cmptmp = icmp sgt i64 %loop.idx.967.0, 0
   br i1 %cmptmp, label %choice.then, label %choice.exit
 
-loop.exit.939:                                    ; preds = %loop.header.939
+loop.exit.967:                                    ; preds = %loop.header.967
   %b.app.new.len226 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %builder.new.salloc.sroa.0.0, i64 3)
   %sum227 = extractvalue { i64, i1 } %b.app.new.len226, 0
   %ovf228 = extractvalue { i64, i1 } %b.app.new.len226, 1
   br i1 %ovf228, label %str_overflow_abort230, label %b.app.new.len229
 
-choice.then:                                      ; preds = %loop.body.939
+choice.then:                                      ; preds = %loop.body.967
   %b.app.new.len122 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %builder.new.salloc.sroa.0.0, i64 1)
   %sum123 = extractvalue { i64, i1 } %b.app.new.len122, 0
   %ovf124 = extractvalue { i64, i1 } %b.app.new.len122, 1
   br i1 %ovf124, label %str_overflow_abort126, label %b.app.new.len125
 
-choice.exit:                                      ; preds = %b.grow_done133, %loop.body.939
-  %builder.new.salloc.sroa.42.4 = phi i64 [ %builder.new.salloc.sroa.42.5, %b.grow_done133 ], [ %builder.new.salloc.sroa.42.3, %loop.body.939 ]
-  %builder.new.salloc.sroa.21.4 = phi ptr [ %builder.new.salloc.sroa.21.5, %b.grow_done133 ], [ %builder.new.salloc.sroa.21.3, %loop.body.939 ]
-  %builder.new.salloc.sroa.0.1 = phi i64 [ %sum123, %b.grow_done133 ], [ %builder.new.salloc.sroa.0.0, %loop.body.939 ]
+choice.exit:                                      ; preds = %b.grow_done133, %loop.body.967
+  %builder.new.salloc.sroa.42.4 = phi i64 [ %builder.new.salloc.sroa.42.5, %b.grow_done133 ], [ %builder.new.salloc.sroa.42.3, %loop.body.967 ]
+  %builder.new.salloc.sroa.21.4 = phi ptr [ %builder.new.salloc.sroa.21.5, %b.grow_done133 ], [ %builder.new.salloc.sroa.21.3, %loop.body.967 ]
+  %builder.new.salloc.sroa.0.1 = phi i64 [ %sum123, %b.grow_done133 ], [ %builder.new.salloc.sroa.0.0, %loop.body.967 ]
   %fld.load = load i64, ptr %slot.i2p, align 8
-  %fld.gep162 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %slot.i2p, i32 0, i32 2
+  %fld.gep162 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %slot.i2p, i32 0, i32 2
   %fld.load163 = load i64, ptr %fld.gep162, align 8
-  %fld.gep165 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %slot.i2p, i32 0, i32 3
+  %fld.gep165 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %slot.i2p, i32 0, i32 3
   %fld.load166 = load i64, ptr %fld.gep165, align 8
-  %fld.gep168 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %slot.i2p, i32 0, i32 4
+  %fld.gep168 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %slot.i2p, i32 0, i32 4
   %fld.load169 = load ptr, ptr %fld.gep168, align 8
-  %fld.gep171 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %slot.i2p, i32 0, i32 5
+  %fld.gep171 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %slot.i2p, i32 0, i32 5
   %fld.load172 = load i1, ptr %fld.gep171, align 1
   %call.res173 = call { i64, ptr } @"lsp::lsp_diag_json"(i64 %fld.load, i64 %fld.load163, i64 %fld.load166, ptr %fld.load169, i1 %fld.load172)
   %arena.cur174 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -8426,7 +8427,7 @@ choice.exit:                                      ; preds = %b.grow_done133, %lo
   store { i64, ptr } %call.res173, ptr %ret.ub.alloc175, align 8
   %app.str.len177 = load i64, ptr %ret.ub.alloc175, align 8
   %app.str.len178 = and i64 %app.str.len177, 281474976710655
-  %app.str.data179 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc175, i32 0, i32 1
+  %app.str.data179 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc175, i32 0, i32 1
   %app.str.data180 = load ptr, ptr %app.str.data179, align 8
   %b.app.new.len183 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %builder.new.salloc.sroa.0.1, i64 %app.str.len178)
   %sum184 = extractvalue { i64, i1 } %b.app.new.len183, 0
@@ -8499,8 +8500,8 @@ b.grow_done194:                                   ; preds = %b.app.new.len186, %
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %b.app.dst217, ptr align 1 %app.str.data180, i64 %app.str.len178, i1 false)
   %b.app.nul218 = getelementptr i8, ptr %builder.new.salloc.sroa.21.6, i64 %sum184
   store i8 0, ptr %b.app.nul218, align 1
-  %loop.next = add i64 %loop.idx.939.0, 1
-  br label %loop.header.939
+  %loop.next = add i64 %loop.idx.967.0, 1
+  br label %loop.header.967
 
 b.new.buf.len2207:                                ; preds = %b.grow2192
   %arena.cur210 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -8514,11 +8515,11 @@ str_overflow_abort208:                            ; preds = %b.grow2192
   call void @dva_abort_str_overflow_msg()
   unreachable
 
-b.app.new.len229:                                 ; preds = %loop.exit.939
+b.app.new.len229:                                 ; preds = %loop.exit.967
   %b.need.grow234 = icmp slt i64 %builder.new.salloc.sroa.42.3, %sum227
   br i1 %b.need.grow234, label %b.grow2235, label %b.grow_done237
 
-str_overflow_abort230:                            ; preds = %loop.exit.939
+str_overflow_abort230:                            ; preds = %loop.exit.967
   call void @dva_abort_str_overflow_msg()
   unreachable
 
@@ -8542,7 +8543,7 @@ b.grow_done237:                                   ; preds = %b.app.new.len229, %
   %arena.cur266 = load ptr, ptr @dva_active_arena_tls, align 8
   %builder.freeze = call ptr @dva_arena_alloc(ptr %arena.cur266, i64 16)
   store i64 %sum227, ptr %builder.freeze, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %builder.freeze, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %builder.freeze, i32 0, i32 1
   store ptr %builder.new.salloc.sroa.21.7, ptr %str.build.data.gep, align 8
   call void @"lsp::send_rpc_payload"(ptr %builder.freeze)
   ret void
@@ -8560,16 +8561,16 @@ str_overflow_abort251:                            ; preds = %b.grow2235
   unreachable
 }
 
-define ptr @"lsp::copy_sym_entries"(ptr %0) #3 {
+define ptr @"lsp::copy_sym_entries"(ptr %0) #0 {
 entry:
   %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
   %a.new = call ptr @dva_arena_alloc(ptr %arena.cur, i64 24)
   %arena.cur1 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur1, i64 128)
   store i64 0, ptr %a.new, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.new, i32 0, i32 1
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.new, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.new, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.new, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
   %a.null = icmp eq ptr %0, null
   br i1 %a.null, label %a.create, label %a.after
@@ -8580,33 +8581,33 @@ a.create:                                         ; preds = %entry
   %arena.cur4 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf5 = call ptr @dva_arena_alloc(ptr %arena.cur4, i64 128)
   store i64 0, ptr %a.create3, align 8
-  %a.data.gep7 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create3, i32 0, i32 1
+  %a.data.gep7 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create3, i32 0, i32 1
   store ptr %a.buf5, ptr %a.data.gep7, align 8
-  %a.cap.gep8 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create3, i32 0, i32 2
+  %a.cap.gep8 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create3, i32 0, i32 2
   store i64 16, ptr %a.cap.gep8, align 8
   br label %a.after
 
 a.after:                                          ; preds = %a.create, %entry
   %var.src.0 = phi ptr [ %a.create3, %a.create ], [ %0, %entry ]
   %arr.cycle.len9 = load i64, ptr %var.src.0, align 8
-  %arr.cycle.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.src.0, i32 0, i32 1
+  %arr.cycle.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.src.0, i32 0, i32 1
   %arr.cycle.data10 = load ptr, ptr %arr.cycle.data, align 8
-  br label %loop.header.940
+  br label %loop.header.968
 
-loop.header.940:                                  ; preds = %a.store, %a.after
-  %loop.idx.940.0 = phi i64 [ 0, %a.after ], [ %loop.next, %a.store ]
+loop.header.968:                                  ; preds = %a.store, %a.after
+  %loop.idx.968.0 = phi i64 [ 0, %a.after ], [ %loop.next, %a.store ]
   %var.out.0 = phi ptr [ %a.new, %a.after ], [ %var.out.0, %a.store ]
-  %loop.cond = icmp slt i64 %loop.idx.940.0, %arr.cycle.len9
-  br i1 %loop.cond, label %loop.body.940, label %a.after84
+  %loop.cond = icmp slt i64 %loop.idx.968.0, %arr.cycle.len9
+  br i1 %loop.cond, label %loop.body.968, label %a.after84
 
-loop.body.940:                                    ; preds = %loop.header.940
-  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data10, i64 %loop.idx.940.0
+loop.body.968:                                    ; preds = %loop.header.968
+  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data10, i64 %loop.idx.968.0
   %arr.elem.raw = load i64, ptr %arr.elem.gep, align 8
   %slot.i2p = inttoptr i64 %arr.elem.raw to ptr
   %fld.load = load ptr, ptr %slot.i2p, align 8
   %copy.len12 = load i64, ptr %fld.load, align 8
   %copy.len13 = and i64 %copy.len12, 281474976710655
-  %copy.len14 = getelementptr inbounds { i64, ptr }, ptr %fld.load, i32 0, i32 1
+  %copy.len14 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load, i32 0, i32 1
   %copy.len15 = load ptr, ptr %copy.len14, align 8
   %copy.alen = add nuw nsw i64 %copy.len13, 1
   %arena.cur16 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -8617,13 +8618,13 @@ loop.body.940:                                    ; preds = %loop.header.940
   %arena.cur17 = load ptr, ptr @dva_active_arena_tls, align 8
   %copy.str = call ptr @dva_arena_alloc(ptr %arena.cur17, i64 16)
   store i64 %copy.len13, ptr %copy.str, align 8
-  %str.copy.data.gep = getelementptr inbounds { i64, ptr }, ptr %copy.str, i32 0, i32 1
+  %str.copy.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %copy.str, i32 0, i32 1
   store ptr %copy.buf, ptr %str.copy.data.gep, align 8
-  %fld.gep19 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 1
+  %fld.gep19 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 1
   %fld.load20 = load ptr, ptr %fld.gep19, align 8
   %copy.len22 = load i64, ptr %fld.load20, align 8
   %copy.len23 = and i64 %copy.len22, 281474976710655
-  %copy.len24 = getelementptr inbounds { i64, ptr }, ptr %fld.load20, i32 0, i32 1
+  %copy.len24 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load20, i32 0, i32 1
   %copy.len25 = load ptr, ptr %copy.len24, align 8
   %copy.alen26 = add nuw nsw i64 %copy.len23, 1
   %arena.cur27 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -8634,53 +8635,53 @@ loop.body.940:                                    ; preds = %loop.header.940
   %arena.cur30 = load ptr, ptr @dva_active_arena_tls, align 8
   %copy.str31 = call ptr @dva_arena_alloc(ptr %arena.cur30, i64 16)
   store i64 %copy.len23, ptr %copy.str31, align 8
-  %str.copy.data.gep33 = getelementptr inbounds { i64, ptr }, ptr %copy.str31, i32 0, i32 1
+  %str.copy.data.gep33 = getelementptr inbounds nuw { i64, ptr }, ptr %copy.str31, i32 0, i32 1
   store ptr %copy.buf28, ptr %str.copy.data.gep33, align 8
-  %fld.gep35 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 2
+  %fld.gep35 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 2
   %fld.load36 = load i64, ptr %fld.gep35, align 8
-  %fld.gep38 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 3
+  %fld.gep38 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 3
   %fld.load39 = load i64, ptr %fld.gep38, align 8
-  %fld.gep41 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 4
+  %fld.gep41 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 4
   %fld.load42 = load i64, ptr %fld.gep41, align 8
-  %fld.gep44 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 5
+  %fld.gep44 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 5
   %fld.load45 = load i64, ptr %fld.gep44, align 8
-  %fld.gep47 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 6
+  %fld.gep47 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 6
   %fld.load48 = load i64, ptr %fld.gep47, align 8
-  %fld.gep50 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 7
+  %fld.gep50 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 7
   %fld.load51 = load i1, ptr %fld.gep50, align 1
-  %fld.gep53 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 8
+  %fld.gep53 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 8
   %fld.load54 = load i1, ptr %fld.gep53, align 1
   %arena.cur55 = load ptr, ptr @dva_active_arena_tls, align 8
   %rec.alloc = call ptr @dva_arena_alloc(ptr %arena.cur55, i64 ptrtoint (ptr getelementptr ({ ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr null, i32 1) to i64))
   store ptr %copy.str, ptr %rec.alloc, align 8
-  %rec.fld56 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 1
+  %rec.fld56 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 1
   store ptr %copy.str31, ptr %rec.fld56, align 8
-  %rec.fld57 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 2
+  %rec.fld57 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 2
   store i64 %fld.load36, ptr %rec.fld57, align 8
-  %rec.fld58 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 3
+  %rec.fld58 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 3
   store i64 %fld.load39, ptr %rec.fld58, align 8
-  %rec.fld59 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 4
+  %rec.fld59 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 4
   store i64 %fld.load42, ptr %rec.fld59, align 8
-  %rec.fld60 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 5
+  %rec.fld60 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 5
   store i64 %fld.load45, ptr %rec.fld60, align 8
-  %rec.fld61 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 6
+  %rec.fld61 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 6
   store i64 %fld.load48, ptr %rec.fld61, align 8
-  %rec.fld62 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 7
+  %rec.fld62 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 7
   store i1 %fld.load51, ptr %rec.fld62, align 1
-  %rec.fld63 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 8
+  %rec.fld63 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %rec.alloc, i32 0, i32 8
   store i1 %fld.load54, ptr %rec.fld63, align 1
   %a.len76 = load i64, ptr %var.out.0, align 8
-  %a.cap = getelementptr inbounds { i64, ptr, i64 }, ptr %var.out.0, i32 0, i32 2
+  %a.cap = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.out.0, i32 0, i32 2
   %a.cap77 = load i64, ptr %a.cap, align 8
   %a.needs.grow = icmp eq i64 %a.len76, %a.cap77
   br i1 %a.needs.grow, label %a.grow, label %a.store
 
-a.grow:                                           ; preds = %loop.body.940
+a.grow:                                           ; preds = %loop.body.968
   call void @dva_array_grow(ptr %var.out.0)
   br label %a.store
 
-a.store:                                          ; preds = %a.grow, %loop.body.940
-  %a.cur.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.out.0, i32 0, i32 1
+a.store:                                          ; preds = %a.grow, %loop.body.968
+  %a.cur.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.out.0, i32 0, i32 1
   %a.cur.data78 = load ptr, ptr %a.cur.data, align 8
   %a.cur.len79 = load i64, ptr %var.out.0, align 8
   %a.elem.gep = getelementptr i64, ptr %a.cur.data78, i64 %a.cur.len79
@@ -8688,411 +8689,493 @@ a.store:                                          ; preds = %a.grow, %loop.body.
   store i64 %slot.p2i, ptr %a.elem.gep, align 8
   %a.next.len = add i64 %a.cur.len79, 1
   store i64 %a.next.len, ptr %var.out.0, align 8
-  %loop.next = add i64 %loop.idx.940.0, 1
-  br label %loop.header.940
+  %loop.next = add i64 %loop.idx.968.0, 1
+  br label %loop.header.968
 
-a.after84:                                        ; preds = %loop.header.940
+a.after84:                                        ; preds = %loop.header.968
   ret ptr %var.out.0
 }
 
-define void @"lsp::upsert_doc"(ptr %0, ptr %1, ptr %2, ptr %3) #3 {
+define void @"lsp::upsert_doc"(ptr %0, ptr %1, ptr %2, ptr %3) #0 {
 entry:
-  %clo.salloc = alloca { ptr, ptr }, align 8
-  %env.salloc = alloca { ptr, ptr, ptr, ptr }, align 8
-  store ptr %0, ptr %env.salloc, align 8
-  %env.store.gep1 = getelementptr inbounds { ptr, ptr, ptr, ptr }, ptr %env.salloc, i32 0, i32 1
-  store ptr %1, ptr %env.store.gep1, align 8
-  %env.store.gep2 = getelementptr inbounds { ptr, ptr, ptr, ptr }, ptr %env.salloc, i32 0, i32 2
-  store ptr %2, ptr %env.store.gep2, align 8
-  %env.store.gep3 = getelementptr inbounds { ptr, ptr, ptr, ptr }, ptr %env.salloc, i32 0, i32 3
-  store ptr %3, ptr %env.store.gep3, align 8
-  store ptr @"$anon_fn.128", ptr %clo.salloc, align 8
-  %clo.env.gep = getelementptr inbounds { ptr, ptr }, ptr %clo.salloc, i32 0, i32 1
-  store ptr %env.salloc, ptr %clo.env.gep, align 8
-  call void @"mem::escape"(ptr %clo.salloc)
-  ret void
-}
+  %with.prev.arena = call ptr @dva_arena_set_current(ptr null)
+  %copy.len1 = load i64, ptr %0, align 8
+  %copy.len2 = and i64 %copy.len1, 281474976710655
+  %str.tag = lshr i64 %copy.len1, 48
+  %tag.immortal = icmp eq i64 %str.tag, 0
+  %active.gen = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current = icmp eq i64 %str.tag, %active.gen
+  %tag.fast.ok = or i1 %tag.immortal, %tag.current
+  br i1 %tag.fast.ok, label %str_ok, label %tag.slow_check
 
-define internal void @"$anon_fn.128"(ptr %0) #3 {
-entry:
-  %env.gep1 = getelementptr inbounds { ptr, ptr, ptr, ptr }, ptr %0, i32 0, i32 1
-  %env.gep2 = getelementptr inbounds { ptr, ptr, ptr, ptr }, ptr %0, i32 0, i32 2
-  %env.gep3 = getelementptr inbounds { ptr, ptr, ptr, ptr }, ptr %0, i32 0, i32 3
-  %var.load = load ptr, ptr %0, align 8
-  %copy.len4 = load i64, ptr %var.load, align 8
-  %copy.len5 = and i64 %copy.len4, 281474976710655
-  %copy.len6 = getelementptr inbounds { i64, ptr }, ptr %var.load, i32 0, i32 1
-  %copy.len7 = load ptr, ptr %copy.len6, align 8
-  %copy.alen = add nuw nsw i64 %copy.len5, 1
+str_ok:                                           ; preds = %tag.slow_check, %entry
+  %copy.len3 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
+  %copy.len4 = load ptr, ptr %copy.len3, align 8
+  %copy.alen = add nuw nsw i64 %copy.len2, 1
   %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
   %copy.buf = call ptr @dva_arena_alloc(ptr %arena.cur, i64 %copy.alen)
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %copy.buf, ptr align 1 %copy.len7, i64 %copy.len5, i1 false)
-  %copy.nul = getelementptr i8, ptr %copy.buf, i64 %copy.len5
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %copy.buf, ptr align 1 %copy.len4, i64 %copy.len2, i1 false)
+  %copy.nul = getelementptr i8, ptr %copy.buf, i64 %copy.len2
   store i8 0, ptr %copy.nul, align 1
-  %arena.cur8 = load ptr, ptr @dva_active_arena_tls, align 8
-  %copy.str = call ptr @dva_arena_alloc(ptr %arena.cur8, i64 16)
-  store i64 %copy.len5, ptr %copy.str, align 8
-  %str.copy.data.gep = getelementptr inbounds { i64, ptr }, ptr %copy.str, i32 0, i32 1
+  %arena.cur5 = load ptr, ptr @dva_active_arena_tls, align 8
+  %copy.str = call ptr @dva_arena_alloc(ptr %arena.cur5, i64 16)
+  store i64 %copy.len2, ptr %copy.str, align 8
+  %str.copy.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %copy.str, i32 0, i32 1
   store ptr %copy.buf, ptr %str.copy.data.gep, align 8
-  %var.load9 = load ptr, ptr %env.gep1, align 8
-  %copy.len11 = load i64, ptr %var.load9, align 8
-  %copy.len12 = and i64 %copy.len11, 281474976710655
-  %copy.len13 = getelementptr inbounds { i64, ptr }, ptr %var.load9, i32 0, i32 1
-  %copy.len14 = load ptr, ptr %copy.len13, align 8
-  %copy.alen15 = add nuw nsw i64 %copy.len12, 1
-  %arena.cur16 = load ptr, ptr @dva_active_arena_tls, align 8
-  %copy.buf17 = call ptr @dva_arena_alloc(ptr %arena.cur16, i64 %copy.alen15)
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %copy.buf17, ptr align 1 %copy.len14, i64 %copy.len12, i1 false)
-  %copy.nul18 = getelementptr i8, ptr %copy.buf17, i64 %copy.len12
-  store i8 0, ptr %copy.nul18, align 1
-  %arena.cur19 = load ptr, ptr @dva_active_arena_tls, align 8
-  %copy.str20 = call ptr @dva_arena_alloc(ptr %arena.cur19, i64 16)
-  store i64 %copy.len12, ptr %copy.str20, align 8
-  %str.copy.data.gep22 = getelementptr inbounds { i64, ptr }, ptr %copy.str20, i32 0, i32 1
-  store ptr %copy.buf17, ptr %str.copy.data.gep22, align 8
-  %var.load23 = load ptr, ptr %env.gep2, align 8
-  %copy.len25 = load i64, ptr %var.load23, align 8
-  %copy.len26 = and i64 %copy.len25, 281474976710655
-  %copy.len27 = getelementptr inbounds { i64, ptr }, ptr %var.load23, i32 0, i32 1
-  %copy.len28 = load ptr, ptr %copy.len27, align 8
-  %copy.alen29 = add nuw nsw i64 %copy.len26, 1
-  %arena.cur30 = load ptr, ptr @dva_active_arena_tls, align 8
-  %copy.buf31 = call ptr @dva_arena_alloc(ptr %arena.cur30, i64 %copy.alen29)
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %copy.buf31, ptr align 1 %copy.len28, i64 %copy.len26, i1 false)
-  %copy.nul32 = getelementptr i8, ptr %copy.buf31, i64 %copy.len26
-  store i8 0, ptr %copy.nul32, align 1
-  %arena.cur33 = load ptr, ptr @dva_active_arena_tls, align 8
-  %copy.str34 = call ptr @dva_arena_alloc(ptr %arena.cur33, i64 16)
-  store i64 %copy.len26, ptr %copy.str34, align 8
-  %str.copy.data.gep36 = getelementptr inbounds { i64, ptr }, ptr %copy.str34, i32 0, i32 1
-  store ptr %copy.buf31, ptr %str.copy.data.gep36, align 8
-  %a.load = load ptr, ptr %env.gep3, align 8
-  %a.null = icmp eq ptr %a.load, null
+  %copy.len8 = load i64, ptr %1, align 8
+  %copy.len9 = and i64 %copy.len8, 281474976710655
+  %str.tag10 = lshr i64 %copy.len8, 48
+  %tag.immortal12 = icmp eq i64 %str.tag10, 0
+  %active.gen13 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current14 = icmp eq i64 %str.tag10, %active.gen13
+  %tag.fast.ok15 = or i1 %tag.immortal12, %tag.current14
+  br i1 %tag.fast.ok15, label %str_ok11, label %tag.slow_check16
+
+tag.slow_check:                                   ; preds = %entry
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag)
+  br label %str_ok
+
+str_ok11:                                         ; preds = %tag.slow_check16, %str_ok
+  %copy.len17 = getelementptr inbounds nuw { i64, ptr }, ptr %1, i32 0, i32 1
+  %copy.len18 = load ptr, ptr %copy.len17, align 8
+  %copy.alen19 = add nuw nsw i64 %copy.len9, 1
+  %arena.cur20 = load ptr, ptr @dva_active_arena_tls, align 8
+  %copy.buf21 = call ptr @dva_arena_alloc(ptr %arena.cur20, i64 %copy.alen19)
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %copy.buf21, ptr align 1 %copy.len18, i64 %copy.len9, i1 false)
+  %copy.nul22 = getelementptr i8, ptr %copy.buf21, i64 %copy.len9
+  store i8 0, ptr %copy.nul22, align 1
+  %arena.cur23 = load ptr, ptr @dva_active_arena_tls, align 8
+  %copy.str24 = call ptr @dva_arena_alloc(ptr %arena.cur23, i64 16)
+  store i64 %copy.len9, ptr %copy.str24, align 8
+  %str.copy.data.gep26 = getelementptr inbounds nuw { i64, ptr }, ptr %copy.str24, i32 0, i32 1
+  store ptr %copy.buf21, ptr %str.copy.data.gep26, align 8
+  %copy.len29 = load i64, ptr %2, align 8
+  %copy.len30 = and i64 %copy.len29, 281474976710655
+  %str.tag31 = lshr i64 %copy.len29, 48
+  %tag.immortal33 = icmp eq i64 %str.tag31, 0
+  %active.gen34 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current35 = icmp eq i64 %str.tag31, %active.gen34
+  %tag.fast.ok36 = or i1 %tag.immortal33, %tag.current35
+  br i1 %tag.fast.ok36, label %str_ok32, label %tag.slow_check37
+
+tag.slow_check16:                                 ; preds = %str_ok
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag10)
+  br label %str_ok11
+
+str_ok32:                                         ; preds = %tag.slow_check37, %str_ok11
+  %copy.len38 = getelementptr inbounds nuw { i64, ptr }, ptr %2, i32 0, i32 1
+  %copy.len39 = load ptr, ptr %copy.len38, align 8
+  %copy.alen40 = add nuw nsw i64 %copy.len30, 1
+  %arena.cur41 = load ptr, ptr @dva_active_arena_tls, align 8
+  %copy.buf42 = call ptr @dva_arena_alloc(ptr %arena.cur41, i64 %copy.alen40)
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %copy.buf42, ptr align 1 %copy.len39, i64 %copy.len30, i1 false)
+  %copy.nul43 = getelementptr i8, ptr %copy.buf42, i64 %copy.len30
+  store i8 0, ptr %copy.nul43, align 1
+  %arena.cur44 = load ptr, ptr @dva_active_arena_tls, align 8
+  %copy.str45 = call ptr @dva_arena_alloc(ptr %arena.cur44, i64 16)
+  store i64 %copy.len30, ptr %copy.str45, align 8
+  %str.copy.data.gep47 = getelementptr inbounds nuw { i64, ptr }, ptr %copy.str45, i32 0, i32 1
+  store ptr %copy.buf42, ptr %str.copy.data.gep47, align 8
+  %a.null = icmp eq ptr %3, null
   br i1 %a.null, label %a.create, label %a.after
 
-a.create:                                         ; preds = %entry
-  %arena.cur38 = load ptr, ptr @dva_active_arena_tls, align 8
-  %a.create39 = call ptr @dva_arena_alloc(ptr %arena.cur38, i64 24)
-  %arena.cur40 = load ptr, ptr @dva_active_arena_tls, align 8
-  %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur40, i64 128)
-  store i64 0, ptr %a.create39, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create39, i32 0, i32 1
+tag.slow_check37:                                 ; preds = %str_ok11
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag31)
+  br label %str_ok32
+
+a.create:                                         ; preds = %str_ok32
+  %arena.cur49 = load ptr, ptr @dva_active_arena_tls, align 8
+  %a.create50 = call ptr @dva_arena_alloc(ptr %arena.cur49, i64 24)
+  %arena.cur51 = load ptr, ptr @dva_active_arena_tls, align 8
+  %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur51, i64 128)
+  store i64 0, ptr %a.create50, align 8
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create50, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create39, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create50, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
-  store ptr %a.create39, ptr %env.gep3, align 8
   br label %a.after
 
-a.after:                                          ; preds = %a.create, %entry
-  %a.load2 = load ptr, ptr %env.gep3, align 8
-  %call.res = call ptr @"lsp::copy_sym_entries"(ptr %a.load2)
-  %a.load42 = load ptr, ptr @"var.lsp::open_docs", align 8
-  %a.null43 = icmp eq ptr %a.load42, null
-  br i1 %a.null43, label %a.create44, label %a.after45
+a.after:                                          ; preds = %a.create, %str_ok32
+  %var.syms.0 = phi ptr [ %a.create50, %a.create ], [ %3, %str_ok32 ]
+  %call.res = call ptr @"lsp::copy_sym_entries"(ptr %var.syms.0)
+  %a.load53 = load ptr, ptr @"var.lsp::open_docs", align 8
+  %a.null54 = icmp eq ptr %a.load53, null
+  br i1 %a.null54, label %a.create55, label %a.after56
 
-a.create44:                                       ; preds = %a.after
-  %arena.cur46 = load ptr, ptr @dva_active_arena_tls, align 8
-  %a.create47 = call ptr @dva_arena_alloc(ptr %arena.cur46, i64 24)
-  %arena.cur48 = load ptr, ptr @dva_active_arena_tls, align 8
-  %a.buf49 = call ptr @dva_arena_alloc(ptr %arena.cur48, i64 128)
-  store i64 0, ptr %a.create47, align 8
-  %a.data.gep51 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create47, i32 0, i32 1
-  store ptr %a.buf49, ptr %a.data.gep51, align 8
-  %a.cap.gep52 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create47, i32 0, i32 2
-  store i64 16, ptr %a.cap.gep52, align 8
-  store ptr %a.create47, ptr @"var.lsp::open_docs", align 8
-  br label %a.after45
-
-a.after45:                                        ; preds = %a.create44, %a.after
-  %a.load253 = load ptr, ptr @"var.lsp::open_docs", align 8
-  %a.null56 = icmp eq ptr %a.load253, null
-  br i1 %a.null56, label %a.create57, label %a.after58
-
-a.create57:                                       ; preds = %a.after45
+a.create55:                                       ; preds = %a.after
+  %arena.cur57 = load ptr, ptr @dva_active_arena_tls, align 8
+  %a.create58 = call ptr @dva_arena_alloc(ptr %arena.cur57, i64 24)
   %arena.cur59 = load ptr, ptr @dva_active_arena_tls, align 8
-  %a.create60 = call ptr @dva_arena_alloc(ptr %arena.cur59, i64 24)
-  %arena.cur61 = load ptr, ptr @dva_active_arena_tls, align 8
-  %a.buf62 = call ptr @dva_arena_alloc(ptr %arena.cur61, i64 128)
-  store i64 0, ptr %a.create60, align 8
-  %a.data.gep64 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create60, i32 0, i32 1
-  store ptr %a.buf62, ptr %a.data.gep64, align 8
-  %a.cap.gep65 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create60, i32 0, i32 2
-  store i64 16, ptr %a.cap.gep65, align 8
-  br label %a.after58
+  %a.buf60 = call ptr @dva_arena_alloc(ptr %arena.cur59, i64 128)
+  store i64 0, ptr %a.create58, align 8
+  %a.data.gep62 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create58, i32 0, i32 1
+  store ptr %a.buf60, ptr %a.data.gep62, align 8
+  %a.cap.gep63 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create58, i32 0, i32 2
+  store i64 16, ptr %a.cap.gep63, align 8
+  store ptr %a.create58, ptr @"var.lsp::open_docs", align 8
+  br label %a.after56
 
-a.after58:                                        ; preds = %a.create57, %a.after45
-  %var.docs.0 = phi ptr [ %a.create60, %a.create57 ], [ %a.load253, %a.after45 ]
-  %a.len.query67 = load i64, ptr %var.docs.0, align 8
-  br label %loop.header.941
+a.after56:                                        ; preds = %a.create55, %a.after
+  %a.load264 = load ptr, ptr @"var.lsp::open_docs", align 8
+  %a.null67 = icmp eq ptr %a.load264, null
+  br i1 %a.null67, label %a.create68, label %a.after69
 
-loop.header.941:                                  ; preds = %choice.exit, %a.after58
-  %var.docs.1 = phi ptr [ %var.docs.0, %a.after58 ], [ %var.docs.1, %choice.exit ]
-  %loop.idx.941.0 = phi i64 [ 0, %a.after58 ], [ %loop.next, %choice.exit ]
-  %loop.cond = icmp slt i64 %loop.idx.941.0, %a.len.query67
-  br i1 %loop.cond, label %a.rd.check, label %loop.exit.941
+a.create68:                                       ; preds = %a.after56
+  %arena.cur70 = load ptr, ptr @dva_active_arena_tls, align 8
+  %a.create71 = call ptr @dva_arena_alloc(ptr %arena.cur70, i64 24)
+  %arena.cur72 = load ptr, ptr @dva_active_arena_tls, align 8
+  %a.buf73 = call ptr @dva_arena_alloc(ptr %arena.cur72, i64 128)
+  store i64 0, ptr %a.create71, align 8
+  %a.data.gep75 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create71, i32 0, i32 1
+  store ptr %a.buf73, ptr %a.data.gep75, align 8
+  %a.cap.gep76 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create71, i32 0, i32 2
+  store i64 16, ptr %a.cap.gep76, align 8
+  br label %a.after69
 
-loop.exit.941:                                    ; preds = %a.wr.done, %loop.header.941
-  %var.esc_syms.0 = phi ptr [ %call.res, %loop.header.941 ], [ %var.esc_syms.1, %a.wr.done ]
-  %var.docs.2 = phi ptr [ %var.docs.1, %loop.header.941 ], [ %var.docs.1, %a.wr.done ]
-  %"var.found'.0" = phi i1 [ false, %loop.header.941 ], [ true, %a.wr.done ]
+a.after69:                                        ; preds = %a.create68, %a.after56
+  %var.docs.0 = phi ptr [ %a.create71, %a.create68 ], [ %a.load264, %a.after56 ]
+  %a.len.query78 = load i64, ptr %var.docs.0, align 8
+  br label %loop.header.969
+
+loop.header.969:                                  ; preds = %choice.exit, %a.after69
+  %var.docs.1 = phi ptr [ %var.docs.0, %a.after69 ], [ %var.docs.1, %choice.exit ]
+  %loop.idx.969.0 = phi i64 [ 0, %a.after69 ], [ %loop.next, %choice.exit ]
+  %loop.cond = icmp slt i64 %loop.idx.969.0, %a.len.query78
+  br i1 %loop.cond, label %a.rd.check, label %loop.exit.969
+
+loop.exit.969:                                    ; preds = %a.wr.done, %loop.header.969
+  %var.esc_syms.0 = phi ptr [ %call.res, %loop.header.969 ], [ %var.esc_syms.1, %a.wr.done ]
+  %var.docs.2 = phi ptr [ %var.docs.1, %loop.header.969 ], [ %var.docs.1, %a.wr.done ]
+  %"var.found'.0" = phi i1 [ false, %loop.header.969 ], [ true, %a.wr.done ]
   %nottmp = xor i1 %"var.found'.0", true
-  br i1 %nottmp, label %choice.then206, label %choice.exit207
+  br i1 %nottmp, label %choice.then259, label %choice.exit260
 
-a.rd.check:                                       ; preds = %loop.header.941
-  %a.rd.len82 = load i64, ptr %var.docs.1, align 8
-  %a.rd.ge0 = icmp sge i64 %loop.idx.941.0, 0
-  %a.rd.lt = icmp slt i64 %loop.idx.941.0, %a.rd.len82
+a.rd.check:                                       ; preds = %loop.header.969
+  %a.rd.len93 = load i64, ptr %var.docs.1, align 8
+  %a.rd.ge0 = icmp sge i64 %loop.idx.969.0, 0
+  %a.rd.lt = icmp slt i64 %loop.idx.969.0, %a.rd.len93
   %a.rd.bounds = and i1 %a.rd.ge0, %a.rd.lt
   br i1 %a.rd.bounds, label %a.rd.ok, label %a.rd.err.oob
 
 a.rd.ok:                                          ; preds = %a.rd.check
-  %a.rd.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.docs.1, i32 0, i32 1
-  %a.rd.data83 = load ptr, ptr %a.rd.data, align 8
-  %a.rd.elem.gep = getelementptr i64, ptr %a.rd.data83, i64 %loop.idx.941.0
+  %a.rd.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.docs.1, i32 0, i32 1
+  %a.rd.data94 = load ptr, ptr %a.rd.data, align 8
+  %a.rd.elem.gep = getelementptr i64, ptr %a.rd.data94, i64 %loop.idx.969.0
   %a.rd.elem = load i64, ptr %a.rd.elem.gep, align 8
   br label %a.rd.done
 
 a.rd.err.oob:                                     ; preds = %a.rd.check
-  %arena.cur85 = load ptr, ptr @dva_active_arena_tls, align 8
-  %err.alloc86 = call ptr @dva_arena_alloc(ptr %arena.cur85, i64 56)
-  store i64 4011, ptr %err.alloc86, align 8
-  %err.msg.gep88 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc86, i32 0, i32 1
-  store ptr @str.4.struct, ptr %err.msg.gep88, align 8
-  %err.file.gep89 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc86, i32 0, i32 2
-  store ptr @str.3.struct, ptr %err.file.gep89, align 8
-  %err.line.gep90 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc86, i32 0, i32 3
-  store i64 646, ptr %err.line.gep90, align 8
-  %err.col.gep91 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc86, i32 0, i32 4
-  store i64 21, ptr %err.col.gep91, align 8
-  %err.ctx.gep92 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc86, i32 0, i32 5
-  store i64 %loop.idx.941.0, ptr %err.ctx.gep92, align 8
-  %err.ctx1.gep94 = getelementptr inbounds { i64, i64 }, ptr %err.ctx.gep92, i32 0, i32 1
-  store i64 %a.rd.len82, ptr %err.ctx1.gep94, align 8
-  %err.p2i95 = ptrtoint ptr %err.alloc86 to i64
+  %arena.cur96 = load ptr, ptr @dva_active_arena_tls, align 8
+  %err.alloc97 = call ptr @dva_arena_alloc(ptr %arena.cur96, i64 56)
+  store i64 4011, ptr %err.alloc97, align 8
+  %err.msg.gep99 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc97, i32 0, i32 1
+  store ptr @str.4.struct, ptr %err.msg.gep99, align 8
+  %err.file.gep100 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc97, i32 0, i32 2
+  store ptr @str.3.struct, ptr %err.file.gep100, align 8
+  %err.line.gep101 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc97, i32 0, i32 3
+  store i64 646, ptr %err.line.gep101, align 8
+  %err.col.gep102 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc97, i32 0, i32 4
+  store i64 21, ptr %err.col.gep102, align 8
+  %err.ctx.gep103 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc97, i32 0, i32 5
+  store i64 %loop.idx.969.0, ptr %err.ctx.gep103, align 8
+  %err.ctx1.gep105 = getelementptr inbounds nuw { i64, i64 }, ptr %err.ctx.gep103, i32 0, i32 1
+  store i64 %a.rd.len93, ptr %err.ctx1.gep105, align 8
+  %err.p2i106 = ptrtoint ptr %err.alloc97 to i64
   br label %a.rd.done
 
 a.rd.done:                                        ; preds = %a.rd.err.oob, %a.rd.ok
   %a.rd.tag = phi i1 [ true, %a.rd.ok ], [ false, %a.rd.err.oob ]
-  %a.rd.pay = phi i64 [ %a.rd.elem, %a.rd.ok ], [ %err.p2i95, %a.rd.err.oob ]
-  br i1 %a.rd.tag, label %unwrap.pos.942, label %unwrap.abort.942
+  %a.rd.pay = phi i64 [ %a.rd.elem, %a.rd.ok ], [ %err.p2i106, %a.rd.err.oob ]
+  br i1 %a.rd.tag, label %unwrap.pos.970, label %unwrap.abort.970
 
-unwrap.pos.942:                                   ; preds = %a.rd.done
+unwrap.pos.970:                                   ; preds = %a.rd.done
   %pay.ptr = inttoptr i64 %a.rd.pay to ptr
   %fld.load = load ptr, ptr %pay.ptr, align 8
-  %eq.lhs.len109 = load i64, ptr %fld.load, align 8
-  %eq.lhs.len110 = and i64 %eq.lhs.len109, 281474976710655
-  %eq.rhs.len111 = load i64, ptr %copy.str, align 8
-  %eq.rhs.len112 = and i64 %eq.rhs.len111, 281474976710655
-  %eq.len = icmp eq i64 %eq.lhs.len110, %eq.rhs.len112
-  br i1 %eq.len, label %str.eq.then, label %choice.exit
+  %eq.lhs.len134 = load i64, ptr %fld.load, align 8
+  %eq.lhs.len135 = and i64 %eq.lhs.len134, 281474976710655
+  %str.tag136 = lshr i64 %eq.lhs.len134, 48
+  %tag.immortal138 = icmp eq i64 %str.tag136, 0
+  %active.gen139 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current140 = icmp eq i64 %str.tag136, %active.gen139
+  %tag.fast.ok141 = or i1 %tag.immortal138, %tag.current140
+  br i1 %tag.fast.ok141, label %str_ok137, label %tag.slow_check142
 
-unwrap.abort.942:                                 ; preds = %a.rd.done
-  %1 = call i64 @write(i32 2, ptr @expect.reason.943, i64 21)
+unwrap.abort.970:                                 ; preds = %a.rd.done
+  %4 = call i64 @write(i32 2, ptr @expect.reason.971, i64 21)
   %err.ptr = inttoptr i64 %a.rd.pay to ptr
   %err.code = load i64, ptr %err.ptr, align 8
-  %err.msg.gep97 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr, i32 0, i32 1
-  %err.msg.struct = load ptr, ptr %err.msg.gep97, align 8
-  %err.file.gep98 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr, i32 0, i32 2
-  %err.file.struct = load ptr, ptr %err.file.gep98, align 8
-  %err.line.gep99 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr, i32 0, i32 3
-  %err.line = load i64, ptr %err.line.gep99, align 8
-  %err.col.gep100 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr, i32 0, i32 4
-  %err.col = load i64, ptr %err.col.gep100, align 8
-  %err.msg.len101 = load i64, ptr %err.msg.struct, align 8
-  %err.msg.len102 = and i64 %err.msg.len101, 281474976710655
-  %err.msg.len32 = trunc i64 %err.msg.len102 to i32
-  %err.msg.data = getelementptr inbounds { i64, ptr }, ptr %err.msg.struct, i32 0, i32 1
-  %err.msg.data103 = load ptr, ptr %err.msg.data, align 8
-  %err.file.len104 = load i64, ptr %err.file.struct, align 8
-  %err.file.len105 = and i64 %err.file.len104, 281474976710655
-  %err.file.len32 = trunc i64 %err.file.len105 to i32
-  %err.file.data = getelementptr inbounds { i64, ptr }, ptr %err.file.struct, i32 0, i32 1
-  %err.file.data106 = load ptr, ptr %err.file.data, align 8
+  %err.msg.gep108 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr, i32 0, i32 1
+  %err.msg.struct = load ptr, ptr %err.msg.gep108, align 8
+  %err.file.gep109 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr, i32 0, i32 2
+  %err.file.struct = load ptr, ptr %err.file.gep109, align 8
+  %err.line.gep110 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr, i32 0, i32 3
+  %err.line = load i64, ptr %err.line.gep110, align 8
+  %err.col.gep111 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.ptr, i32 0, i32 4
+  %err.col = load i64, ptr %err.col.gep111, align 8
+  %err.msg.len112 = load i64, ptr %err.msg.struct, align 8
+  %err.msg.len113 = and i64 %err.msg.len112, 281474976710655
+  %str.tag114 = lshr i64 %err.msg.len112, 48
+  %tag.immortal116 = icmp eq i64 %str.tag114, 0
+  %active.gen117 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current118 = icmp eq i64 %str.tag114, %active.gen117
+  %tag.fast.ok119 = or i1 %tag.immortal116, %tag.current118
+  br i1 %tag.fast.ok119, label %str_ok115, label %tag.slow_check120
+
+str_ok115:                                        ; preds = %tag.slow_check120, %unwrap.abort.970
+  %err.msg.len32 = trunc i64 %err.msg.len113 to i32
+  %err.msg.data = getelementptr inbounds nuw { i64, ptr }, ptr %err.msg.struct, i32 0, i32 1
+  %err.msg.data121 = load ptr, ptr %err.msg.data, align 8
+  %err.file.len122 = load i64, ptr %err.file.struct, align 8
+  %err.file.len123 = and i64 %err.file.len122, 281474976710655
+  %str.tag124 = lshr i64 %err.file.len122, 48
+  %tag.immortal126 = icmp eq i64 %str.tag124, 0
+  %active.gen127 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current128 = icmp eq i64 %str.tag124, %active.gen127
+  %tag.fast.ok129 = or i1 %tag.immortal126, %tag.current128
+  br i1 %tag.fast.ok129, label %str_ok125, label %tag.slow_check130
+
+tag.slow_check120:                                ; preds = %unwrap.abort.970
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag114)
+  br label %str_ok115
+
+str_ok125:                                        ; preds = %tag.slow_check130, %str_ok115
+  %err.file.len32 = trunc i64 %err.file.len123 to i32
+  %err.file.data = getelementptr inbounds nuw { i64, ptr }, ptr %err.file.struct, i32 0, i32 1
+  %err.file.data131 = load ptr, ptr %err.file.data, align 8
   %err.thread.rec = load ptr, ptr @dva_thread_rec, align 8
   %err.is.thread = icmp ne ptr %err.thread.rec, null
   br i1 %err.is.thread, label %err.thread, label %err.normal
 
-err.thread:                                       ; preds = %unwrap.abort.942
-  %err.haserr.gep = getelementptr inbounds { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec, i32 0, i32 6
+tag.slow_check130:                                ; preds = %str_ok115
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag124)
+  br label %str_ok125
+
+err.thread:                                       ; preds = %str_ok125
+  %err.haserr.gep = getelementptr inbounds nuw { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec, i32 0, i32 6
   store i64 1, ptr %err.haserr.gep, align 8
-  %err.err.gep = getelementptr inbounds { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec, i32 0, i32 7
+  %err.err.gep = getelementptr inbounds nuw { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec, i32 0, i32 7
   store ptr %err.ptr, ptr %err.err.gep, align 8
   call void @pthread_exit(ptr null)
   unreachable
 
-err.normal:                                       ; preds = %unwrap.abort.942
-  %err.panic.printf = call i32 (ptr, ...) @printf(ptr @fmt_error, i64 %err.code, i32 %err.msg.len32, ptr %err.msg.data103, i32 %err.file.len32, ptr %err.file.data106, i64 %err.line, i64 %err.col)
+err.normal:                                       ; preds = %str_ok125
+  %err.panic.printf = call i32 (ptr, ...) @printf(ptr @fmt_error, i64 %err.code, i32 %err.msg.len32, ptr %err.msg.data121, i32 %err.file.len32, ptr %err.file.data131, i64 %err.line, i64 %err.col)
   call void @exit(i32 1)
   unreachable
 
-str.eq.then:                                      ; preds = %unwrap.pos.942
-  %eq.lhs.data = getelementptr inbounds { i64, ptr }, ptr %fld.load, i32 0, i32 1
-  %eq.lhs.data113 = load ptr, ptr %eq.lhs.data, align 8
-  %eq.rhs.data114 = load ptr, ptr %str.copy.data.gep, align 8
-  %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data113, ptr %eq.rhs.data114, i64 %eq.lhs.len110)
+str_ok137:                                        ; preds = %tag.slow_check142, %unwrap.pos.970
+  %eq.rhs.len143 = load i64, ptr %copy.str, align 8
+  %eq.rhs.len144 = and i64 %eq.rhs.len143, 281474976710655
+  %str.tag145 = lshr i64 %eq.rhs.len143, 48
+  %tag.immortal147 = icmp eq i64 %str.tag145, 0
+  %active.gen148 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current149 = icmp eq i64 %str.tag145, %active.gen148
+  %tag.fast.ok150 = or i1 %tag.immortal147, %tag.current149
+  br i1 %tag.fast.ok150, label %str_ok146, label %tag.slow_check151
+
+tag.slow_check142:                                ; preds = %unwrap.pos.970
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag136)
+  br label %str_ok137
+
+str_ok146:                                        ; preds = %tag.slow_check151, %str_ok137
+  %eq.len = icmp eq i64 %eq.lhs.len135, %eq.rhs.len144
+  br i1 %eq.len, label %str.eq.then, label %choice.exit
+
+tag.slow_check151:                                ; preds = %str_ok137
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag145)
+  br label %str_ok146
+
+str.eq.then:                                      ; preds = %str_ok146
+  %eq.lhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load, i32 0, i32 1
+  %eq.lhs.data152 = load ptr, ptr %eq.lhs.data, align 8
+  %eq.rhs.data153 = load ptr, ptr %str.copy.data.gep, align 8
+  %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data152, ptr %eq.rhs.data153, i64 %eq.lhs.len135)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
-  br i1 %eq.cmp.zero, label %a.after119, label %choice.exit
+  br i1 %eq.cmp.zero, label %a.after158, label %choice.exit
 
-choice.exit:                                      ; preds = %unwrap.pos.942, %str.eq.then
-  %loop.next = add i64 %loop.idx.941.0, 1
-  br label %loop.header.941
+choice.exit:                                      ; preds = %str_ok146, %str.eq.then
+  %loop.next = add i64 %loop.idx.969.0, 1
+  br label %loop.header.969
 
-a.after119:                                       ; preds = %str.eq.then
-  %a.null134 = icmp eq ptr %call.res, null
-  br i1 %a.null134, label %a.create135, label %a.after136
+a.after158:                                       ; preds = %str.eq.then
+  %a.null173 = icmp eq ptr %call.res, null
+  br i1 %a.null173, label %a.create174, label %a.after175
 
-a.create135:                                      ; preds = %a.after119
-  %arena.cur137 = load ptr, ptr @dva_active_arena_tls, align 8
-  %a.create138 = call ptr @dva_arena_alloc(ptr %arena.cur137, i64 24)
-  %arena.cur139 = load ptr, ptr @dva_active_arena_tls, align 8
-  %a.buf140 = call ptr @dva_arena_alloc(ptr %arena.cur139, i64 128)
-  store i64 0, ptr %a.create138, align 8
-  %a.data.gep142 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create138, i32 0, i32 1
-  store ptr %a.buf140, ptr %a.data.gep142, align 8
-  %a.cap.gep143 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create138, i32 0, i32 2
-  store i64 16, ptr %a.cap.gep143, align 8
-  br label %a.after136
+a.create174:                                      ; preds = %a.after158
+  %arena.cur176 = load ptr, ptr @dva_active_arena_tls, align 8
+  %a.create177 = call ptr @dva_arena_alloc(ptr %arena.cur176, i64 24)
+  %arena.cur178 = load ptr, ptr @dva_active_arena_tls, align 8
+  %a.buf179 = call ptr @dva_arena_alloc(ptr %arena.cur178, i64 128)
+  store i64 0, ptr %a.create177, align 8
+  %a.data.gep181 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create177, i32 0, i32 1
+  store ptr %a.buf179, ptr %a.data.gep181, align 8
+  %a.cap.gep182 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create177, i32 0, i32 2
+  store i64 16, ptr %a.cap.gep182, align 8
+  br label %a.after175
 
-a.after136:                                       ; preds = %a.create135, %a.after119
-  %var.esc_syms.1 = phi ptr [ %a.create138, %a.create135 ], [ %call.res, %a.after119 ]
-  %arena.cur145 = load ptr, ptr @dva_active_arena_tls, align 8
-  %rec.alloc = call ptr @dva_arena_alloc(ptr %arena.cur145, i64 ptrtoint (ptr getelementptr ({ ptr, ptr, ptr, ptr }, ptr null, i32 1) to i64))
+a.after175:                                       ; preds = %a.create174, %a.after158
+  %var.esc_syms.1 = phi ptr [ %a.create177, %a.create174 ], [ %call.res, %a.after158 ]
+  %arena.cur184 = load ptr, ptr @dva_active_arena_tls, align 8
+  %rec.alloc = call ptr @dva_arena_alloc(ptr %arena.cur184, i64 ptrtoint (ptr getelementptr ({ ptr, ptr, ptr, ptr }, ptr null, i32 1) to i64))
   store ptr %copy.str, ptr %rec.alloc, align 8
-  %rec.fld146 = getelementptr inbounds { ptr, ptr, ptr, ptr }, ptr %rec.alloc, i32 0, i32 1
-  store ptr %copy.str20, ptr %rec.fld146, align 8
-  %rec.fld147 = getelementptr inbounds { ptr, ptr, ptr, ptr }, ptr %rec.alloc, i32 0, i32 2
-  store ptr %copy.str34, ptr %rec.fld147, align 8
-  %rec.fld148 = getelementptr inbounds { ptr, ptr, ptr, ptr }, ptr %rec.alloc, i32 0, i32 3
-  store ptr %var.esc_syms.1, ptr %rec.fld148, align 8
+  %rec.fld185 = getelementptr inbounds nuw { ptr, ptr, ptr, ptr }, ptr %rec.alloc, i32 0, i32 1
+  store ptr %copy.str24, ptr %rec.fld185, align 8
+  %rec.fld186 = getelementptr inbounds nuw { ptr, ptr, ptr, ptr }, ptr %rec.alloc, i32 0, i32 2
+  store ptr %copy.str45, ptr %rec.fld186, align 8
+  %rec.fld187 = getelementptr inbounds nuw { ptr, ptr, ptr, ptr }, ptr %rec.alloc, i32 0, i32 3
+  store ptr %var.esc_syms.1, ptr %rec.fld187, align 8
   %slot.p2i = ptrtoint ptr %rec.alloc to i64
-  %a.wr.len149 = load i64, ptr %var.docs.1, align 8
-  %a.wr.lt = icmp slt i64 %loop.idx.941.0, %a.wr.len149
+  %a.wr.len188 = load i64, ptr %var.docs.1, align 8
+  %a.wr.lt = icmp slt i64 %loop.idx.969.0, %a.wr.len188
   %a.wr.bounds = and i1 %a.rd.ge0, %a.wr.lt
   br i1 %a.wr.bounds, label %a.wr.ok, label %a.wr.err.oob
 
-a.wr.ok:                                          ; preds = %a.after136
-  %a.wr.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.docs.1, i32 0, i32 1
-  %a.wr.data150 = load ptr, ptr %a.wr.data, align 8
-  %a.elem.gep = getelementptr i64, ptr %a.wr.data150, i64 %loop.idx.941.0
+a.wr.ok:                                          ; preds = %a.after175
+  %a.wr.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.docs.1, i32 0, i32 1
+  %a.wr.data189 = load ptr, ptr %a.wr.data, align 8
+  %a.elem.gep = getelementptr i64, ptr %a.wr.data189, i64 %loop.idx.969.0
   store i64 %slot.p2i, ptr %a.elem.gep, align 8
   br label %a.wr.done
 
-a.wr.err.oob:                                     ; preds = %a.after136
-  %arena.cur161 = load ptr, ptr @dva_active_arena_tls, align 8
-  %err.alloc162 = call ptr @dva_arena_alloc(ptr %arena.cur161, i64 56)
-  store i64 4011, ptr %err.alloc162, align 8
-  %err.msg.gep164 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc162, i32 0, i32 1
-  store ptr @str.4.struct, ptr %err.msg.gep164, align 8
-  %err.file.gep165 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc162, i32 0, i32 2
-  store ptr @str.3.struct, ptr %err.file.gep165, align 8
-  %err.line.gep166 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc162, i32 0, i32 3
-  store i64 0, ptr %err.line.gep166, align 8
-  %err.col.gep167 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc162, i32 0, i32 4
-  store i64 0, ptr %err.col.gep167, align 8
-  %err.ctx.gep168 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc162, i32 0, i32 5
-  store i64 %loop.idx.941.0, ptr %err.ctx.gep168, align 8
-  %err.ctx1.gep170 = getelementptr inbounds { i64, i64 }, ptr %err.ctx.gep168, i32 0, i32 1
-  store i64 %a.wr.len149, ptr %err.ctx1.gep170, align 8
+a.wr.err.oob:                                     ; preds = %a.after175
+  %arena.cur200 = load ptr, ptr @dva_active_arena_tls, align 8
+  %err.alloc201 = call ptr @dva_arena_alloc(ptr %arena.cur200, i64 56)
+  store i64 4011, ptr %err.alloc201, align 8
+  %err.msg.gep203 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc201, i32 0, i32 1
+  store ptr @str.4.struct, ptr %err.msg.gep203, align 8
+  %err.file.gep204 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc201, i32 0, i32 2
+  store ptr @str.3.struct, ptr %err.file.gep204, align 8
+  %err.line.gep205 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc201, i32 0, i32 3
+  store i64 0, ptr %err.line.gep205, align 8
+  %err.col.gep206 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc201, i32 0, i32 4
+  store i64 0, ptr %err.col.gep206, align 8
+  %err.ctx.gep207 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %err.alloc201, i32 0, i32 5
+  store i64 %loop.idx.969.0, ptr %err.ctx.gep207, align 8
+  %err.ctx1.gep209 = getelementptr inbounds nuw { i64, i64 }, ptr %err.ctx.gep207, i32 0, i32 1
+  store i64 %a.wr.len188, ptr %err.ctx1.gep209, align 8
   br label %a.wr.done
 
 a.wr.done:                                        ; preds = %a.wr.err.oob, %a.wr.ok
-  %a.wr.niche = phi ptr [ null, %a.wr.ok ], [ %err.alloc162, %a.wr.err.oob ]
+  %a.wr.niche = phi ptr [ null, %a.wr.ok ], [ %err.alloc201, %a.wr.err.oob ]
   %niche.eq.null = icmp eq ptr %a.wr.niche, null
-  br i1 %niche.eq.null, label %loop.exit.941, label %choice.else
+  br i1 %niche.eq.null, label %loop.exit.969, label %choice.else
 
 choice.else:                                      ; preds = %a.wr.done
-  %err.code177 = load i64, ptr %a.wr.niche, align 8
-  %err.msg.gep178 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %a.wr.niche, i32 0, i32 1
-  %err.msg.struct179 = load ptr, ptr %err.msg.gep178, align 8
-  %err.file.gep180 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %a.wr.niche, i32 0, i32 2
-  %err.file.struct181 = load ptr, ptr %err.file.gep180, align 8
-  %err.line.gep182 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %a.wr.niche, i32 0, i32 3
-  %err.line183 = load i64, ptr %err.line.gep182, align 8
-  %err.col.gep184 = getelementptr inbounds { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %a.wr.niche, i32 0, i32 4
-  %err.col185 = load i64, ptr %err.col.gep184, align 8
-  %err.msg.len187 = load i64, ptr %err.msg.struct179, align 8
-  %err.msg.len188 = and i64 %err.msg.len187, 281474976710655
-  %err.msg.len32189 = trunc i64 %err.msg.len188 to i32
-  %err.msg.data190 = getelementptr inbounds { i64, ptr }, ptr %err.msg.struct179, i32 0, i32 1
-  %err.msg.data191 = load ptr, ptr %err.msg.data190, align 8
-  %err.file.len193 = load i64, ptr %err.file.struct181, align 8
-  %err.file.len194 = and i64 %err.file.len193, 281474976710655
-  %err.file.len32195 = trunc i64 %err.file.len194 to i32
-  %err.file.data196 = getelementptr inbounds { i64, ptr }, ptr %err.file.struct181, i32 0, i32 1
-  %err.file.data197 = load ptr, ptr %err.file.data196, align 8
-  %err.thread.rec198 = load ptr, ptr @dva_thread_rec, align 8
-  %err.is.thread199 = icmp ne ptr %err.thread.rec198, null
-  br i1 %err.is.thread199, label %err.thread200, label %err.normal201
+  %err.code216 = load i64, ptr %a.wr.niche, align 8
+  %err.msg.gep217 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %a.wr.niche, i32 0, i32 1
+  %err.msg.struct218 = load ptr, ptr %err.msg.gep217, align 8
+  %err.file.gep219 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %a.wr.niche, i32 0, i32 2
+  %err.file.struct220 = load ptr, ptr %err.file.gep219, align 8
+  %err.line.gep221 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %a.wr.niche, i32 0, i32 3
+  %err.line222 = load i64, ptr %err.line.gep221, align 8
+  %err.col.gep223 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, { i64, i64 } }, ptr %a.wr.niche, i32 0, i32 4
+  %err.col224 = load i64, ptr %err.col.gep223, align 8
+  %err.msg.len226 = load i64, ptr %err.msg.struct218, align 8
+  %err.msg.len227 = and i64 %err.msg.len226, 281474976710655
+  %str.tag228 = lshr i64 %err.msg.len226, 48
+  %tag.immortal230 = icmp eq i64 %str.tag228, 0
+  %active.gen231 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current232 = icmp eq i64 %str.tag228, %active.gen231
+  %tag.fast.ok233 = or i1 %tag.immortal230, %tag.current232
+  br i1 %tag.fast.ok233, label %str_ok229, label %tag.slow_check234
 
-err.thread200:                                    ; preds = %choice.else
-  %err.haserr.gep202 = getelementptr inbounds { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec198, i32 0, i32 6
-  store i64 1, ptr %err.haserr.gep202, align 8
-  %err.err.gep203 = getelementptr inbounds { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec198, i32 0, i32 7
-  store ptr %a.wr.niche, ptr %err.err.gep203, align 8
+str_ok229:                                        ; preds = %tag.slow_check234, %choice.else
+  %err.msg.len32235 = trunc i64 %err.msg.len227 to i32
+  %err.msg.data236 = getelementptr inbounds nuw { i64, ptr }, ptr %err.msg.struct218, i32 0, i32 1
+  %err.msg.data237 = load ptr, ptr %err.msg.data236, align 8
+  %err.file.len239 = load i64, ptr %err.file.struct220, align 8
+  %err.file.len240 = and i64 %err.file.len239, 281474976710655
+  %str.tag241 = lshr i64 %err.file.len239, 48
+  %tag.immortal243 = icmp eq i64 %str.tag241, 0
+  %active.gen244 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current245 = icmp eq i64 %str.tag241, %active.gen244
+  %tag.fast.ok246 = or i1 %tag.immortal243, %tag.current245
+  br i1 %tag.fast.ok246, label %str_ok242, label %tag.slow_check247
+
+tag.slow_check234:                                ; preds = %choice.else
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag228)
+  br label %str_ok229
+
+str_ok242:                                        ; preds = %tag.slow_check247, %str_ok229
+  %err.file.len32248 = trunc i64 %err.file.len240 to i32
+  %err.file.data249 = getelementptr inbounds nuw { i64, ptr }, ptr %err.file.struct220, i32 0, i32 1
+  %err.file.data250 = load ptr, ptr %err.file.data249, align 8
+  %err.thread.rec251 = load ptr, ptr @dva_thread_rec, align 8
+  %err.is.thread252 = icmp ne ptr %err.thread.rec251, null
+  br i1 %err.is.thread252, label %err.thread253, label %err.normal254
+
+tag.slow_check247:                                ; preds = %str_ok229
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag241)
+  br label %str_ok242
+
+err.thread253:                                    ; preds = %str_ok242
+  %err.haserr.gep255 = getelementptr inbounds nuw { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec251, i32 0, i32 6
+  store i64 1, ptr %err.haserr.gep255, align 8
+  %err.err.gep256 = getelementptr inbounds nuw { i64, ptr, ptr, ptr, ptr, ptr, i64, ptr }, ptr %err.thread.rec251, i32 0, i32 7
+  store ptr %a.wr.niche, ptr %err.err.gep256, align 8
   call void @pthread_exit(ptr null)
   unreachable
 
-err.normal201:                                    ; preds = %choice.else
-  %err.panic.printf204 = call i32 (ptr, ...) @printf(ptr @fmt_error, i64 %err.code177, i32 %err.msg.len32189, ptr %err.msg.data191, i32 %err.file.len32195, ptr %err.file.data197, i64 %err.line183, i64 %err.col185)
+err.normal254:                                    ; preds = %str_ok242
+  %err.panic.printf257 = call i32 (ptr, ...) @printf(ptr @fmt_error, i64 %err.code216, i32 %err.msg.len32235, ptr %err.msg.data237, i32 %err.file.len32248, ptr %err.file.data250, i64 %err.line222, i64 %err.col224)
   call void @exit(i32 1)
   unreachable
 
-choice.then206:                                   ; preds = %loop.exit.941
-  %a.null213 = icmp eq ptr %var.esc_syms.0, null
-  br i1 %a.null213, label %a.create214, label %a.after215
+choice.then259:                                   ; preds = %loop.exit.969
+  %a.null266 = icmp eq ptr %var.esc_syms.0, null
+  br i1 %a.null266, label %a.create267, label %a.after268
 
-choice.exit207:                                   ; preds = %a.store, %loop.exit.941
+choice.exit260:                                   ; preds = %a.store, %loop.exit.969
+  %5 = call ptr @dva_arena_set_current(ptr %with.prev.arena)
   ret void
 
-a.create214:                                      ; preds = %choice.then206
-  %arena.cur216 = load ptr, ptr @dva_active_arena_tls, align 8
-  %a.create217 = call ptr @dva_arena_alloc(ptr %arena.cur216, i64 24)
-  %arena.cur218 = load ptr, ptr @dva_active_arena_tls, align 8
-  %a.buf219 = call ptr @dva_arena_alloc(ptr %arena.cur218, i64 128)
-  store i64 0, ptr %a.create217, align 8
-  %a.data.gep221 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create217, i32 0, i32 1
-  store ptr %a.buf219, ptr %a.data.gep221, align 8
-  %a.cap.gep222 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create217, i32 0, i32 2
-  store i64 16, ptr %a.cap.gep222, align 8
-  br label %a.after215
+a.create267:                                      ; preds = %choice.then259
+  %arena.cur269 = load ptr, ptr @dva_active_arena_tls, align 8
+  %a.create270 = call ptr @dva_arena_alloc(ptr %arena.cur269, i64 24)
+  %arena.cur271 = load ptr, ptr @dva_active_arena_tls, align 8
+  %a.buf272 = call ptr @dva_arena_alloc(ptr %arena.cur271, i64 128)
+  store i64 0, ptr %a.create270, align 8
+  %a.data.gep274 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create270, i32 0, i32 1
+  store ptr %a.buf272, ptr %a.data.gep274, align 8
+  %a.cap.gep275 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create270, i32 0, i32 2
+  store i64 16, ptr %a.cap.gep275, align 8
+  br label %a.after268
 
-a.after215:                                       ; preds = %a.create214, %choice.then206
-  %var.esc_syms.2 = phi ptr [ %a.create217, %a.create214 ], [ %var.esc_syms.0, %choice.then206 ]
-  %arena.cur224 = load ptr, ptr @dva_active_arena_tls, align 8
-  %rec.alloc225 = call ptr @dva_arena_alloc(ptr %arena.cur224, i64 ptrtoint (ptr getelementptr ({ ptr, ptr, ptr, ptr }, ptr null, i32 1) to i64))
-  store ptr %copy.str, ptr %rec.alloc225, align 8
-  %rec.fld227 = getelementptr inbounds { ptr, ptr, ptr, ptr }, ptr %rec.alloc225, i32 0, i32 1
-  store ptr %copy.str20, ptr %rec.fld227, align 8
-  %rec.fld228 = getelementptr inbounds { ptr, ptr, ptr, ptr }, ptr %rec.alloc225, i32 0, i32 2
-  store ptr %copy.str34, ptr %rec.fld228, align 8
-  %rec.fld229 = getelementptr inbounds { ptr, ptr, ptr, ptr }, ptr %rec.alloc225, i32 0, i32 3
-  store ptr %var.esc_syms.2, ptr %rec.fld229, align 8
-  %a.len242 = load i64, ptr %var.docs.2, align 8
-  %a.cap = getelementptr inbounds { i64, ptr, i64 }, ptr %var.docs.2, i32 0, i32 2
-  %a.cap243 = load i64, ptr %a.cap, align 8
-  %a.needs.grow = icmp eq i64 %a.len242, %a.cap243
+a.after268:                                       ; preds = %a.create267, %choice.then259
+  %var.esc_syms.2 = phi ptr [ %a.create270, %a.create267 ], [ %var.esc_syms.0, %choice.then259 ]
+  %arena.cur277 = load ptr, ptr @dva_active_arena_tls, align 8
+  %rec.alloc278 = call ptr @dva_arena_alloc(ptr %arena.cur277, i64 ptrtoint (ptr getelementptr ({ ptr, ptr, ptr, ptr }, ptr null, i32 1) to i64))
+  store ptr %copy.str, ptr %rec.alloc278, align 8
+  %rec.fld280 = getelementptr inbounds nuw { ptr, ptr, ptr, ptr }, ptr %rec.alloc278, i32 0, i32 1
+  store ptr %copy.str24, ptr %rec.fld280, align 8
+  %rec.fld281 = getelementptr inbounds nuw { ptr, ptr, ptr, ptr }, ptr %rec.alloc278, i32 0, i32 2
+  store ptr %copy.str45, ptr %rec.fld281, align 8
+  %rec.fld282 = getelementptr inbounds nuw { ptr, ptr, ptr, ptr }, ptr %rec.alloc278, i32 0, i32 3
+  store ptr %var.esc_syms.2, ptr %rec.fld282, align 8
+  %a.len295 = load i64, ptr %var.docs.2, align 8
+  %a.cap = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.docs.2, i32 0, i32 2
+  %a.cap296 = load i64, ptr %a.cap, align 8
+  %a.needs.grow = icmp eq i64 %a.len295, %a.cap296
   br i1 %a.needs.grow, label %a.grow, label %a.store
 
-a.grow:                                           ; preds = %a.after215
+a.grow:                                           ; preds = %a.after268
   call void @dva_array_grow(ptr %var.docs.2)
   br label %a.store
 
-a.store:                                          ; preds = %a.grow, %a.after215
-  %a.cur.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.docs.2, i32 0, i32 1
-  %a.cur.data244 = load ptr, ptr %a.cur.data, align 8
-  %a.cur.len245 = load i64, ptr %var.docs.2, align 8
-  %a.elem.gep246 = getelementptr i64, ptr %a.cur.data244, i64 %a.cur.len245
-  %slot.p2i247 = ptrtoint ptr %rec.alloc225 to i64
-  store i64 %slot.p2i247, ptr %a.elem.gep246, align 8
-  %a.next.len = add i64 %a.cur.len245, 1
+a.store:                                          ; preds = %a.grow, %a.after268
+  %a.cur.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.docs.2, i32 0, i32 1
+  %a.cur.data297 = load ptr, ptr %a.cur.data, align 8
+  %a.cur.len298 = load i64, ptr %var.docs.2, align 8
+  %a.elem.gep299 = getelementptr i64, ptr %a.cur.data297, i64 %a.cur.len298
+  %slot.p2i300 = ptrtoint ptr %rec.alloc278 to i64
+  store i64 %slot.p2i300, ptr %a.elem.gep299, align 8
+  %a.next.len = add i64 %a.cur.len298, 1
   store i64 %a.next.len, ptr %var.docs.2, align 8
   store ptr %var.docs.2, ptr @"var.lsp::open_docs", align 8
-  br label %choice.exit207
+  br label %choice.exit260
 }
 
-declare void @"mem::escape"(ptr) #3
-
-define ptr @"lsp::get_doc"(ptr %0) #3 {
+define ptr @"lsp::get_doc"(ptr %0) #0 {
 entry:
   %a.load = load ptr, ptr @"var.lsp::open_docs", align 8
   %a.null = icmp eq ptr %a.load, null
@@ -9104,9 +9187,9 @@ a.create:                                         ; preds = %entry
   %arena.cur2 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur2, i64 128)
   store i64 0, ptr %a.create1, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 1
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
   store ptr %a.create1, ptr @"var.lsp::open_docs", align 8
   br label %a.after
@@ -9122,26 +9205,26 @@ a.create6:                                        ; preds = %a.after
   %arena.cur10 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf11 = call ptr @dva_arena_alloc(ptr %arena.cur10, i64 128)
   store i64 0, ptr %a.create9, align 8
-  %a.data.gep13 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create9, i32 0, i32 1
+  %a.data.gep13 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create9, i32 0, i32 1
   store ptr %a.buf11, ptr %a.data.gep13, align 8
-  %a.cap.gep14 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create9, i32 0, i32 2
+  %a.cap.gep14 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create9, i32 0, i32 2
   store i64 16, ptr %a.cap.gep14, align 8
   br label %a.after7
 
 a.after7:                                         ; preds = %a.create6, %a.after
   %var.docs.0 = phi ptr [ %a.create9, %a.create6 ], [ %a.load2, %a.after ]
   %arr.cycle.len16 = load i64, ptr %var.docs.0, align 8
-  %arr.cycle.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.docs.0, i32 0, i32 1
+  %arr.cycle.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.docs.0, i32 0, i32 1
   %arr.cycle.data17 = load ptr, ptr %arr.cycle.data, align 8
-  br label %loop.header.945
+  br label %loop.header.973
 
-loop.header.945:                                  ; preds = %choice.exit, %a.after7
-  %loop.idx.945.0 = phi i64 [ 0, %a.after7 ], [ %loop.next, %choice.exit ]
-  %loop.cond = icmp slt i64 %loop.idx.945.0, %arr.cycle.len16
-  br i1 %loop.cond, label %loop.body.945, label %loop.exit.945
+loop.header.973:                                  ; preds = %choice.exit, %a.after7
+  %loop.idx.973.0 = phi i64 [ 0, %a.after7 ], [ %loop.next, %choice.exit ]
+  %loop.cond = icmp slt i64 %loop.idx.973.0, %arr.cycle.len16
+  br i1 %loop.cond, label %loop.body.973, label %loop.exit.973
 
-loop.body.945:                                    ; preds = %loop.header.945
-  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data17, i64 %loop.idx.945.0
+loop.body.973:                                    ; preds = %loop.header.973
+  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data17, i64 %loop.idx.973.0
   %arr.elem.raw = load i64, ptr %arr.elem.gep, align 8
   %slot.i2p = inttoptr i64 %arr.elem.raw to ptr
   %fld.load = load ptr, ptr %slot.i2p, align 8
@@ -9152,46 +9235,35 @@ loop.body.945:                                    ; preds = %loop.header.945
   %eq.len = icmp eq i64 %eq.lhs.len21, %eq.rhs.len23
   br i1 %eq.len, label %str.eq.then, label %choice.exit
 
-loop.exit.945:                                    ; preds = %str.eq.then, %loop.header.945
-  %"var.res'.0" = phi ptr [ null, %loop.header.945 ], [ %slot.i2p, %str.eq.then ]
+loop.exit.973:                                    ; preds = %str.eq.then, %loop.header.973
+  %"var.res'.0" = phi ptr [ null, %loop.header.973 ], [ %slot.i2p, %str.eq.then ]
   ret ptr %"var.res'.0"
 
-str.eq.then:                                      ; preds = %loop.body.945
-  %eq.lhs.data = getelementptr inbounds { i64, ptr }, ptr %fld.load, i32 0, i32 1
+str.eq.then:                                      ; preds = %loop.body.973
+  %eq.lhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load, i32 0, i32 1
   %eq.lhs.data24 = load ptr, ptr %eq.lhs.data, align 8
-  %eq.rhs.data = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.rhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.rhs.data25 = load ptr, ptr %eq.rhs.data, align 8
   %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data24, ptr %eq.rhs.data25, i64 %eq.lhs.len21)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
-  br i1 %eq.cmp.zero, label %loop.exit.945, label %choice.exit
+  br i1 %eq.cmp.zero, label %loop.exit.973, label %choice.exit
 
-choice.exit:                                      ; preds = %loop.body.945, %str.eq.then
-  %loop.next = add i64 %loop.idx.945.0, 1
-  br label %loop.header.945
+choice.exit:                                      ; preds = %loop.body.973, %str.eq.then
+  %loop.next = add i64 %loop.idx.973.0, 1
+  br label %loop.header.973
 }
 
-define void @"lsp::remove_doc"(ptr %0) #3 {
+define void @"lsp::remove_doc"(ptr %0) #0 {
 entry:
-  %clo.salloc = alloca { ptr, ptr }, align 8
-  %env.salloc = alloca { ptr }, align 8
-  store ptr %0, ptr %env.salloc, align 8
-  store ptr @"$anon_fn.132", ptr %clo.salloc, align 8
-  %clo.env.gep = getelementptr inbounds { ptr, ptr }, ptr %clo.salloc, i32 0, i32 1
-  store ptr %env.salloc, ptr %clo.env.gep, align 8
-  call void @"mem::escape"(ptr %clo.salloc)
-  ret void
-}
-
-define internal void @"$anon_fn.132"(ptr %0) #3 {
-entry:
+  %with.prev.arena = call ptr @dva_arena_set_current(ptr null)
   %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
   %a.new = call ptr @dva_arena_alloc(ptr %arena.cur, i64 24)
   %arena.cur1 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur1, i64 128)
   store i64 0, ptr %a.new, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.new, i32 0, i32 1
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.new, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.new, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.new, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
   %a.load = load ptr, ptr @"var.lsp::open_docs", align 8
   %a.null = icmp eq ptr %a.load, null
@@ -9203,9 +9275,9 @@ a.create:                                         ; preds = %entry
   %arena.cur4 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf5 = call ptr @dva_arena_alloc(ptr %arena.cur4, i64 128)
   store i64 0, ptr %a.create3, align 8
-  %a.data.gep7 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create3, i32 0, i32 1
+  %a.data.gep7 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create3, i32 0, i32 1
   store ptr %a.buf5, ptr %a.data.gep7, align 8
-  %a.cap.gep8 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create3, i32 0, i32 2
+  %a.cap.gep8 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create3, i32 0, i32 2
   store i64 16, ptr %a.cap.gep8, align 8
   store ptr %a.create3, ptr @"var.lsp::open_docs", align 8
   br label %a.after
@@ -9213,111 +9285,135 @@ a.create:                                         ; preds = %entry
 a.after:                                          ; preds = %a.create, %entry
   %a.load2 = load ptr, ptr @"var.lsp::open_docs", align 8
   %arr.cycle.len9 = load i64, ptr %a.load2, align 8
-  %arr.cycle.data = getelementptr inbounds { i64, ptr, i64 }, ptr %a.load2, i32 0, i32 1
+  %arr.cycle.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.load2, i32 0, i32 1
   %arr.cycle.data10 = load ptr, ptr %arr.cycle.data, align 8
-  br label %loop.header.946
+  br label %loop.header.974
 
-loop.header.946:                                  ; preds = %choice.exit21, %a.after
-  %loop.idx.946.0 = phi i64 [ 0, %a.after ], [ %loop.next, %choice.exit21 ]
-  %var._map_out_867.0 = phi ptr [ %a.new, %a.after ], [ %var._map_out_867.1, %choice.exit21 ]
-  %loop.cond = icmp slt i64 %loop.idx.946.0, %arr.cycle.len9
-  br i1 %loop.cond, label %loop.body.946, label %loop.exit.946
+loop.header.974:                                  ; preds = %choice.exit28, %a.after
+  %var._map_out_873.0 = phi ptr [ %a.new, %a.after ], [ %var._map_out_873.1, %choice.exit28 ]
+  %loop.idx.974.0 = phi i64 [ 0, %a.after ], [ %loop.next, %choice.exit28 ]
+  %loop.cond = icmp slt i64 %loop.idx.974.0, %arr.cycle.len9
+  br i1 %loop.cond, label %loop.body.974, label %loop.exit.974
 
-loop.body.946:                                    ; preds = %loop.header.946
-  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data10, i64 %loop.idx.946.0
+loop.body.974:                                    ; preds = %loop.header.974
+  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data10, i64 %loop.idx.974.0
   %arr.elem.raw = load i64, ptr %arr.elem.gep, align 8
   %slot.i2p = inttoptr i64 %arr.elem.raw to ptr
   %fld.load = load ptr, ptr %slot.i2p, align 8
-  %var.load12 = load ptr, ptr %0, align 8
   %eq.lhs.len13 = load i64, ptr %fld.load, align 8
   %eq.lhs.len14 = and i64 %eq.lhs.len13, 281474976710655
-  %eq.rhs.len15 = load i64, ptr %var.load12, align 8
+  %str.tag = lshr i64 %eq.lhs.len13, 48
+  %tag.immortal = icmp eq i64 %str.tag, 0
+  %active.gen = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current = icmp eq i64 %str.tag, %active.gen
+  %tag.fast.ok = or i1 %tag.immortal, %tag.current
+  br i1 %tag.fast.ok, label %str_ok, label %tag.slow_check
+
+loop.exit.974:                                    ; preds = %loop.header.974
+  %a.null49 = icmp eq ptr %var._map_out_873.0, null
+  br i1 %a.null49, label %a.create50, label %a.after51
+
+str_ok:                                           ; preds = %tag.slow_check, %loop.body.974
+  %eq.rhs.len15 = load i64, ptr %0, align 8
   %eq.rhs.len16 = and i64 %eq.rhs.len15, 281474976710655
+  %str.tag17 = lshr i64 %eq.rhs.len15, 48
+  %tag.immortal19 = icmp eq i64 %str.tag17, 0
+  %active.gen20 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current21 = icmp eq i64 %str.tag17, %active.gen20
+  %tag.fast.ok22 = or i1 %tag.immortal19, %tag.current21
+  br i1 %tag.fast.ok22, label %str_ok18, label %tag.slow_check23
+
+tag.slow_check:                                   ; preds = %loop.body.974
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag)
+  br label %str_ok
+
+str_ok18:                                         ; preds = %tag.slow_check23, %str_ok
   %eq.len = icmp eq i64 %eq.lhs.len14, %eq.rhs.len16
   br i1 %eq.len, label %str.eq.then, label %str.eq.merge
 
-loop.exit.946:                                    ; preds = %loop.header.946
-  %a.null42 = icmp eq ptr %var._map_out_867.0, null
-  br i1 %a.null42, label %a.create43, label %a.after44
+tag.slow_check23:                                 ; preds = %str_ok
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag17)
+  br label %str_ok18
 
-str.eq.then:                                      ; preds = %loop.body.946
-  %eq.lhs.data = getelementptr inbounds { i64, ptr }, ptr %fld.load, i32 0, i32 1
-  %eq.lhs.data17 = load ptr, ptr %eq.lhs.data, align 8
-  %eq.rhs.data = getelementptr inbounds { i64, ptr }, ptr %var.load12, i32 0, i32 1
-  %eq.rhs.data18 = load ptr, ptr %eq.rhs.data, align 8
-  %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data17, ptr %eq.rhs.data18, i64 %eq.lhs.len14)
+str.eq.then:                                      ; preds = %str_ok18
+  %eq.lhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load, i32 0, i32 1
+  %eq.lhs.data24 = load ptr, ptr %eq.lhs.data, align 8
+  %eq.rhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.rhs.data25 = load ptr, ptr %eq.rhs.data, align 8
+  %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data24, ptr %eq.rhs.data25, i64 %eq.lhs.len14)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
   br label %str.eq.merge
 
-str.eq.merge:                                     ; preds = %loop.body.946, %str.eq.then
-  %str.eq.result = phi i1 [ %eq.cmp.zero, %str.eq.then ], [ false, %loop.body.946 ]
+str.eq.merge:                                     ; preds = %str_ok18, %str.eq.then
+  %str.eq.result = phi i1 [ %eq.cmp.zero, %str.eq.then ], [ false, %str_ok18 ]
   %str.neq = xor i1 %str.eq.result, true
   %slot.i2p. = select i1 %str.neq, ptr %slot.i2p, ptr null
-  br i1 %str.neq, label %choice.then20, label %choice.exit21
+  br i1 %str.neq, label %choice.then27, label %choice.exit28
 
-choice.then20:                                    ; preds = %str.eq.merge
-  %a.null25 = icmp eq ptr %var._map_out_867.0, null
-  br i1 %a.null25, label %a.create26, label %a.check
+choice.then27:                                    ; preds = %str.eq.merge
+  %a.null32 = icmp eq ptr %var._map_out_873.0, null
+  br i1 %a.null32, label %a.create33, label %a.check
 
-choice.exit21:                                    ; preds = %a.store, %str.eq.merge
-  %var._map_out_867.1 = phi ptr [ %var._map_out_867.2, %a.store ], [ %var._map_out_867.0, %str.eq.merge ]
-  %loop.next = add i64 %loop.idx.946.0, 1
-  br label %loop.header.946
+choice.exit28:                                    ; preds = %a.store, %str.eq.merge
+  %var._map_out_873.1 = phi ptr [ %var._map_out_873.2, %a.store ], [ %var._map_out_873.0, %str.eq.merge ]
+  %loop.next = add i64 %loop.idx.974.0, 1
+  br label %loop.header.974
 
-a.create26:                                       ; preds = %choice.then20
-  %arena.cur28 = load ptr, ptr @dva_active_arena_tls, align 8
-  %a.create29 = call ptr @dva_arena_alloc(ptr %arena.cur28, i64 24)
-  %arena.cur30 = load ptr, ptr @dva_active_arena_tls, align 8
-  %a.buf31 = call ptr @dva_arena_alloc(ptr %arena.cur30, i64 128)
-  store i64 0, ptr %a.create29, align 8
-  %a.data.gep33 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create29, i32 0, i32 1
-  store ptr %a.buf31, ptr %a.data.gep33, align 8
-  %a.cap.gep34 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create29, i32 0, i32 2
-  store i64 16, ptr %a.cap.gep34, align 8
+a.create33:                                       ; preds = %choice.then27
+  %arena.cur35 = load ptr, ptr @dva_active_arena_tls, align 8
+  %a.create36 = call ptr @dva_arena_alloc(ptr %arena.cur35, i64 24)
+  %arena.cur37 = load ptr, ptr @dva_active_arena_tls, align 8
+  %a.buf38 = call ptr @dva_arena_alloc(ptr %arena.cur37, i64 128)
+  store i64 0, ptr %a.create36, align 8
+  %a.data.gep40 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create36, i32 0, i32 1
+  store ptr %a.buf38, ptr %a.data.gep40, align 8
+  %a.cap.gep41 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create36, i32 0, i32 2
+  store i64 16, ptr %a.cap.gep41, align 8
   br label %a.check
 
-a.check:                                          ; preds = %choice.then20, %a.create26
-  %var._map_out_867.2 = phi ptr [ %a.create29, %a.create26 ], [ %var._map_out_867.0, %choice.then20 ]
-  %a.len36 = load i64, ptr %var._map_out_867.2, align 8
-  %a.cap = getelementptr inbounds { i64, ptr, i64 }, ptr %var._map_out_867.2, i32 0, i32 2
-  %a.cap37 = load i64, ptr %a.cap, align 8
-  %a.needs.grow = icmp eq i64 %a.len36, %a.cap37
+a.check:                                          ; preds = %choice.then27, %a.create33
+  %var._map_out_873.2 = phi ptr [ %a.create36, %a.create33 ], [ %var._map_out_873.0, %choice.then27 ]
+  %a.len43 = load i64, ptr %var._map_out_873.2, align 8
+  %a.cap = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var._map_out_873.2, i32 0, i32 2
+  %a.cap44 = load i64, ptr %a.cap, align 8
+  %a.needs.grow = icmp eq i64 %a.len43, %a.cap44
   br i1 %a.needs.grow, label %a.grow, label %a.store
 
 a.grow:                                           ; preds = %a.check
-  call void @dva_array_grow(ptr %var._map_out_867.2)
+  call void @dva_array_grow(ptr %var._map_out_873.2)
   br label %a.store
 
 a.store:                                          ; preds = %a.grow, %a.check
-  %a.cur.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var._map_out_867.2, i32 0, i32 1
-  %a.cur.data38 = load ptr, ptr %a.cur.data, align 8
-  %a.cur.len39 = load i64, ptr %var._map_out_867.2, align 8
-  %a.elem.gep = getelementptr i64, ptr %a.cur.data38, i64 %a.cur.len39
+  %a.cur.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var._map_out_873.2, i32 0, i32 1
+  %a.cur.data45 = load ptr, ptr %a.cur.data, align 8
+  %a.cur.len46 = load i64, ptr %var._map_out_873.2, align 8
+  %a.elem.gep = getelementptr i64, ptr %a.cur.data45, i64 %a.cur.len46
   %slot.p2i = ptrtoint ptr %slot.i2p. to i64
   store i64 %slot.p2i, ptr %a.elem.gep, align 8
-  %a.next.len = add i64 %a.cur.len39, 1
-  store i64 %a.next.len, ptr %var._map_out_867.2, align 8
-  br label %choice.exit21
+  %a.next.len = add i64 %a.cur.len46, 1
+  store i64 %a.next.len, ptr %var._map_out_873.2, align 8
+  br label %choice.exit28
 
-a.create43:                                       ; preds = %loop.exit.946
-  %arena.cur45 = load ptr, ptr @dva_active_arena_tls, align 8
-  %a.create46 = call ptr @dva_arena_alloc(ptr %arena.cur45, i64 24)
-  %arena.cur47 = load ptr, ptr @dva_active_arena_tls, align 8
-  %a.buf48 = call ptr @dva_arena_alloc(ptr %arena.cur47, i64 128)
-  store i64 0, ptr %a.create46, align 8
-  %a.data.gep50 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create46, i32 0, i32 1
-  store ptr %a.buf48, ptr %a.data.gep50, align 8
-  %a.cap.gep51 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create46, i32 0, i32 2
-  store i64 16, ptr %a.cap.gep51, align 8
-  br label %a.after44
+a.create50:                                       ; preds = %loop.exit.974
+  %arena.cur52 = load ptr, ptr @dva_active_arena_tls, align 8
+  %a.create53 = call ptr @dva_arena_alloc(ptr %arena.cur52, i64 24)
+  %arena.cur54 = load ptr, ptr @dva_active_arena_tls, align 8
+  %a.buf55 = call ptr @dva_arena_alloc(ptr %arena.cur54, i64 128)
+  store i64 0, ptr %a.create53, align 8
+  %a.data.gep57 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create53, i32 0, i32 1
+  store ptr %a.buf55, ptr %a.data.gep57, align 8
+  %a.cap.gep58 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create53, i32 0, i32 2
+  store i64 16, ptr %a.cap.gep58, align 8
+  br label %a.after51
 
-a.after44:                                        ; preds = %a.create43, %loop.exit.946
-  %var._map_out_867.3 = phi ptr [ %a.create46, %a.create43 ], [ %var._map_out_867.0, %loop.exit.946 ]
-  store ptr %var._map_out_867.3, ptr @"var.lsp::open_docs", align 8
+a.after51:                                        ; preds = %a.create50, %loop.exit.974
+  %var._map_out_873.3 = phi ptr [ %a.create53, %a.create50 ], [ %var._map_out_873.0, %loop.exit.974 ]
+  store ptr %var._map_out_873.3, ptr @"var.lsp::open_docs", align 8
+  %1 = call ptr @dva_arena_set_current(ptr %with.prev.arena)
   ret void
 }
 
-define void @"lsp::analyze_document"(ptr %0, ptr %1, ptr %2) #3 {
+define void @"lsp::analyze_document"(ptr %0, ptr %1, ptr %2) #0 {
 entry:
   store ptr %1, ptr @"var.lsp::active_doc_text", align 8
   %call.res = call { i64, ptr } @"lsp::uri_to_path"(ptr %0)
@@ -9329,7 +9425,7 @@ entry:
   call void @"lexer::lex_set_file"(ptr %ret.ub.alloc)
   %call.res4 = call ptr @"parser::parse_init"(ptr %1)
   call void @"parser::parser_set_file"(ptr %call.res4, ptr %ret.ub.alloc)
-  %fld.gep = getelementptr inbounds { { ptr, i64, i64, i64, i64, i64, ptr, i64, ptr, i64, i1, ptr, ptr, i64, i64 }, { ptr, i64, i64, i64, i64, i1, i1, ptr }, i64, i64, i64, i64, i64, i64, i64, ptr, ptr, ptr, i1, i1, i1, i1, i1, ptr, ptr, ptr, ptr, i64, i64, i1, i1, i1, ptr, i1, ptr, ptr, ptr, ptr, i1, i1, i1 }, ptr %call.res4, i32 0, i32 16
+  %fld.gep = getelementptr inbounds nuw { { ptr, i64, i64, i64, i64, i64, ptr, i64, ptr, i64, i1, ptr, ptr, i64, i64 }, { ptr, i64, i64, i64, i64, i1, i1, ptr }, i64, i64, i64, i64, i64, i64, i64, ptr, ptr, ptr, i1, i1, i1, i1, i1, ptr, ptr, ptr, ptr, i64, i64, i1, i1, i1, ptr, i1, ptr, ptr, ptr, ptr, i1, i1, i1 }, ptr %call.res4, i32 0, i32 16
   store i1 true, ptr %fld.gep, align 1
   %call.res9 = call { i1, i64 } @"parser::parse_program"(ptr %call.res4)
   %call.res9.fca.0.extract = extractvalue { i1, i64 } %call.res9, 0
@@ -9341,9 +9437,9 @@ entry:
   %arena.cur12 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur12, i64 128)
   store i64 0, ptr %a.new, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.new, i32 0, i32 1
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.new, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.new, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.new, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
   %a.null = icmp eq ptr %call.res10, null
   br i1 %a.null, label %a.create, label %a.after
@@ -9354,60 +9450,60 @@ a.create:                                         ; preds = %entry
   %arena.cur16 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf17 = call ptr @dva_arena_alloc(ptr %arena.cur16, i64 128)
   store i64 0, ptr %a.create15, align 8
-  %a.data.gep19 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create15, i32 0, i32 1
+  %a.data.gep19 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create15, i32 0, i32 1
   store ptr %a.buf17, ptr %a.data.gep19, align 8
-  %a.cap.gep20 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create15, i32 0, i32 2
+  %a.cap.gep20 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create15, i32 0, i32 2
   store i64 16, ptr %a.cap.gep20, align 8
   br label %a.after
 
 a.after:                                          ; preds = %a.create, %entry
   %var.captured.0 = phi ptr [ %a.create15, %a.create ], [ %call.res10, %entry ]
   %arr.cycle.len21 = load i64, ptr %var.captured.0, align 8
-  %arr.cycle.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.captured.0, i32 0, i32 1
+  %arr.cycle.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.captured.0, i32 0, i32 1
   %arr.cycle.data22 = load ptr, ptr %arr.cycle.data, align 8
-  br label %loop.header.947
+  br label %loop.header.975
 
-loop.header.947:                                  ; preds = %loop.body.947, %a.after
-  %loop.idx.947.0 = phi i64 [ 0, %a.after ], [ %loop.next, %loop.body.947 ]
-  %var.all_diags.0 = phi ptr [ %a.new, %a.after ], [ %var.all_diags.0, %loop.body.947 ]
-  %loop.cond = icmp slt i64 %loop.idx.947.0, %arr.cycle.len21
-  br i1 %loop.cond, label %loop.body.947, label %loop.exit.947
+loop.header.975:                                  ; preds = %loop.body.975, %a.after
+  %loop.idx.975.0 = phi i64 [ 0, %a.after ], [ %loop.next, %loop.body.975 ]
+  %var.all_diags.0 = phi ptr [ %a.new, %a.after ], [ %var.all_diags.0, %loop.body.975 ]
+  %loop.cond = icmp slt i64 %loop.idx.975.0, %arr.cycle.len21
+  br i1 %loop.cond, label %loop.body.975, label %loop.exit.975
 
-loop.body.947:                                    ; preds = %loop.header.947
-  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data22, i64 %loop.idx.947.0
+loop.body.975:                                    ; preds = %loop.header.975
+  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data22, i64 %loop.idx.975.0
   %arr.elem.raw = load i64, ptr %arr.elem.gep, align 8
   %slot.i2p = inttoptr i64 %arr.elem.raw to ptr
   call void @"lsp::add_unique_diag"(ptr %var.all_diags.0, ptr %slot.i2p)
-  %loop.next = add i64 %loop.idx.947.0, 1
-  br label %loop.header.947
+  %loop.next = add i64 %loop.idx.975.0, 1
+  br label %loop.header.975
 
-loop.exit.947:                                    ; preds = %loop.header.947
+loop.exit.975:                                    ; preds = %loop.header.975
   %arena.cur37 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.new38 = call ptr @dva_arena_alloc(ptr %arena.cur37, i64 24)
   %arena.cur39 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf40 = call ptr @dva_arena_alloc(ptr %arena.cur39, i64 128)
   store i64 0, ptr %a.new38, align 8
-  %a.data.gep42 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.new38, i32 0, i32 1
+  %a.data.gep42 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.new38, i32 0, i32 1
   store ptr %a.buf40, ptr %a.data.gep42, align 8
-  %a.cap.gep43 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.new38, i32 0, i32 2
+  %a.cap.gep43 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.new38, i32 0, i32 2
   store i64 16, ptr %a.cap.gep43, align 8
   call void @"lsp::upsert_doc"(ptr %0, ptr %ret.ub.alloc, ptr %1, ptr %a.new38)
   br i1 %call.res9.fca.0.extract, label %choice.then, label %choice.exit
 
-choice.then:                                      ; preds = %loop.exit.947
+choice.then:                                      ; preds = %loop.exit.975
   %pay.ptr = inttoptr i64 %call.res9.fca.1.extract to ptr
   %tag.id = load i64, ptr %pay.ptr, align 8
   %tag.match = icmp eq i64 %tag.id, 8
   br i1 %tag.match, label %choice.case, label %choice.exit
 
-choice.exit:                                      ; preds = %loop.header.949, %choice.then231, %a.after425, %a.after105, %choice.then, %loop.exit.947
-  %"var.syms'.1" = phi ptr [ %a.new38, %loop.exit.947 ], [ %a.new38, %choice.then ], [ %"var.syms'.3", %a.after105 ], [ %a.load2433, %a.after425 ], [ %"var.syms'.3", %choice.then231 ], [ %"var.syms'.3", %loop.header.949 ]
-  %var.all_diags.2 = phi ptr [ %var.all_diags.0, %loop.exit.947 ], [ %var.all_diags.0, %choice.then ], [ %var.all_diags.0, %a.after105 ], [ %var.all_diags.0, %a.after425 ], [ %var.all_diags.0, %choice.then231 ], [ %var.all_diags.8, %loop.header.949 ]
+choice.exit:                                      ; preds = %loop.header.977, %choice.then231, %a.after425, %a.after105, %choice.then, %loop.exit.975
+  %"var.syms'.1" = phi ptr [ %a.new38, %loop.exit.975 ], [ %a.new38, %choice.then ], [ %"var.syms'.3", %a.after105 ], [ %a.load2433, %a.after425 ], [ %"var.syms'.3", %choice.then231 ], [ %"var.syms'.3", %loop.header.977 ]
+  %var.all_diags.2 = phi ptr [ %var.all_diags.0, %loop.exit.975 ], [ %var.all_diags.0, %choice.then ], [ %var.all_diags.0, %a.after105 ], [ %var.all_diags.0, %a.after425 ], [ %var.all_diags.0, %choice.then231 ], [ %var.all_diags.8, %loop.header.977 ]
   %a.null439 = icmp eq ptr %"var.syms'.1", null
   br i1 %a.null439, label %a.create440, label %a.after441
 
 choice.case:                                      ; preds = %choice.then
-  %pay.gep = getelementptr inbounds { i64, ptr }, ptr %pay.ptr, i32 0, i32 1
+  %pay.gep = getelementptr inbounds nuw { i64, ptr }, ptr %pay.ptr, i32 0, i32 1
   %payload.ptr = load ptr, ptr %pay.gep, align 8
   %a.null67 = icmp eq ptr %payload.ptr, null
   br i1 %a.null67, label %a.create68, label %a.after69
@@ -9418,9 +9514,9 @@ a.create68:                                       ; preds = %choice.case
   %arena.cur72 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf73 = call ptr @dva_arena_alloc(ptr %arena.cur72, i64 128)
   store i64 0, ptr %a.create71, align 8
-  %a.data.gep75 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create71, i32 0, i32 1
+  %a.data.gep75 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create71, i32 0, i32 1
   store ptr %a.buf73, ptr %a.data.gep75, align 8
-  %a.cap.gep76 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create71, i32 0, i32 2
+  %a.cap.gep76 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create71, i32 0, i32 2
   store i64 16, ptr %a.cap.gep76, align 8
   br label %a.after69
 
@@ -9436,17 +9532,17 @@ a.create82:                                       ; preds = %a.after69
   %arena.cur86 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf87 = call ptr @dva_arena_alloc(ptr %arena.cur86, i64 128)
   store i64 0, ptr %a.create85, align 8
-  %a.data.gep89 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create85, i32 0, i32 1
+  %a.data.gep89 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create85, i32 0, i32 1
   store ptr %a.buf87, ptr %a.data.gep89, align 8
-  %a.cap.gep90 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create85, i32 0, i32 2
+  %a.cap.gep90 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create85, i32 0, i32 2
   store i64 16, ptr %a.cap.gep90, align 8
   br label %a.after83
 
 a.after83:                                        ; preds = %a.create82, %a.after69
   %var.folded.0 = phi ptr [ %a.create85, %a.create82 ], [ %call.res78, %a.after69 ]
-  %fld.gep93 = getelementptr inbounds { { ptr, i64, i64, i64, i64, i64, ptr, i64, ptr, i64, i1, ptr, ptr, i64, i64 }, { ptr, i64, i64, i64, i64, i1, i1, ptr }, i64, i64, i64, i64, i64, i64, i64, ptr, ptr, ptr, i1, i1, i1, i1, i1, ptr, ptr, ptr, ptr, i64, i64, i1, i1, i1, ptr, i1, ptr, ptr, ptr, ptr, i1, i1, i1 }, ptr %call.res4, i32 0, i32 29
+  %fld.gep93 = getelementptr inbounds nuw { { ptr, i64, i64, i64, i64, i64, ptr, i64, ptr, i64, i1, ptr, ptr, i64, i64 }, { ptr, i64, i64, i64, i64, i1, i1, ptr }, i64, i64, i64, i64, i64, i64, i64, ptr, ptr, ptr, i1, i1, i1, i1, i1, ptr, ptr, ptr, ptr, i64, i64, i1, i1, i1, ptr, i1, ptr, ptr, ptr, ptr, i1, i1, i1 }, ptr %call.res4, i32 0, i32 29
   %fld.load = load ptr, ptr %fld.gep93, align 8
-  %fld.gep95 = getelementptr inbounds { { ptr, i64, i64, i64, i64, i64, ptr, i64, ptr, i64, i1, ptr, ptr, i64, i64 }, { ptr, i64, i64, i64, i64, i1, i1, ptr }, i64, i64, i64, i64, i64, i64, i64, ptr, ptr, ptr, i1, i1, i1, i1, i1, ptr, ptr, ptr, ptr, i64, i64, i1, i1, i1, ptr, i1, ptr, ptr, ptr, ptr, i1, i1, i1 }, ptr %call.res4, i32 0, i32 30
+  %fld.gep95 = getelementptr inbounds nuw { { ptr, i64, i64, i64, i64, i64, ptr, i64, ptr, i64, i1, ptr, ptr, i64, i64 }, { ptr, i64, i64, i64, i64, i1, i1, ptr }, i64, i64, i64, i64, i64, i64, i64, ptr, ptr, ptr, i1, i1, i1, i1, i1, ptr, ptr, ptr, ptr, i64, i64, i1, i1, i1, ptr, i1, ptr, ptr, ptr, ptr, i1, i1, i1 }, ptr %call.res4, i32 0, i32 30
   %fld.load96 = load ptr, ptr %fld.gep95, align 8
   %call.res97 = call ptr @"lsp::extract_symbols"(ptr %var.folded.0, ptr %fld.load, ptr %fld.load96)
   %a.null103 = icmp eq ptr %call.res97, null
@@ -9458,9 +9554,9 @@ a.create104:                                      ; preds = %a.after83
   %arena.cur108 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf109 = call ptr @dva_arena_alloc(ptr %arena.cur108, i64 128)
   store i64 0, ptr %a.create107, align 8
-  %a.data.gep111 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create107, i32 0, i32 1
+  %a.data.gep111 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create107, i32 0, i32 1
   store ptr %a.buf109, ptr %a.data.gep111, align 8
-  %a.cap.gep112 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create107, i32 0, i32 2
+  %a.cap.gep112 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create107, i32 0, i32 2
   store i64 16, ptr %a.cap.gep112, align 8
   br label %a.after105
 
@@ -9482,20 +9578,20 @@ choice.then144:                                   ; preds = %a.after134
   %arena.cur148 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf149 = call ptr @dva_arena_alloc(ptr %arena.cur148, i64 128)
   store i64 0, ptr %a.new147, align 8
-  %a.data.gep151 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.new147, i32 0, i32 1
+  %a.data.gep151 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.new147, i32 0, i32 1
   store ptr %a.buf149, ptr %a.data.gep151, align 8
-  %a.cap.gep152 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.new147, i32 0, i32 2
+  %a.cap.gep152 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.new147, i32 0, i32 2
   store i64 16, ptr %a.cap.gep152, align 8
   %a.len.query167 = load i64, ptr %var.folded.0, align 8
-  br label %loop.header.948
+  br label %loop.header.976
 
-loop.header.948:                                  ; preds = %a.store, %choice.then144
+loop.header.976:                                  ; preds = %a.store, %choice.then144
   %var.files.0 = phi ptr [ %a.new147, %choice.then144 ], [ %var.files.0, %a.store ]
-  %loop.idx.948.0 = phi i64 [ 0, %choice.then144 ], [ %loop.next191, %a.store ]
-  %loop.cond169 = icmp slt i64 %loop.idx.948.0, %a.len.query167
-  br i1 %loop.cond169, label %a.check, label %loop.exit.948
+  %loop.idx.976.0 = phi i64 [ 0, %choice.then144 ], [ %loop.next191, %a.store ]
+  %loop.cond169 = icmp slt i64 %loop.idx.976.0, %a.len.query167
+  br i1 %loop.cond169, label %a.check, label %loop.exit.976
 
-loop.exit.948:                                    ; preds = %loop.header.948
+loop.exit.976:                                    ; preds = %loop.header.976
   call void @"annotate::set_source_file"(ptr %ret.ub.alloc)
   %fld.load208 = load ptr, ptr %fld.gep93, align 8
   %fld.load211 = load ptr, ptr %fld.gep95, align 8
@@ -9503,16 +9599,16 @@ loop.exit.948:                                    ; preds = %loop.header.948
   %arena.cur212 = load ptr, ptr @dva_active_arena_tls, align 8
   %enum.alloc = call ptr @dva_arena_alloc(ptr %arena.cur212, i64 16)
   store i64 8, ptr %enum.alloc, align 8
-  %pay.gep214 = getelementptr inbounds { i64, ptr }, ptr %enum.alloc, i32 0, i32 1
+  %pay.gep214 = getelementptr inbounds nuw { i64, ptr }, ptr %enum.alloc, i32 0, i32 1
   store ptr %var.folded.0, ptr %pay.gep214, align 8
   %call.res228 = call { i1, i64 } @"annotate::annotate_program"(ptr %enum.alloc)
   %call.res228.fca.0.extract = extractvalue { i1, i64 } %call.res228, 0
   %call.res228.fca.1.extract = extractvalue { i1, i64 } %call.res228, 1
   br i1 %call.res228.fca.0.extract, label %choice.then231, label %choice.else232
 
-a.check:                                          ; preds = %loop.header.948
+a.check:                                          ; preds = %loop.header.976
   %a.len186 = load i64, ptr %var.files.0, align 8
-  %a.cap = getelementptr inbounds { i64, ptr, i64 }, ptr %var.files.0, i32 0, i32 2
+  %a.cap = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.files.0, i32 0, i32 2
   %a.cap187 = load i64, ptr %a.cap, align 8
   %a.needs.grow = icmp eq i64 %a.len186, %a.cap187
   br i1 %a.needs.grow, label %a.grow, label %a.store
@@ -9522,7 +9618,7 @@ a.grow:                                           ; preds = %a.check
   br label %a.store
 
 a.store:                                          ; preds = %a.grow, %a.check
-  %a.cur.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.files.0, i32 0, i32 1
+  %a.cur.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.files.0, i32 0, i32 1
   %a.cur.data188 = load ptr, ptr %a.cur.data, align 8
   %a.cur.len189 = load i64, ptr %var.files.0, align 8
   %a.elem.gep = getelementptr i64, ptr %a.cur.data188, i64 %a.cur.len189
@@ -9530,64 +9626,64 @@ a.store:                                          ; preds = %a.grow, %a.check
   store i64 %slot.p2i, ptr %a.elem.gep, align 8
   %a.next.len = add i64 %a.cur.len189, 1
   store i64 %a.next.len, ptr %var.files.0, align 8
-  %loop.next191 = add i64 %loop.idx.948.0, 1
-  br label %loop.header.948
+  %loop.next191 = add i64 %loop.idx.976.0, 1
+  br label %loop.header.976
 
-choice.then231:                                   ; preds = %loop.exit.948
+choice.then231:                                   ; preds = %loop.exit.976
   %pay.ptr235 = inttoptr i64 %call.res228.fca.1.extract to ptr
-  %fld.gep251 = getelementptr inbounds { ptr, { i64, i64, i64, i64 }, { i64, ptr, ptr, ptr, ptr, ptr, i64, i64, ptr }, ptr }, ptr %pay.ptr235, i32 0, i32 2
+  %fld.gep251 = getelementptr inbounds nuw { ptr, { i64, i64, i64, i64 }, { i64, ptr, ptr, ptr, ptr, ptr, i64, i64, ptr }, ptr }, ptr %pay.ptr235, i32 0, i32 2
   %fld.load254 = load ptr, ptr %pay.ptr235, align 8
   call void @"lsp::enrich_symbols_with_tast"(ptr %"var.syms'.3", ptr %fld.gep251, ptr %fld.load254, ptr %1)
   br label %choice.exit
 
-choice.else232:                                   ; preds = %loop.exit.948
+choice.else232:                                   ; preds = %loop.exit.976
   %pay.ptr257 = inttoptr i64 %call.res228.fca.1.extract to ptr
   %arr.cycle.len261 = load i64, ptr %pay.ptr257, align 8
-  %arr.cycle.data262 = getelementptr inbounds { i64, ptr, i64 }, ptr %pay.ptr257, i32 0, i32 1
+  %arr.cycle.data262 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %pay.ptr257, i32 0, i32 1
   %arr.cycle.data263 = load ptr, ptr %arr.cycle.data262, align 8
-  br label %loop.header.949
+  br label %loop.header.977
 
-loop.header.949:                                  ; preds = %loop.body.949, %choice.else232
-  %var.all_diags.8 = phi ptr [ %var.all_diags.0, %choice.else232 ], [ %var.all_diags.8, %loop.body.949 ]
-  %loop.idx.949.0 = phi i64 [ 0, %choice.else232 ], [ %loop.next307, %loop.body.949 ]
-  %loop.cond265 = icmp slt i64 %loop.idx.949.0, %arr.cycle.len261
-  br i1 %loop.cond265, label %loop.body.949, label %choice.exit
+loop.header.977:                                  ; preds = %loop.body.977, %choice.else232
+  %var.all_diags.8 = phi ptr [ %var.all_diags.0, %choice.else232 ], [ %var.all_diags.8, %loop.body.977 ]
+  %loop.idx.977.0 = phi i64 [ 0, %choice.else232 ], [ %loop.next307, %loop.body.977 ]
+  %loop.cond265 = icmp slt i64 %loop.idx.977.0, %arr.cycle.len261
+  br i1 %loop.cond265, label %loop.body.977, label %choice.exit
 
-loop.body.949:                                    ; preds = %loop.header.949
-  %arr.elem.gep267 = getelementptr i64, ptr %arr.cycle.data263, i64 %loop.idx.949.0
+loop.body.977:                                    ; preds = %loop.header.977
+  %arr.elem.gep267 = getelementptr i64, ptr %arr.cycle.data263, i64 %loop.idx.977.0
   %arr.elem.raw268 = load i64, ptr %arr.elem.gep267, align 8
   %slot.i2p269 = inttoptr i64 %arr.elem.raw268 to ptr
   %fld.load287 = load i64, ptr %slot.i2p269, align 8
-  %fld.gep289 = getelementptr inbounds { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p269, i32 0, i32 2
+  %fld.gep289 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p269, i32 0, i32 2
   %fld.load290 = load ptr, ptr %fld.gep289, align 8
-  %fld.gep292 = getelementptr inbounds { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p269, i32 0, i32 3
+  %fld.gep292 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p269, i32 0, i32 3
   %fld.load293 = load i64, ptr %fld.gep292, align 8
-  %fld.gep295 = getelementptr inbounds { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p269, i32 0, i32 4
+  %fld.gep295 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p269, i32 0, i32 4
   %fld.load296 = load i64, ptr %fld.gep295, align 8
-  %fld.gep298 = getelementptr inbounds { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p269, i32 0, i32 1
+  %fld.gep298 = getelementptr inbounds nuw { i64, ptr, ptr, i64, i64, ptr, i64, i64 }, ptr %slot.i2p269, i32 0, i32 1
   %fld.load299 = load ptr, ptr %fld.gep298, align 8
   %arena.cur300 = load ptr, ptr @dva_active_arena_tls, align 8
   %rec.alloc = call ptr @dva_arena_alloc(ptr %arena.cur300, i64 ptrtoint (ptr getelementptr ({ i64, ptr, i64, i64, ptr, i1 }, ptr null, i32 1) to i64))
   store i64 %fld.load287, ptr %rec.alloc, align 8
-  %rec.fld301 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 1
+  %rec.fld301 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 1
   store ptr %fld.load290, ptr %rec.fld301, align 8
-  %rec.fld302 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 2
+  %rec.fld302 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 2
   store i64 %fld.load293, ptr %rec.fld302, align 8
-  %rec.fld303 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 3
+  %rec.fld303 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 3
   store i64 %fld.load296, ptr %rec.fld303, align 8
-  %rec.fld304 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 4
+  %rec.fld304 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 4
   store ptr %fld.load299, ptr %rec.fld304, align 8
-  %rec.fld305 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 5
+  %rec.fld305 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 5
   store i1 false, ptr %rec.fld305, align 1
   call void @"lsp::add_unique_diag"(ptr %var.all_diags.8, ptr %rec.alloc)
-  %loop.next307 = add i64 %loop.idx.949.0, 1
-  br label %loop.header.949
+  %loop.next307 = add i64 %loop.idx.977.0, 1
+  br label %loop.header.977
 
 a.after312:                                       ; preds = %a.after134
   store ptr %"var.syms'.3", ptr @"var.lsp::pending_syms", align 8
   store ptr %var.all_diags.0, ptr @"var.lsp::pending_diags", align 8
   call void @"diag::enable_capture"()
-  %clo.env.gep = getelementptr inbounds { ptr, ptr }, ptr %2, i32 0, i32 1
+  %clo.env.gep = getelementptr inbounds nuw { ptr, ptr }, ptr %2, i32 0, i32 1
   %clo.fn.load = load ptr, ptr %2, align 8
   %clo.env.load = load ptr, ptr %clo.env.gep, align 8
   %clo.is_cap = icmp ne ptr %clo.env.load, null
@@ -9613,29 +9709,29 @@ a.create339:                                      ; preds = %clo.merge
   %arena.cur343 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf344 = call ptr @dva_arena_alloc(ptr %arena.cur343, i64 128)
   store i64 0, ptr %a.create342, align 8
-  %a.data.gep346 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create342, i32 0, i32 1
+  %a.data.gep346 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create342, i32 0, i32 1
   store ptr %a.buf344, ptr %a.data.gep346, align 8
-  %a.cap.gep347 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create342, i32 0, i32 2
+  %a.cap.gep347 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create342, i32 0, i32 2
   store i64 16, ptr %a.cap.gep347, align 8
   br label %a.after340
 
 a.after340:                                       ; preds = %a.create339, %clo.merge
   %var.ld_captured.0 = phi ptr [ %a.create342, %a.create339 ], [ %call.res335, %clo.merge ]
   %arr.cycle.len350 = load i64, ptr %var.ld_captured.0, align 8
-  %arr.cycle.data351 = getelementptr inbounds { i64, ptr, i64 }, ptr %var.ld_captured.0, i32 0, i32 1
+  %arr.cycle.data351 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.ld_captured.0, i32 0, i32 1
   %arr.cycle.data352 = load ptr, ptr %arr.cycle.data351, align 8
-  br label %loop.header.950
+  br label %loop.header.978
 
-loop.header.950:                                  ; preds = %choice.exit404, %a.after340
-  %loop.idx.950.0 = phi i64 [ 0, %a.after340 ], [ %loop.next420, %choice.exit404 ]
-  %loop.cond354 = icmp slt i64 %loop.idx.950.0, %arr.cycle.len350
-  br i1 %loop.cond354, label %loop.body.950, label %loop.exit.950
+loop.header.978:                                  ; preds = %choice.exit404, %a.after340
+  %loop.idx.978.0 = phi i64 [ 0, %a.after340 ], [ %loop.next420, %choice.exit404 ]
+  %loop.cond354 = icmp slt i64 %loop.idx.978.0, %arr.cycle.len350
+  br i1 %loop.cond354, label %loop.body.978, label %loop.exit.978
 
-loop.body.950:                                    ; preds = %loop.header.950
-  %arr.elem.gep356 = getelementptr i64, ptr %arr.cycle.data352, i64 %loop.idx.950.0
+loop.body.978:                                    ; preds = %loop.header.978
+  %arr.elem.gep356 = getelementptr i64, ptr %arr.cycle.data352, i64 %loop.idx.978.0
   %arr.elem.raw357 = load i64, ptr %arr.elem.gep356, align 8
   %slot.i2p358 = inttoptr i64 %arr.elem.raw357 to ptr
-  %fld.gep362 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %slot.i2p358, i32 0, i32 1
+  %fld.gep362 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %slot.i2p358, i32 0, i32 1
   %fld.load363 = load ptr, ptr %fld.gep362, align 8
   %eq.lhs.len364 = load i64, ptr %fld.load363, align 8
   %eq.lhs.len365 = and i64 %eq.lhs.len364, 281474976710655
@@ -9646,27 +9742,27 @@ loop.body.950:                                    ; preds = %loop.header.950
   %tag.fast.ok = or i1 %tag.immortal, %tag.current
   br i1 %tag.fast.ok, label %str_ok, label %tag.slow_check
 
-loop.exit.950:                                    ; preds = %loop.header.950
+loop.exit.978:                                    ; preds = %loop.header.978
   %a.load422 = load ptr, ptr @"var.lsp::pending_syms", align 8
   %a.null423 = icmp eq ptr %a.load422, null
   br i1 %a.null423, label %a.create424, label %a.after425
 
-str_ok:                                           ; preds = %tag.slow_check, %loop.body.950
+str_ok:                                           ; preds = %tag.slow_check, %loop.body.978
   %eq.len = icmp eq i64 %eq.lhs.len365, 0
-  br i1 %eq.len, label %str.eq.then, label %or.951.else
+  br i1 %eq.len, label %str.eq.then, label %or.979.else
 
-tag.slow_check:                                   ; preds = %loop.body.950
+tag.slow_check:                                   ; preds = %loop.body.978
   call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag)
   br label %str_ok
 
 str.eq.then:                                      ; preds = %str_ok
-  %eq.lhs.data = getelementptr inbounds { i64, ptr }, ptr %fld.load363, i32 0, i32 1
+  %eq.lhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load363, i32 0, i32 1
   %eq.lhs.data367 = load ptr, ptr %eq.lhs.data, align 8
   %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data367, ptr @str.0, i64 0)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
-  br i1 %eq.cmp.zero, label %choice.then403, label %or.951.else
+  br i1 %eq.cmp.zero, label %choice.then403, label %or.979.else
 
-or.951.else:                                      ; preds = %str_ok, %str.eq.then
+or.979.else:                                      ; preds = %str_ok, %str.eq.then
   %fld.load370 = load ptr, ptr %fld.gep362, align 8
   %eq.lhs.len373 = load i64, ptr %fld.load370, align 8
   %eq.lhs.len374 = and i64 %eq.lhs.len373, 281474976710655
@@ -9677,7 +9773,7 @@ or.951.else:                                      ; preds = %str_ok, %str.eq.the
   %tag.fast.ok380 = or i1 %tag.immortal377, %tag.current379
   br i1 %tag.fast.ok380, label %str_ok376, label %tag.slow_check381
 
-str_ok376:                                        ; preds = %tag.slow_check381, %or.951.else
+str_ok376:                                        ; preds = %tag.slow_check381, %or.979.else
   %eq.rhs.len383 = load i64, ptr %ret.ub.alloc, align 8
   %eq.rhs.len384 = and i64 %eq.rhs.len383, 281474976710655
   %str.tag385 = lshr i64 %eq.rhs.len383, 48
@@ -9687,7 +9783,7 @@ str_ok376:                                        ; preds = %tag.slow_check381, 
   %tag.fast.ok390 = or i1 %tag.immortal387, %tag.current389
   br i1 %tag.fast.ok390, label %str_ok386, label %tag.slow_check391
 
-tag.slow_check381:                                ; preds = %or.951.else
+tag.slow_check381:                                ; preds = %or.979.else
   call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag375)
   br label %str_ok376
 
@@ -9700,9 +9796,9 @@ tag.slow_check391:                                ; preds = %str_ok376
   br label %str_ok386
 
 str.eq.then393:                                   ; preds = %str_ok386
-  %eq.lhs.data396 = getelementptr inbounds { i64, ptr }, ptr %fld.load370, i32 0, i32 1
+  %eq.lhs.data396 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load370, i32 0, i32 1
   %eq.lhs.data397 = load ptr, ptr %eq.lhs.data396, align 8
-  %eq.rhs.data398 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc, i32 0, i32 1
+  %eq.rhs.data398 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc, i32 0, i32 1
   %eq.rhs.data399 = load ptr, ptr %eq.rhs.data398, align 8
   %eq.memcmp400 = call i32 @memcmp(ptr %eq.lhs.data397, ptr %eq.rhs.data399, i64 %eq.lhs.len374)
   %eq.cmp.zero401 = icmp eq i32 %eq.memcmp400, 0
@@ -9714,8 +9810,8 @@ choice.then403:                                   ; preds = %str.eq.then, %str.e
   br i1 %a.null407, label %a.create408, label %a.after409
 
 choice.exit404:                                   ; preds = %str_ok386, %a.after409, %str.eq.then393
-  %loop.next420 = add i64 %loop.idx.950.0, 1
-  br label %loop.header.950
+  %loop.next420 = add i64 %loop.idx.978.0, 1
+  br label %loop.header.978
 
 a.create408:                                      ; preds = %choice.then403
   %arena.cur410 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -9723,9 +9819,9 @@ a.create408:                                      ; preds = %choice.then403
   %arena.cur412 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf413 = call ptr @dva_arena_alloc(ptr %arena.cur412, i64 128)
   store i64 0, ptr %a.create411, align 8
-  %a.data.gep415 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create411, i32 0, i32 1
+  %a.data.gep415 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create411, i32 0, i32 1
   store ptr %a.buf413, ptr %a.data.gep415, align 8
-  %a.cap.gep416 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create411, i32 0, i32 2
+  %a.cap.gep416 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create411, i32 0, i32 2
   store i64 16, ptr %a.cap.gep416, align 8
   store ptr %a.create411, ptr @"var.lsp::pending_diags", align 8
   br label %a.after409
@@ -9735,20 +9831,20 @@ a.after409:                                       ; preds = %a.create408, %choic
   call void @"lsp::add_unique_diag"(ptr %a.load2417, ptr %slot.i2p358)
   br label %choice.exit404
 
-a.create424:                                      ; preds = %loop.exit.950
+a.create424:                                      ; preds = %loop.exit.978
   %arena.cur426 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.create427 = call ptr @dva_arena_alloc(ptr %arena.cur426, i64 24)
   %arena.cur428 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf429 = call ptr @dva_arena_alloc(ptr %arena.cur428, i64 128)
   store i64 0, ptr %a.create427, align 8
-  %a.data.gep431 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create427, i32 0, i32 1
+  %a.data.gep431 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create427, i32 0, i32 1
   store ptr %a.buf429, ptr %a.data.gep431, align 8
-  %a.cap.gep432 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create427, i32 0, i32 2
+  %a.cap.gep432 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create427, i32 0, i32 2
   store i64 16, ptr %a.cap.gep432, align 8
   store ptr %a.create427, ptr @"var.lsp::pending_syms", align 8
   br label %a.after425
 
-a.after425:                                       ; preds = %a.create424, %loop.exit.950
+a.after425:                                       ; preds = %a.create424, %loop.exit.978
   %a.load2433 = load ptr, ptr @"var.lsp::pending_syms", align 8
   br label %choice.exit
 
@@ -9758,9 +9854,9 @@ a.create440:                                      ; preds = %choice.exit
   %arena.cur444 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf445 = call ptr @dva_arena_alloc(ptr %arena.cur444, i64 128)
   store i64 0, ptr %a.create443, align 8
-  %a.data.gep447 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create443, i32 0, i32 1
+  %a.data.gep447 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create443, i32 0, i32 1
   store ptr %a.buf445, ptr %a.data.gep447, align 8
-  %a.cap.gep448 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create443, i32 0, i32 2
+  %a.cap.gep448 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create443, i32 0, i32 2
   store i64 16, ptr %a.cap.gep448, align 8
   br label %a.after441
 
@@ -9776,9 +9872,9 @@ a.create454:                                      ; preds = %a.after441
   %arena.cur458 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf459 = call ptr @dva_arena_alloc(ptr %arena.cur458, i64 128)
   store i64 0, ptr %a.create457, align 8
-  %a.data.gep461 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create457, i32 0, i32 1
+  %a.data.gep461 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create457, i32 0, i32 1
   store ptr %a.buf459, ptr %a.data.gep461, align 8
-  %a.cap.gep462 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create457, i32 0, i32 2
+  %a.cap.gep462 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create457, i32 0, i32 2
   store i64 16, ptr %a.cap.gep462, align 8
   br label %a.after455
 
@@ -9788,55 +9884,66 @@ a.after455:                                       ; preds = %a.create454, %a.aft
   ret void
 }
 
-declare void @"ast::cell_var_reset"() #3
+declare void @"ast::cell_var_reset"() #0
 
-declare void @"diag::enable_capture"() #3
+declare void @"diag::enable_capture"() #0
 
-declare void @"lexer::lex_set_file"(ptr) #3
+declare void @"lexer::lex_set_file"(ptr) #0
 
-declare ptr @"parser::parse_init"(ptr) #3
+declare ptr @"parser::parse_init"(ptr) #0
 
-declare void @"parser::parser_set_file"(ptr, ptr) #3
+declare void @"parser::parser_set_file"(ptr, ptr) #0
 
-declare { i1, i64 } @"parser::parse_program"(ptr) #3
+declare { i1, i64 } @"parser::parse_program"(ptr) #0
 
-declare ptr @"diag::get_captured"() #3
+declare ptr @"diag::get_captured"() #0
 
-declare void @"diag::disable_capture"() #3
+declare void @"diag::disable_capture"() #0
 
-declare ptr @"parser::fold_program_consts"(ptr) #3
+declare ptr @"parser::fold_program_consts"(ptr) #0
 
-declare void @"annotate::set_source_file"(ptr) #3
+declare void @"annotate::set_source_file"(ptr) #0
 
-declare void @"annotate::set_program_locs"(ptr, ptr, ptr) #3
+declare void @"annotate::set_program_locs"(ptr, ptr, ptr) #0
 
-declare { i1, i64 } @"annotate::annotate_program"(ptr) #3
+declare { i1, i64 } @"annotate::annotate_program"(ptr) #0
 
-define i1 @"lsp::is_ident_char"(i64 %0) #3 {
+define i1 @"lsp::is_ident_char"(i64 %0) #0 {
 entry:
   %cmptmp = icmp sge i64 %0, 97
   %cmptmp1 = icmp sle i64 %0, 122
-  %and.952.phi = select i1 %cmptmp, i1 %cmptmp1, i1 false
+  %and.980.phi = select i1 %cmptmp, i1 %cmptmp1, i1 false
+  br i1 %and.980.phi, label %case.done, label %case.next
+
+case.next:                                        ; preds = %entry
   %cmptmp2 = icmp sge i64 %0, 65
   %cmptmp3 = icmp sle i64 %0, 90
-  %and.953.phi = select i1 %cmptmp2, i1 %cmptmp3, i1 false
-  %case.or = or i1 %and.952.phi, %and.953.phi
-  %cmptmp4 = icmp sge i64 %0, 48
-  %cmptmp5 = icmp sle i64 %0, 57
-  %and.954.phi = select i1 %cmptmp4, i1 %cmptmp5, i1 false
-  %case.or6 = or i1 %case.or, %and.954.phi
-  %val.match = icmp eq i64 %0, 95
-  %case.or7 = or i1 %case.or6, %val.match
-  %val.match8 = icmp eq i64 %0, 39
-  %case.or9 = or i1 %case.or7, %val.match8
-  %val.match10 = icmp eq i64 %0, 35
-  %case.or11 = or i1 %case.or9, %val.match10
-  %val.match12 = icmp eq i64 %0, 58
-  %case.or13 = or i1 %case.or11, %val.match12
-  ret i1 %case.or13
+  %and.981.phi = select i1 %cmptmp2, i1 %cmptmp3, i1 false
+  br i1 %and.981.phi, label %case.done, label %case.next4
+
+case.done:                                        ; preds = %case.next8, %case.next16, %case.next8, %case.next8, %case.next8, %case.next4, %case.next, %entry
+  %case.or23 = phi i1 [ true, %entry ], [ true, %case.next ], [ true, %case.next4 ], [ true, %case.next8 ], [ true, %case.next8 ], [ false, %case.next16 ], [ true, %case.next8 ], [ true, %case.next8 ]
+  ret i1 %case.or23
+
+case.next4:                                       ; preds = %case.next
+  %cmptmp6 = icmp sge i64 %0, 48
+  %cmptmp7 = icmp sle i64 %0, 57
+  %and.982.phi = select i1 %cmptmp6, i1 %cmptmp7, i1 false
+  br i1 %and.982.phi, label %case.done, label %case.next8
+
+case.next8:                                       ; preds = %case.next4
+  switch i64 %0, label %case.next16 [
+    i64 95, label %case.done
+    i64 39, label %case.done
+    i64 35, label %case.done
+    i64 58, label %case.done
+  ]
+
+case.next16:                                      ; preds = %case.next8
+  br label %case.done
 }
 
-define { i64, ptr } @"lsp::extract_word_at"(ptr %0, i64 %1, i64 %2) #3 {
+define { i64, ptr } @"lsp::extract_word_at"(ptr %0, i64 %1, i64 %2) #0 {
 entry:
   %call.res = call { i64, ptr } @"lsp::get_line_at"(ptr %0, i64 %1)
   %call.res.fca.0.extract = extractvalue { i64, ptr } %call.res, 0
@@ -9864,69 +9971,69 @@ idx_ok:                                           ; preds = %choice.exit
   %s.byte.val = zext i8 %s.byte to i64
   %call.res24 = call i1 @"lsp::is_ident_char"(i64 %s.byte.val)
   %nottmp = xor i1 %call.res24, true
-  br i1 %nottmp, label %common.ret, label %loop.header.955
+  br i1 %nottmp, label %common.ret, label %loop.header.983
 
 idx_oob:                                          ; preds = %choice.exit
   call void @dva_abort_str_oob_msg()
   unreachable
 
-loop.header.955:                                  ; preds = %idx_ok, %choice.then48
+loop.header.983:                                  ; preds = %idx_ok, %choice.then48
   %"var.s'.0" = phi i64 [ %subtmp39, %choice.then48 ], [ %choice.res18, %idx_ok ]
-  %loop.idx.955.0 = phi i64 [ %loop.next, %choice.then48 ], [ 0, %idx_ok ]
+  %loop.idx.983.0 = phi i64 [ %loop.next, %choice.then48 ], [ 0, %idx_ok ]
   %cmptmp31 = icmp sgt i64 %"var.s'.0", 0
-  br i1 %cmptmp31, label %and.956.then, label %choice.else49
+  br i1 %cmptmp31, label %and.984.then, label %choice.else49
 
-and.956.then:                                     ; preds = %loop.header.955
+and.984.then:                                     ; preds = %loop.header.983
   %subtmp39 = sub nuw nsw i64 %"var.s'.0", 1
   %idx.oob40 = icmp uge i64 %subtmp39, %str.len.query4
   br i1 %idx.oob40, label %idx_oob42, label %idx_ok41
 
-idx_ok41:                                         ; preds = %and.956.then
+idx_ok41:                                         ; preds = %and.984.then
   %s.byte.gep44 = getelementptr i8, ptr %call.res.fca.1.extract, i64 %subtmp39
   %s.byte45 = load i8, ptr %s.byte.gep44, align 1
   %s.byte.val46 = zext i8 %s.byte45 to i64
   %call.res47 = call i1 @"lsp::is_ident_char"(i64 %s.byte.val46)
   br i1 %call.res47, label %choice.then48, label %choice.else49
 
-idx_oob42:                                        ; preds = %and.956.then
+idx_oob42:                                        ; preds = %and.984.then
   call void @dva_abort_str_oob_msg()
   unreachable
 
 choice.then48:                                    ; preds = %idx_ok41
-  %loop.next = add i64 %loop.idx.955.0, 1
-  br label %loop.header.955
+  %loop.next = add i64 %loop.idx.983.0, 1
+  br label %loop.header.983
 
-choice.else49:                                    ; preds = %loop.header.955, %idx_ok41
+choice.else49:                                    ; preds = %loop.header.983, %idx_ok41
   %addtmp = add nuw i64 %choice.res18, 1
-  br label %loop.header.957
+  br label %loop.header.985
 
-loop.header.957:                                  ; preds = %choice.then76, %choice.else49
+loop.header.985:                                  ; preds = %choice.then76, %choice.else49
   %"var.e'.0" = phi i64 [ %addtmp, %choice.else49 ], [ %addtmp80, %choice.then76 ]
-  %loop.idx.957.0 = phi i64 [ 0, %choice.else49 ], [ %loop.next82, %choice.then76 ]
+  %loop.idx.985.0 = phi i64 [ 0, %choice.else49 ], [ %loop.next82, %choice.then76 ]
   %cmptmp60 = icmp slt i64 %"var.e'.0", %str.len.query4
-  br i1 %cmptmp60, label %and.958.then, label %choice.else77
+  br i1 %cmptmp60, label %and.986.then, label %choice.else77
 
-and.958.then:                                     ; preds = %loop.header.957
+and.986.then:                                     ; preds = %loop.header.985
   %idx.oob68 = icmp uge i64 %"var.e'.0", %str.len.query4
   br i1 %idx.oob68, label %idx_oob70, label %idx_ok69
 
-idx_ok69:                                         ; preds = %and.958.then
+idx_ok69:                                         ; preds = %and.986.then
   %s.byte.gep72 = getelementptr i8, ptr %call.res.fca.1.extract, i64 %"var.e'.0"
   %s.byte73 = load i8, ptr %s.byte.gep72, align 1
   %s.byte.val74 = zext i8 %s.byte73 to i64
   %call.res75 = call i1 @"lsp::is_ident_char"(i64 %s.byte.val74)
   br i1 %call.res75, label %choice.then76, label %choice.else77
 
-idx_oob70:                                        ; preds = %and.958.then
+idx_oob70:                                        ; preds = %and.986.then
   call void @dva_abort_str_oob_msg()
   unreachable
 
 choice.then76:                                    ; preds = %idx_ok69
   %addtmp80 = add nuw i64 %"var.e'.0", 1
-  %loop.next82 = add i64 %loop.idx.957.0, 1
-  br label %loop.header.957
+  %loop.next82 = add i64 %loop.idx.985.0, 1
+  br label %loop.header.985
 
-choice.else77:                                    ; preds = %loop.header.957, %idx_ok69
+choice.else77:                                    ; preds = %loop.header.985, %idx_ok69
   %start.is_neg = icmp slt i64 %"var.s'.0", 0
   %rel.start = add i64 %str.len.query4, %"var.s'.0"
   %norm.start = select i1 %start.is_neg, i64 %rel.start, i64 %"var.s'.0"
@@ -9950,38 +10057,38 @@ choice.else77:                                    ; preds = %loop.header.957, %i
   br label %common.ret
 }
 
-define i1 @"lsp::is_op_char"(i64 %0) #3 {
+define i1 @"lsp::is_op_char"(i64 %0) #0 {
 entry:
-  switch i64 %0, label %choice.next [
-    i64 126, label %choice.exit
-    i64 124, label %choice.exit
-    i64 94, label %choice.exit
-    i64 64, label %choice.exit
-    i64 63, label %choice.exit
-    i64 62, label %choice.exit
-    i64 61, label %choice.exit
-    i64 60, label %choice.exit
-    i64 58, label %choice.exit
-    i64 47, label %choice.exit
-    i64 46, label %choice.exit
-    i64 45, label %choice.exit
-    i64 43, label %choice.exit
-    i64 42, label %choice.exit
-    i64 38, label %choice.exit
-    i64 37, label %choice.exit
-    i64 36, label %choice.exit
-    i64 33, label %choice.exit
+  switch i64 %0, label %case.next47 [
+    i64 124, label %case.done
+    i64 33, label %case.done
+    i64 45, label %case.done
+    i64 43, label %case.done
+    i64 60, label %case.done
+    i64 62, label %case.done
+    i64 64, label %case.done
+    i64 36, label %case.done
+    i64 46, label %case.done
+    i64 94, label %case.done
+    i64 58, label %case.done
+    i64 61, label %case.done
+    i64 63, label %case.done
+    i64 126, label %case.done
+    i64 38, label %case.done
+    i64 42, label %case.done
+    i64 47, label %case.done
+    i64 37, label %case.done
   ]
 
-choice.exit:                                      ; preds = %entry, %entry, %entry, %entry, %entry, %entry, %entry, %entry, %entry, %entry, %entry, %entry, %entry, %entry, %entry, %entry, %entry, %entry, %choice.next
-  %choice.res = phi i1 [ false, %choice.next ], [ true, %entry ], [ true, %entry ], [ true, %entry ], [ true, %entry ], [ true, %entry ], [ true, %entry ], [ true, %entry ], [ true, %entry ], [ true, %entry ], [ true, %entry ], [ true, %entry ], [ true, %entry ], [ true, %entry ], [ true, %entry ], [ true, %entry ], [ true, %entry ], [ true, %entry ], [ true, %entry ]
-  ret i1 %choice.res
+case.done:                                        ; preds = %entry, %case.next47, %entry, %entry, %entry, %entry, %entry, %entry, %entry, %entry, %entry, %entry, %entry, %entry, %entry, %entry, %entry, %entry, %entry
+  %case.or65 = phi i1 [ true, %entry ], [ true, %entry ], [ true, %entry ], [ true, %entry ], [ true, %entry ], [ true, %entry ], [ true, %entry ], [ true, %entry ], [ true, %entry ], [ true, %entry ], [ true, %entry ], [ true, %entry ], [ true, %entry ], [ true, %entry ], [ true, %entry ], [ true, %entry ], [ false, %case.next47 ], [ true, %entry ], [ true, %entry ]
+  ret i1 %case.or65
 
-choice.next:                                      ; preds = %entry
-  br label %choice.exit
+case.next47:                                      ; preds = %entry
+  br label %case.done
 }
 
-define { i64, ptr } @"lsp::extract_operator_at"(ptr %0, i64 %1, i64 %2) #3 {
+define { i64, ptr } @"lsp::extract_operator_at"(ptr %0, i64 %1, i64 %2) #0 {
 entry:
   %call.res = call { i64, ptr } @"lsp::get_line_at"(ptr %0, i64 %1)
   %call.res.fca.0.extract = extractvalue { i64, ptr } %call.res, 0
@@ -9990,8 +10097,8 @@ entry:
   %cmptmp = icmp eq i64 %str.len.query4, 0
   br i1 %cmptmp, label %common.ret, label %choice.exit
 
-common.ret:                                       ; preds = %idx_ok, %and.962.exit, %entry, %choice.else183
-  %common.ret.op = phi { i64, ptr } [ %ret.pack215.fca.1.insert, %choice.else183 ], [ { i64 0, ptr @str.0 }, %entry ], [ { i64 3, ptr @str.71 }, %and.962.exit ], [ { i64 0, ptr @str.0 }, %idx_ok ]
+common.ret:                                       ; preds = %idx_ok, %and.990.exit, %entry, %choice.else183
+  %common.ret.op = phi { i64, ptr } [ %ret.pack215.fca.1.insert, %choice.else183 ], [ { i64 0, ptr @str.0 }, %entry ], [ { i64 3, ptr @str.71 }, %and.990.exit ], [ { i64 0, ptr @str.0 }, %idx_ok ]
   ret { i64, ptr } %common.ret.op
 
 choice.exit:                                      ; preds = %entry
@@ -10002,9 +10109,9 @@ choice.exit:                                      ; preds = %entry
   %choice.res18 = select i1 %cmptmp8, i64 %., i64 %subtmp
   %addtmp = add i64 %choice.res18, 2
   %cmptmp21 = icmp slt i64 %addtmp, %str.len.query4
-  br i1 %cmptmp21, label %and.959.then, label %and.959.exit
+  br i1 %cmptmp21, label %and.987.then, label %and.987.exit
 
-and.959.then:                                     ; preds = %choice.exit
+and.987.then:                                     ; preds = %choice.exit
   %addtmp28 = add i64 %choice.res18, 3
   %start.is_neg = icmp slt i64 %choice.res18, 0
   %rel.start = add i64 %str.len.query4, %choice.res18
@@ -10025,22 +10132,22 @@ and.959.then:                                     ; preds = %choice.exit
   %view.len = select i1 %view.empty, i64 0, i64 %view.len.sub
   %view.data = getelementptr i8, ptr %call.res.fca.1.extract, i64 %final.start
   %eq.len = icmp eq i64 %view.len, 3
-  br i1 %eq.len, label %str.eq.then, label %and.959.exit
+  br i1 %eq.len, label %str.eq.then, label %and.987.exit
 
-and.959.exit:                                     ; preds = %str.eq.then, %and.959.then, %choice.exit
-  %and.959.phi = phi i1 [ false, %choice.exit ], [ %eq.cmp.zero, %str.eq.then ], [ false, %and.959.then ]
+and.987.exit:                                     ; preds = %str.eq.then, %and.987.then, %choice.exit
+  %and.987.phi = phi i1 [ false, %choice.exit ], [ %eq.cmp.zero, %str.eq.then ], [ false, %and.987.then ]
   %cmptmp32 = icmp sgt i64 %choice.res18, 0
   %addtmp34 = add i64 %choice.res18, 1
   %cmptmp36 = icmp slt i64 %addtmp34, %str.len.query4
-  %and.960.phi = select i1 %cmptmp32, i1 %cmptmp36, i1 false
-  br i1 %and.960.phi, label %and.961.then, label %and.961.exit
+  %and.988.phi = select i1 %cmptmp32, i1 %cmptmp36, i1 false
+  br i1 %and.988.phi, label %and.989.then, label %and.989.exit
 
-str.eq.then:                                      ; preds = %and.959.then
+str.eq.then:                                      ; preds = %and.987.then
   %eq.memcmp = call i32 @memcmp(ptr %view.data, ptr @str.71, i64 3)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
-  br label %and.959.exit
+  br label %and.987.exit
 
-and.961.then:                                     ; preds = %and.959.exit
+and.989.then:                                     ; preds = %and.987.exit
   %subtmp44 = sub nuw nsw i64 %choice.res18, 1
   %rel.start48 = add i64 %str.len.query4, %subtmp44
   %norm.start49 = select i1 false, i64 %rel.start48, i64 %subtmp44
@@ -10059,19 +10166,19 @@ and.961.then:                                     ; preds = %and.959.exit
   %view.len63 = select i1 %view.empty61, i64 0, i64 %view.len.sub62
   %view.data64 = getelementptr i8, ptr %call.res.fca.1.extract, i64 %final.start53
   %eq.len68 = icmp eq i64 %view.len63, 3
-  br i1 %eq.len68, label %str.eq.then69, label %and.961.exit
+  br i1 %eq.len68, label %str.eq.then69, label %and.989.exit
 
-and.961.exit:                                     ; preds = %str.eq.then69, %and.961.then, %and.959.exit
-  %and.961.phi = phi i1 [ false, %and.959.exit ], [ %eq.cmp.zero73, %str.eq.then69 ], [ false, %and.961.then ]
+and.989.exit:                                     ; preds = %str.eq.then69, %and.989.then, %and.987.exit
+  %and.989.phi = phi i1 [ false, %and.987.exit ], [ %eq.cmp.zero73, %str.eq.then69 ], [ false, %and.989.then ]
   %cmptmp76 = icmp sge i64 %choice.res18, 2
-  br i1 %cmptmp76, label %and.962.then, label %and.962.exit
+  br i1 %cmptmp76, label %and.990.then, label %and.990.exit
 
-str.eq.then69:                                    ; preds = %and.961.then
+str.eq.then69:                                    ; preds = %and.989.then
   %eq.memcmp72 = call i32 @memcmp(ptr %view.data64, ptr @str.71, i64 3)
   %eq.cmp.zero73 = icmp eq i32 %eq.memcmp72, 0
-  br label %and.961.exit
+  br label %and.989.exit
 
-and.962.then:                                     ; preds = %and.961.exit
+and.990.then:                                     ; preds = %and.989.exit
   %subtmp84 = sub nuw nsw i64 %choice.res18, 2
   %rel.start88 = add i64 %str.len.query4, %subtmp84
   %norm.start89 = select i1 false, i64 %rel.start88, i64 %subtmp84
@@ -10090,20 +10197,20 @@ and.962.then:                                     ; preds = %and.961.exit
   %view.len103 = select i1 %view.empty101, i64 0, i64 %view.len.sub102
   %view.data104 = getelementptr i8, ptr %call.res.fca.1.extract, i64 %final.start93
   %eq.len108 = icmp eq i64 %view.len103, 3
-  br i1 %eq.len108, label %str.eq.then109, label %and.962.exit
+  br i1 %eq.len108, label %str.eq.then109, label %and.990.exit
 
-and.962.exit:                                     ; preds = %str.eq.then109, %and.962.then, %and.961.exit
-  %and.962.phi = phi i1 [ false, %and.961.exit ], [ %eq.cmp.zero113, %str.eq.then109 ], [ false, %and.962.then ]
-  %and.959.phi.and.961.phi = select i1 %and.959.phi, i1 %and.959.phi, i1 %and.961.phi
-  %or.964.phi = select i1 %and.959.phi.and.961.phi, i1 %and.959.phi.and.961.phi, i1 %and.962.phi
-  br i1 %or.964.phi, label %common.ret, label %choice.exit119
+and.990.exit:                                     ; preds = %str.eq.then109, %and.990.then, %and.989.exit
+  %and.990.phi = phi i1 [ false, %and.989.exit ], [ %eq.cmp.zero113, %str.eq.then109 ], [ false, %and.990.then ]
+  %and.987.phi.and.989.phi = select i1 %and.987.phi, i1 %and.987.phi, i1 %and.989.phi
+  %or.992.phi = select i1 %and.987.phi.and.989.phi, i1 %and.987.phi.and.989.phi, i1 %and.990.phi
+  br i1 %or.992.phi, label %common.ret, label %choice.exit119
 
-str.eq.then109:                                   ; preds = %and.962.then
+str.eq.then109:                                   ; preds = %and.990.then
   %eq.memcmp112 = call i32 @memcmp(ptr %view.data104, ptr @str.71, i64 3)
   %eq.cmp.zero113 = icmp eq i32 %eq.memcmp112, 0
-  br label %and.962.exit
+  br label %and.990.exit
 
-choice.exit119:                                   ; preds = %and.962.exit
+choice.exit119:                                   ; preds = %and.990.exit
   %idx.oob = icmp uge i64 %choice.res18, %str.len.query4
   br i1 %idx.oob, label %idx_oob, label %idx_ok
 
@@ -10113,68 +10220,68 @@ idx_ok:                                           ; preds = %choice.exit119
   %s.byte.val = zext i8 %s.byte to i64
   %call.res129 = call i1 @"lsp::is_op_char"(i64 %s.byte.val)
   %nottmp = xor i1 %call.res129, true
-  br i1 %nottmp, label %common.ret, label %loop.header.965
+  br i1 %nottmp, label %common.ret, label %loop.header.993
 
 idx_oob:                                          ; preds = %choice.exit119
   call void @dva_abort_str_oob_msg()
   unreachable
 
-loop.header.965:                                  ; preds = %idx_ok, %choice.then153
+loop.header.993:                                  ; preds = %idx_ok, %choice.then153
   %"var.s'.0" = phi i64 [ %subtmp144, %choice.then153 ], [ %choice.res18, %idx_ok ]
-  %loop.idx.965.0 = phi i64 [ %loop.next, %choice.then153 ], [ 0, %idx_ok ]
+  %loop.idx.993.0 = phi i64 [ %loop.next, %choice.then153 ], [ 0, %idx_ok ]
   %cmptmp136 = icmp sgt i64 %"var.s'.0", 0
-  br i1 %cmptmp136, label %and.966.then, label %choice.else154
+  br i1 %cmptmp136, label %and.994.then, label %choice.else154
 
-and.966.then:                                     ; preds = %loop.header.965
+and.994.then:                                     ; preds = %loop.header.993
   %subtmp144 = sub nuw nsw i64 %"var.s'.0", 1
   %idx.oob145 = icmp uge i64 %subtmp144, %str.len.query4
   br i1 %idx.oob145, label %idx_oob147, label %idx_ok146
 
-idx_ok146:                                        ; preds = %and.966.then
+idx_ok146:                                        ; preds = %and.994.then
   %s.byte.gep149 = getelementptr i8, ptr %call.res.fca.1.extract, i64 %subtmp144
   %s.byte150 = load i8, ptr %s.byte.gep149, align 1
   %s.byte.val151 = zext i8 %s.byte150 to i64
   %call.res152 = call i1 @"lsp::is_op_char"(i64 %s.byte.val151)
   br i1 %call.res152, label %choice.then153, label %choice.else154
 
-idx_oob147:                                       ; preds = %and.966.then
+idx_oob147:                                       ; preds = %and.994.then
   call void @dva_abort_str_oob_msg()
   unreachable
 
 choice.then153:                                   ; preds = %idx_ok146
-  %loop.next = add i64 %loop.idx.965.0, 1
-  br label %loop.header.965
+  %loop.next = add i64 %loop.idx.993.0, 1
+  br label %loop.header.993
 
-choice.else154:                                   ; preds = %loop.header.965, %idx_ok146
-  br label %loop.header.967
+choice.else154:                                   ; preds = %loop.header.993, %idx_ok146
+  br label %loop.header.995
 
-loop.header.967:                                  ; preds = %choice.then182, %choice.else154
+loop.header.995:                                  ; preds = %choice.then182, %choice.else154
   %"var.e'.0" = phi i64 [ %addtmp34, %choice.else154 ], [ %addtmp186, %choice.then182 ]
-  %loop.idx.967.0 = phi i64 [ 0, %choice.else154 ], [ %loop.next188, %choice.then182 ]
+  %loop.idx.995.0 = phi i64 [ 0, %choice.else154 ], [ %loop.next188, %choice.then182 ]
   %cmptmp166 = icmp slt i64 %"var.e'.0", %str.len.query4
-  br i1 %cmptmp166, label %and.968.then, label %choice.else183
+  br i1 %cmptmp166, label %and.996.then, label %choice.else183
 
-and.968.then:                                     ; preds = %loop.header.967
+and.996.then:                                     ; preds = %loop.header.995
   %idx.oob174 = icmp uge i64 %"var.e'.0", %str.len.query4
   br i1 %idx.oob174, label %idx_oob176, label %idx_ok175
 
-idx_ok175:                                        ; preds = %and.968.then
+idx_ok175:                                        ; preds = %and.996.then
   %s.byte.gep178 = getelementptr i8, ptr %call.res.fca.1.extract, i64 %"var.e'.0"
   %s.byte179 = load i8, ptr %s.byte.gep178, align 1
   %s.byte.val180 = zext i8 %s.byte179 to i64
   %call.res181 = call i1 @"lsp::is_op_char"(i64 %s.byte.val180)
   br i1 %call.res181, label %choice.then182, label %choice.else183
 
-idx_oob176:                                       ; preds = %and.968.then
+idx_oob176:                                       ; preds = %and.996.then
   call void @dva_abort_str_oob_msg()
   unreachable
 
 choice.then182:                                   ; preds = %idx_ok175
   %addtmp186 = add nsw i64 %"var.e'.0", 1
-  %loop.next188 = add i64 %loop.idx.967.0, 1
-  br label %loop.header.967
+  %loop.next188 = add i64 %loop.idx.995.0, 1
+  br label %loop.header.995
 
-choice.else183:                                   ; preds = %loop.header.967, %idx_ok175
+choice.else183:                                   ; preds = %loop.header.995, %idx_ok175
   %start.is_neg197 = icmp slt i64 %"var.s'.0", 0
   %rel.start198 = add i64 %str.len.query4, %"var.s'.0"
   %norm.start199 = select i1 %start.is_neg197, i64 %rel.start198, i64 %"var.s'.0"
@@ -10198,15 +10305,15 @@ choice.else183:                                   ; preds = %loop.header.967, %i
   br label %common.ret
 }
 
-define { i64, ptr } @"lsp::operator_hover_doc"(ptr %0) #3 {
+define { i64, ptr } @"lsp::operator_hover_doc"(ptr %0) #0 {
 entry:
   %eq.lhs.len1 = load i64, ptr %0, align 8
   %eq.lhs.len2 = and i64 %eq.lhs.len1, 281474976710655
   %eq.len = icmp eq i64 %eq.lhs.len2, 1
   br i1 %eq.len, label %str.eq.then, label %choice.next
 
-choice.exit:                                      ; preds = %str.eq.merge994, %str.eq.merge929, %str.eq.then895, %str.eq.then878, %str.eq.then861, %str.eq.then844, %str.eq.then827, %str.eq.then810, %str.eq.then793, %str.eq.then776, %str.eq.then759, %str.eq.then742, %str.eq.then725, %str.eq.then708, %str.eq.then691, %str.eq.then674, %str.eq.then657, %str.eq.merge642, %str.eq.then608, %str.eq.then591, %str.eq.then574, %str.eq.then557, %str.eq.then540, %str.eq.then523, %str.eq.then506, %str.eq.then489, %str.eq.then472, %str.eq.then455, %str.eq.then438, %str.eq.then421, %str.eq.then404, %str.eq.then387, %str.eq.then370, %str.eq.then353, %str.eq.then336, %str.eq.then319, %str.eq.then302, %str.eq.then285, %str.eq.then268, %str.eq.then251, %str.eq.then234, %str.eq.then217, %str.eq.then200, %str.eq.then183, %str.eq.then166, %str.eq.then149, %str.eq.then132, %str.eq.then115, %str.eq.then98, %str.eq.then81, %str.eq.then64, %str.eq.then47, %str.eq.then30, %str.eq.then13, %str.eq.then
-  %choice.res = phi ptr [ @str.73.struct, %str.eq.then ], [ @str.75.struct, %str.eq.then13 ], [ @str.77.struct, %str.eq.then30 ], [ @str.79.struct, %str.eq.then47 ], [ @str.81.struct, %str.eq.then64 ], [ @str.83.struct, %str.eq.then81 ], [ @str.85.struct, %str.eq.then98 ], [ @str.87.struct, %str.eq.then115 ], [ @str.89.struct, %str.eq.then132 ], [ @str.91.struct, %str.eq.then149 ], [ @str.93.struct, %str.eq.then166 ], [ @str.94.struct, %str.eq.then183 ], [ @str.96.struct, %str.eq.then200 ], [ @str.98.struct, %str.eq.then217 ], [ @str.100.struct, %str.eq.then234 ], [ @str.102.struct, %str.eq.then251 ], [ @str.104.struct, %str.eq.then268 ], [ @str.106.struct, %str.eq.then285 ], [ @str.108.struct, %str.eq.then302 ], [ @str.110.struct, %str.eq.then319 ], [ @str.111.struct, %str.eq.then336 ], [ @str.113.struct, %str.eq.then353 ], [ @str.115.struct, %str.eq.then370 ], [ @str.117.struct, %str.eq.then387 ], [ @str.119.struct, %str.eq.then404 ], [ @str.121.struct, %str.eq.then421 ], [ @str.123.struct, %str.eq.then438 ], [ @str.125.struct, %str.eq.then455 ], [ @str.127.struct, %str.eq.then472 ], [ @str.129.struct, %str.eq.then489 ], [ @str.131.struct, %str.eq.then506 ], [ @str.133.struct, %str.eq.then523 ], [ @str.135.struct, %str.eq.then540 ], [ @str.137.struct, %str.eq.then557 ], [ @str.139.struct, %str.eq.then574 ], [ @str.141.struct, %str.eq.then591 ], [ @str.143.struct, %str.eq.then608 ], [ @str.145.struct, %str.eq.merge642 ], [ @str.147.struct, %str.eq.then657 ], [ @str.149.struct, %str.eq.then674 ], [ @str.151.struct, %str.eq.then691 ], [ @str.153.struct, %str.eq.then708 ], [ @str.155.struct, %str.eq.then725 ], [ @str.157.struct, %str.eq.then742 ], [ @str.159.struct, %str.eq.then759 ], [ @str.160.struct, %str.eq.then776 ], [ @str.162.struct, %str.eq.then793 ], [ @str.164.struct, %str.eq.then810 ], [ @str.166.struct, %str.eq.then827 ], [ @str.168.struct, %str.eq.then844 ], [ @str.170.struct, %str.eq.then861 ], [ @str.172.struct, %str.eq.then878 ], [ @str.174.struct, %str.eq.then895 ], [ @str.177.struct, %str.eq.merge929 ], [ %spec.select, %str.eq.merge994 ]
+choice.exit:                                      ; preds = %case.done957, %str.eq.then912, %str.eq.then625, %str.eq.then929, %str.eq.then895, %str.eq.then878, %str.eq.then861, %str.eq.then844, %str.eq.then827, %str.eq.then810, %str.eq.then793, %str.eq.then776, %str.eq.then759, %str.eq.then742, %str.eq.then725, %str.eq.then708, %str.eq.then691, %str.eq.then674, %str.eq.then657, %str.eq.then640, %str.eq.then608, %str.eq.then591, %str.eq.then574, %str.eq.then557, %str.eq.then540, %str.eq.then523, %str.eq.then506, %str.eq.then489, %str.eq.then472, %str.eq.then455, %str.eq.then438, %str.eq.then421, %str.eq.then404, %str.eq.then387, %str.eq.then370, %str.eq.then353, %str.eq.then336, %str.eq.then319, %str.eq.then302, %str.eq.then285, %str.eq.then268, %str.eq.then251, %str.eq.then234, %str.eq.then217, %str.eq.then200, %str.eq.then183, %str.eq.then166, %str.eq.then149, %str.eq.then132, %str.eq.then115, %str.eq.then98, %str.eq.then81, %str.eq.then64, %str.eq.then47, %str.eq.then30, %str.eq.then13, %str.eq.then
+  %choice.res = phi ptr [ @str.73.struct, %str.eq.then ], [ @str.75.struct, %str.eq.then13 ], [ @str.77.struct, %str.eq.then30 ], [ @str.79.struct, %str.eq.then47 ], [ @str.81.struct, %str.eq.then64 ], [ @str.83.struct, %str.eq.then81 ], [ @str.85.struct, %str.eq.then98 ], [ @str.87.struct, %str.eq.then115 ], [ @str.89.struct, %str.eq.then132 ], [ @str.91.struct, %str.eq.then149 ], [ @str.93.struct, %str.eq.then166 ], [ @str.94.struct, %str.eq.then183 ], [ @str.96.struct, %str.eq.then200 ], [ @str.98.struct, %str.eq.then217 ], [ @str.100.struct, %str.eq.then234 ], [ @str.102.struct, %str.eq.then251 ], [ @str.104.struct, %str.eq.then268 ], [ @str.106.struct, %str.eq.then285 ], [ @str.108.struct, %str.eq.then302 ], [ @str.110.struct, %str.eq.then319 ], [ @str.111.struct, %str.eq.then336 ], [ @str.113.struct, %str.eq.then353 ], [ @str.115.struct, %str.eq.then370 ], [ @str.117.struct, %str.eq.then387 ], [ @str.119.struct, %str.eq.then404 ], [ @str.121.struct, %str.eq.then421 ], [ @str.123.struct, %str.eq.then438 ], [ @str.125.struct, %str.eq.then455 ], [ @str.127.struct, %str.eq.then472 ], [ @str.129.struct, %str.eq.then489 ], [ @str.131.struct, %str.eq.then506 ], [ @str.133.struct, %str.eq.then523 ], [ @str.135.struct, %str.eq.then540 ], [ @str.137.struct, %str.eq.then557 ], [ @str.139.struct, %str.eq.then574 ], [ @str.141.struct, %str.eq.then591 ], [ @str.143.struct, %str.eq.then608 ], [ @str.145.struct, %str.eq.then640 ], [ @str.147.struct, %str.eq.then657 ], [ @str.149.struct, %str.eq.then674 ], [ @str.151.struct, %str.eq.then691 ], [ @str.153.struct, %str.eq.then708 ], [ @str.155.struct, %str.eq.then725 ], [ @str.157.struct, %str.eq.then742 ], [ @str.159.struct, %str.eq.then759 ], [ @str.160.struct, %str.eq.then776 ], [ @str.162.struct, %str.eq.then793 ], [ @str.164.struct, %str.eq.then810 ], [ @str.166.struct, %str.eq.then827 ], [ @str.168.struct, %str.eq.then844 ], [ @str.170.struct, %str.eq.then861 ], [ @str.172.struct, %str.eq.then878 ], [ @str.174.struct, %str.eq.then895 ], [ @str.177.struct, %str.eq.then929 ], [ @str.145.struct, %str.eq.then625 ], [ @str.177.struct, %str.eq.then912 ], [ %spec.select, %case.done957 ]
   %ret.pack = load { i64, ptr }, ptr %choice.res, align 8
   ret { i64, ptr } %ret.pack
 
@@ -10217,7 +10324,7 @@ choice.next:                                      ; preds = %entry, %str.eq.then
   br i1 %eq.len12, label %str.eq.then13, label %choice.next6
 
 str.eq.then:                                      ; preds = %entry
-  %eq.lhs.data = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data4 = load ptr, ptr %eq.lhs.data, align 8
   %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data4, ptr @str.72, i64 1)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
@@ -10230,7 +10337,7 @@ choice.next6:                                     ; preds = %choice.next, %str.e
   br i1 %eq.len29, label %str.eq.then30, label %choice.next23
 
 str.eq.then13:                                    ; preds = %choice.next
-  %eq.lhs.data16 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data16 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data17 = load ptr, ptr %eq.lhs.data16, align 8
   %eq.memcmp19 = call i32 @memcmp(ptr %eq.lhs.data17, ptr @str.74, i64 2)
   %eq.cmp.zero20 = icmp eq i32 %eq.memcmp19, 0
@@ -10243,7 +10350,7 @@ choice.next23:                                    ; preds = %choice.next6, %str.
   br i1 %eq.len46, label %str.eq.then47, label %choice.next40
 
 str.eq.then30:                                    ; preds = %choice.next6
-  %eq.lhs.data33 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data33 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data34 = load ptr, ptr %eq.lhs.data33, align 8
   %eq.memcmp36 = call i32 @memcmp(ptr %eq.lhs.data34, ptr @str.76, i64 3)
   %eq.cmp.zero37 = icmp eq i32 %eq.memcmp36, 0
@@ -10256,7 +10363,7 @@ choice.next40:                                    ; preds = %choice.next23, %str
   br i1 %eq.len63, label %str.eq.then64, label %choice.next57
 
 str.eq.then47:                                    ; preds = %choice.next23
-  %eq.lhs.data50 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data50 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data51 = load ptr, ptr %eq.lhs.data50, align 8
   %eq.memcmp53 = call i32 @memcmp(ptr %eq.lhs.data51, ptr @str.78, i64 3)
   %eq.cmp.zero54 = icmp eq i32 %eq.memcmp53, 0
@@ -10269,7 +10376,7 @@ choice.next57:                                    ; preds = %choice.next40, %str
   br i1 %eq.len80, label %str.eq.then81, label %choice.next74
 
 str.eq.then64:                                    ; preds = %choice.next40
-  %eq.lhs.data67 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data67 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data68 = load ptr, ptr %eq.lhs.data67, align 8
   %eq.memcmp70 = call i32 @memcmp(ptr %eq.lhs.data68, ptr @str.80, i64 3)
   %eq.cmp.zero71 = icmp eq i32 %eq.memcmp70, 0
@@ -10282,7 +10389,7 @@ choice.next74:                                    ; preds = %choice.next57, %str
   br i1 %eq.len97, label %str.eq.then98, label %choice.next91
 
 str.eq.then81:                                    ; preds = %choice.next57
-  %eq.lhs.data84 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data84 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data85 = load ptr, ptr %eq.lhs.data84, align 8
   %eq.memcmp87 = call i32 @memcmp(ptr %eq.lhs.data85, ptr @str.82, i64 3)
   %eq.cmp.zero88 = icmp eq i32 %eq.memcmp87, 0
@@ -10295,7 +10402,7 @@ choice.next91:                                    ; preds = %choice.next74, %str
   br i1 %eq.len114, label %str.eq.then115, label %choice.next108
 
 str.eq.then98:                                    ; preds = %choice.next74
-  %eq.lhs.data101 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data101 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data102 = load ptr, ptr %eq.lhs.data101, align 8
   %eq.memcmp104 = call i32 @memcmp(ptr %eq.lhs.data102, ptr @str.84, i64 3)
   %eq.cmp.zero105 = icmp eq i32 %eq.memcmp104, 0
@@ -10308,7 +10415,7 @@ choice.next108:                                   ; preds = %choice.next91, %str
   br i1 %eq.len131, label %str.eq.then132, label %choice.next125
 
 str.eq.then115:                                   ; preds = %choice.next91
-  %eq.lhs.data118 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data118 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data119 = load ptr, ptr %eq.lhs.data118, align 8
   %eq.memcmp121 = call i32 @memcmp(ptr %eq.lhs.data119, ptr @str.86, i64 2)
   %eq.cmp.zero122 = icmp eq i32 %eq.memcmp121, 0
@@ -10321,7 +10428,7 @@ choice.next125:                                   ; preds = %choice.next108, %st
   br i1 %eq.len148, label %str.eq.then149, label %choice.next142
 
 str.eq.then132:                                   ; preds = %choice.next108
-  %eq.lhs.data135 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data135 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data136 = load ptr, ptr %eq.lhs.data135, align 8
   %eq.memcmp138 = call i32 @memcmp(ptr %eq.lhs.data136, ptr @str.88, i64 2)
   %eq.cmp.zero139 = icmp eq i32 %eq.memcmp138, 0
@@ -10334,7 +10441,7 @@ choice.next142:                                   ; preds = %choice.next125, %st
   br i1 %eq.len165, label %str.eq.then166, label %choice.next159
 
 str.eq.then149:                                   ; preds = %choice.next125
-  %eq.lhs.data152 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data152 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data153 = load ptr, ptr %eq.lhs.data152, align 8
   %eq.memcmp155 = call i32 @memcmp(ptr %eq.lhs.data153, ptr @str.90, i64 2)
   %eq.cmp.zero156 = icmp eq i32 %eq.memcmp155, 0
@@ -10347,7 +10454,7 @@ choice.next159:                                   ; preds = %choice.next142, %st
   br i1 %eq.len182, label %str.eq.then183, label %choice.next176
 
 str.eq.then166:                                   ; preds = %choice.next142
-  %eq.lhs.data169 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data169 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data170 = load ptr, ptr %eq.lhs.data169, align 8
   %eq.memcmp172 = call i32 @memcmp(ptr %eq.lhs.data170, ptr @str.92, i64 2)
   %eq.cmp.zero173 = icmp eq i32 %eq.memcmp172, 0
@@ -10360,7 +10467,7 @@ choice.next176:                                   ; preds = %choice.next159, %st
   br i1 %eq.len199, label %str.eq.then200, label %choice.next193
 
 str.eq.then183:                                   ; preds = %choice.next159
-  %eq.lhs.data186 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data186 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data187 = load ptr, ptr %eq.lhs.data186, align 8
   %eq.memcmp189 = call i32 @memcmp(ptr %eq.lhs.data187, ptr @str.30, i64 2)
   %eq.cmp.zero190 = icmp eq i32 %eq.memcmp189, 0
@@ -10373,7 +10480,7 @@ choice.next193:                                   ; preds = %choice.next176, %st
   br i1 %eq.len216, label %str.eq.then217, label %choice.next210
 
 str.eq.then200:                                   ; preds = %choice.next176
-  %eq.lhs.data203 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data203 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data204 = load ptr, ptr %eq.lhs.data203, align 8
   %eq.memcmp206 = call i32 @memcmp(ptr %eq.lhs.data204, ptr @str.95, i64 3)
   %eq.cmp.zero207 = icmp eq i32 %eq.memcmp206, 0
@@ -10386,7 +10493,7 @@ choice.next210:                                   ; preds = %choice.next193, %st
   br i1 %eq.len233, label %str.eq.then234, label %choice.next227
 
 str.eq.then217:                                   ; preds = %choice.next193
-  %eq.lhs.data220 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data220 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data221 = load ptr, ptr %eq.lhs.data220, align 8
   %eq.memcmp223 = call i32 @memcmp(ptr %eq.lhs.data221, ptr @str.97, i64 3)
   %eq.cmp.zero224 = icmp eq i32 %eq.memcmp223, 0
@@ -10399,7 +10506,7 @@ choice.next227:                                   ; preds = %choice.next210, %st
   br i1 %eq.len250, label %str.eq.then251, label %choice.next244
 
 str.eq.then234:                                   ; preds = %choice.next210
-  %eq.lhs.data237 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data237 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data238 = load ptr, ptr %eq.lhs.data237, align 8
   %eq.memcmp240 = call i32 @memcmp(ptr %eq.lhs.data238, ptr @str.99, i64 4)
   %eq.cmp.zero241 = icmp eq i32 %eq.memcmp240, 0
@@ -10412,7 +10519,7 @@ choice.next244:                                   ; preds = %choice.next227, %st
   br i1 %eq.len267, label %str.eq.then268, label %choice.next261
 
 str.eq.then251:                                   ; preds = %choice.next227
-  %eq.lhs.data254 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data254 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data255 = load ptr, ptr %eq.lhs.data254, align 8
   %eq.memcmp257 = call i32 @memcmp(ptr %eq.lhs.data255, ptr @str.101, i64 4)
   %eq.cmp.zero258 = icmp eq i32 %eq.memcmp257, 0
@@ -10425,7 +10532,7 @@ choice.next261:                                   ; preds = %choice.next244, %st
   br i1 %eq.len284, label %str.eq.then285, label %choice.next278
 
 str.eq.then268:                                   ; preds = %choice.next244
-  %eq.lhs.data271 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data271 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data272 = load ptr, ptr %eq.lhs.data271, align 8
   %eq.memcmp274 = call i32 @memcmp(ptr %eq.lhs.data272, ptr @str.103, i64 3)
   %eq.cmp.zero275 = icmp eq i32 %eq.memcmp274, 0
@@ -10438,7 +10545,7 @@ choice.next278:                                   ; preds = %choice.next261, %st
   br i1 %eq.len301, label %str.eq.then302, label %choice.next295
 
 str.eq.then285:                                   ; preds = %choice.next261
-  %eq.lhs.data288 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data288 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data289 = load ptr, ptr %eq.lhs.data288, align 8
   %eq.memcmp291 = call i32 @memcmp(ptr %eq.lhs.data289, ptr @str.105, i64 3)
   %eq.cmp.zero292 = icmp eq i32 %eq.memcmp291, 0
@@ -10451,7 +10558,7 @@ choice.next295:                                   ; preds = %choice.next278, %st
   br i1 %eq.len318, label %str.eq.then319, label %choice.next312
 
 str.eq.then302:                                   ; preds = %choice.next278
-  %eq.lhs.data305 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data305 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data306 = load ptr, ptr %eq.lhs.data305, align 8
   %eq.memcmp308 = call i32 @memcmp(ptr %eq.lhs.data306, ptr @str.107, i64 4)
   %eq.cmp.zero309 = icmp eq i32 %eq.memcmp308, 0
@@ -10464,7 +10571,7 @@ choice.next312:                                   ; preds = %choice.next295, %st
   br i1 %eq.len335, label %str.eq.then336, label %choice.next329
 
 str.eq.then319:                                   ; preds = %choice.next295
-  %eq.lhs.data322 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data322 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data323 = load ptr, ptr %eq.lhs.data322, align 8
   %eq.memcmp325 = call i32 @memcmp(ptr %eq.lhs.data323, ptr @str.109, i64 4)
   %eq.cmp.zero326 = icmp eq i32 %eq.memcmp325, 0
@@ -10477,7 +10584,7 @@ choice.next329:                                   ; preds = %choice.next312, %st
   br i1 %eq.len352, label %str.eq.then353, label %choice.next346
 
 str.eq.then336:                                   ; preds = %choice.next312
-  %eq.lhs.data339 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data339 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data340 = load ptr, ptr %eq.lhs.data339, align 8
   %eq.memcmp342 = call i32 @memcmp(ptr %eq.lhs.data340, ptr @str.71, i64 3)
   %eq.cmp.zero343 = icmp eq i32 %eq.memcmp342, 0
@@ -10490,7 +10597,7 @@ choice.next346:                                   ; preds = %choice.next329, %st
   br i1 %eq.len369, label %str.eq.then370, label %choice.next363
 
 str.eq.then353:                                   ; preds = %choice.next329
-  %eq.lhs.data356 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data356 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data357 = load ptr, ptr %eq.lhs.data356, align 8
   %eq.memcmp359 = call i32 @memcmp(ptr %eq.lhs.data357, ptr @str.112, i64 1)
   %eq.cmp.zero360 = icmp eq i32 %eq.memcmp359, 0
@@ -10503,7 +10610,7 @@ choice.next363:                                   ; preds = %choice.next346, %st
   br i1 %eq.len386, label %str.eq.then387, label %choice.next380
 
 str.eq.then370:                                   ; preds = %choice.next346
-  %eq.lhs.data373 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data373 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data374 = load ptr, ptr %eq.lhs.data373, align 8
   %eq.memcmp376 = call i32 @memcmp(ptr %eq.lhs.data374, ptr @str.114, i64 2)
   %eq.cmp.zero377 = icmp eq i32 %eq.memcmp376, 0
@@ -10516,7 +10623,7 @@ choice.next380:                                   ; preds = %choice.next363, %st
   br i1 %eq.len403, label %str.eq.then404, label %choice.next397
 
 str.eq.then387:                                   ; preds = %choice.next363
-  %eq.lhs.data390 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data390 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data391 = load ptr, ptr %eq.lhs.data390, align 8
   %eq.memcmp393 = call i32 @memcmp(ptr %eq.lhs.data391, ptr @str.116, i64 2)
   %eq.cmp.zero394 = icmp eq i32 %eq.memcmp393, 0
@@ -10529,7 +10636,7 @@ choice.next397:                                   ; preds = %choice.next380, %st
   br i1 %eq.len420, label %str.eq.then421, label %choice.next414
 
 str.eq.then404:                                   ; preds = %choice.next380
-  %eq.lhs.data407 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data407 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data408 = load ptr, ptr %eq.lhs.data407, align 8
   %eq.memcmp410 = call i32 @memcmp(ptr %eq.lhs.data408, ptr @str.118, i64 3)
   %eq.cmp.zero411 = icmp eq i32 %eq.memcmp410, 0
@@ -10542,7 +10649,7 @@ choice.next414:                                   ; preds = %choice.next397, %st
   br i1 %eq.len437, label %str.eq.then438, label %choice.next431
 
 str.eq.then421:                                   ; preds = %choice.next397
-  %eq.lhs.data424 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data424 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data425 = load ptr, ptr %eq.lhs.data424, align 8
   %eq.memcmp427 = call i32 @memcmp(ptr %eq.lhs.data425, ptr @str.120, i64 1)
   %eq.cmp.zero428 = icmp eq i32 %eq.memcmp427, 0
@@ -10555,7 +10662,7 @@ choice.next431:                                   ; preds = %choice.next414, %st
   br i1 %eq.len454, label %str.eq.then455, label %choice.next448
 
 str.eq.then438:                                   ; preds = %choice.next414
-  %eq.lhs.data441 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data441 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data442 = load ptr, ptr %eq.lhs.data441, align 8
   %eq.memcmp444 = call i32 @memcmp(ptr %eq.lhs.data442, ptr @str.122, i64 2)
   %eq.cmp.zero445 = icmp eq i32 %eq.memcmp444, 0
@@ -10568,7 +10675,7 @@ choice.next448:                                   ; preds = %choice.next431, %st
   br i1 %eq.len471, label %str.eq.then472, label %choice.next465
 
 str.eq.then455:                                   ; preds = %choice.next431
-  %eq.lhs.data458 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data458 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data459 = load ptr, ptr %eq.lhs.data458, align 8
   %eq.memcmp461 = call i32 @memcmp(ptr %eq.lhs.data459, ptr @str.124, i64 3)
   %eq.cmp.zero462 = icmp eq i32 %eq.memcmp461, 0
@@ -10581,7 +10688,7 @@ choice.next465:                                   ; preds = %choice.next448, %st
   br i1 %eq.len488, label %str.eq.then489, label %choice.next482
 
 str.eq.then472:                                   ; preds = %choice.next448
-  %eq.lhs.data475 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data475 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data476 = load ptr, ptr %eq.lhs.data475, align 8
   %eq.memcmp478 = call i32 @memcmp(ptr %eq.lhs.data476, ptr @str.126, i64 3)
   %eq.cmp.zero479 = icmp eq i32 %eq.memcmp478, 0
@@ -10594,7 +10701,7 @@ choice.next482:                                   ; preds = %choice.next465, %st
   br i1 %eq.len505, label %str.eq.then506, label %choice.next499
 
 str.eq.then489:                                   ; preds = %choice.next465
-  %eq.lhs.data492 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data492 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data493 = load ptr, ptr %eq.lhs.data492, align 8
   %eq.memcmp495 = call i32 @memcmp(ptr %eq.lhs.data493, ptr @str.128, i64 3)
   %eq.cmp.zero496 = icmp eq i32 %eq.memcmp495, 0
@@ -10607,7 +10714,7 @@ choice.next499:                                   ; preds = %choice.next482, %st
   br i1 %eq.len522, label %str.eq.then523, label %choice.next516
 
 str.eq.then506:                                   ; preds = %choice.next482
-  %eq.lhs.data509 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data509 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data510 = load ptr, ptr %eq.lhs.data509, align 8
   %eq.memcmp512 = call i32 @memcmp(ptr %eq.lhs.data510, ptr @str.130, i64 2)
   %eq.cmp.zero513 = icmp eq i32 %eq.memcmp512, 0
@@ -10620,7 +10727,7 @@ choice.next516:                                   ; preds = %choice.next499, %st
   br i1 %eq.len539, label %str.eq.then540, label %choice.next533
 
 str.eq.then523:                                   ; preds = %choice.next499
-  %eq.lhs.data526 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data526 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data527 = load ptr, ptr %eq.lhs.data526, align 8
   %eq.memcmp529 = call i32 @memcmp(ptr %eq.lhs.data527, ptr @str.132, i64 2)
   %eq.cmp.zero530 = icmp eq i32 %eq.memcmp529, 0
@@ -10633,7 +10740,7 @@ choice.next533:                                   ; preds = %choice.next516, %st
   br i1 %eq.len556, label %str.eq.then557, label %choice.next550
 
 str.eq.then540:                                   ; preds = %choice.next516
-  %eq.lhs.data543 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data543 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data544 = load ptr, ptr %eq.lhs.data543, align 8
   %eq.memcmp546 = call i32 @memcmp(ptr %eq.lhs.data544, ptr @str.134, i64 2)
   %eq.cmp.zero547 = icmp eq i32 %eq.memcmp546, 0
@@ -10646,7 +10753,7 @@ choice.next550:                                   ; preds = %choice.next533, %st
   br i1 %eq.len573, label %str.eq.then574, label %choice.next567
 
 str.eq.then557:                                   ; preds = %choice.next533
-  %eq.lhs.data560 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data560 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data561 = load ptr, ptr %eq.lhs.data560, align 8
   %eq.memcmp563 = call i32 @memcmp(ptr %eq.lhs.data561, ptr @str.136, i64 2)
   %eq.cmp.zero564 = icmp eq i32 %eq.memcmp563, 0
@@ -10659,7 +10766,7 @@ choice.next567:                                   ; preds = %choice.next550, %st
   br i1 %eq.len590, label %str.eq.then591, label %choice.next584
 
 str.eq.then574:                                   ; preds = %choice.next550
-  %eq.lhs.data577 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data577 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data578 = load ptr, ptr %eq.lhs.data577, align 8
   %eq.memcmp580 = call i32 @memcmp(ptr %eq.lhs.data578, ptr @str.138, i64 2)
   %eq.cmp.zero581 = icmp eq i32 %eq.memcmp580, 0
@@ -10672,7 +10779,7 @@ choice.next584:                                   ; preds = %choice.next567, %st
   br i1 %eq.len607, label %str.eq.then608, label %choice.next601
 
 str.eq.then591:                                   ; preds = %choice.next567
-  %eq.lhs.data594 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data594 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data595 = load ptr, ptr %eq.lhs.data594, align 8
   %eq.memcmp597 = call i32 @memcmp(ptr %eq.lhs.data595, ptr @str.140, i64 2)
   %eq.cmp.zero598 = icmp eq i32 %eq.memcmp597, 0
@@ -10682,46 +10789,40 @@ choice.next601:                                   ; preds = %choice.next584, %st
   %eq.lhs.len620 = load i64, ptr %0, align 8
   %eq.lhs.len621 = and i64 %eq.lhs.len620, 281474976710655
   %eq.len624 = icmp eq i64 %eq.lhs.len621, 3
-  br i1 %eq.len624, label %str.eq.then625, label %str.eq.merge627
+  br i1 %eq.len624, label %str.eq.then625, label %case.next
 
 str.eq.then608:                                   ; preds = %choice.next584
-  %eq.lhs.data611 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data611 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data612 = load ptr, ptr %eq.lhs.data611, align 8
   %eq.memcmp614 = call i32 @memcmp(ptr %eq.lhs.data612, ptr @str.142, i64 2)
   %eq.cmp.zero615 = icmp eq i32 %eq.memcmp614, 0
   br i1 %eq.cmp.zero615, label %choice.exit, label %choice.next601
 
-choice.next618:                                   ; preds = %str.eq.merge642
+choice.next618:                                   ; preds = %case.next, %str.eq.then640
   %eq.lhs.len652 = load i64, ptr %0, align 8
   %eq.lhs.len653 = and i64 %eq.lhs.len652, 281474976710655
   %eq.len656 = icmp eq i64 %eq.lhs.len653, 1
   br i1 %eq.len656, label %str.eq.then657, label %choice.next650
 
 str.eq.then625:                                   ; preds = %choice.next601
-  %eq.lhs.data628 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data628 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data629 = load ptr, ptr %eq.lhs.data628, align 8
   %eq.memcmp631 = call i32 @memcmp(ptr %eq.lhs.data629, ptr @str.5, i64 3)
   %eq.cmp.zero632 = icmp eq i32 %eq.memcmp631, 0
-  br label %str.eq.merge627
+  br i1 %eq.cmp.zero632, label %choice.exit, label %case.next
 
-str.eq.merge627:                                  ; preds = %choice.next601, %str.eq.then625
-  %str.eq.result633 = phi i1 [ %eq.cmp.zero632, %str.eq.then625 ], [ false, %choice.next601 ]
+case.next:                                        ; preds = %choice.next601, %str.eq.then625
   %eq.lhs.len635 = load i64, ptr %0, align 8
   %eq.lhs.len636 = and i64 %eq.lhs.len635, 281474976710655
   %eq.len639 = icmp eq i64 %eq.lhs.len636, 3
-  br i1 %eq.len639, label %str.eq.then640, label %str.eq.merge642
+  br i1 %eq.len639, label %str.eq.then640, label %choice.next618
 
-str.eq.then640:                                   ; preds = %str.eq.merge627
-  %eq.lhs.data643 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+str.eq.then640:                                   ; preds = %case.next
+  %eq.lhs.data643 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data644 = load ptr, ptr %eq.lhs.data643, align 8
   %eq.memcmp646 = call i32 @memcmp(ptr %eq.lhs.data644, ptr @str.144, i64 3)
   %eq.cmp.zero647 = icmp eq i32 %eq.memcmp646, 0
-  br label %str.eq.merge642
-
-str.eq.merge642:                                  ; preds = %str.eq.merge627, %str.eq.then640
-  %str.eq.result648 = phi i1 [ %eq.cmp.zero647, %str.eq.then640 ], [ false, %str.eq.merge627 ]
-  %case.or = or i1 %str.eq.result633, %str.eq.result648
-  br i1 %case.or, label %choice.exit, label %choice.next618
+  br i1 %eq.cmp.zero647, label %choice.exit, label %choice.next618
 
 choice.next650:                                   ; preds = %choice.next618, %str.eq.then657
   %eq.lhs.len669 = load i64, ptr %0, align 8
@@ -10730,7 +10831,7 @@ choice.next650:                                   ; preds = %choice.next618, %st
   br i1 %eq.len673, label %str.eq.then674, label %choice.next667
 
 str.eq.then657:                                   ; preds = %choice.next618
-  %eq.lhs.data660 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data660 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data661 = load ptr, ptr %eq.lhs.data660, align 8
   %eq.memcmp663 = call i32 @memcmp(ptr %eq.lhs.data661, ptr @str.146, i64 1)
   %eq.cmp.zero664 = icmp eq i32 %eq.memcmp663, 0
@@ -10743,7 +10844,7 @@ choice.next667:                                   ; preds = %choice.next650, %st
   br i1 %eq.len690, label %str.eq.then691, label %choice.next684
 
 str.eq.then674:                                   ; preds = %choice.next650
-  %eq.lhs.data677 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data677 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data678 = load ptr, ptr %eq.lhs.data677, align 8
   %eq.memcmp680 = call i32 @memcmp(ptr %eq.lhs.data678, ptr @str.148, i64 2)
   %eq.cmp.zero681 = icmp eq i32 %eq.memcmp680, 0
@@ -10756,7 +10857,7 @@ choice.next684:                                   ; preds = %choice.next667, %st
   br i1 %eq.len707, label %str.eq.then708, label %choice.next701
 
 str.eq.then691:                                   ; preds = %choice.next667
-  %eq.lhs.data694 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data694 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data695 = load ptr, ptr %eq.lhs.data694, align 8
   %eq.memcmp697 = call i32 @memcmp(ptr %eq.lhs.data695, ptr @str.150, i64 2)
   %eq.cmp.zero698 = icmp eq i32 %eq.memcmp697, 0
@@ -10769,7 +10870,7 @@ choice.next701:                                   ; preds = %choice.next684, %st
   br i1 %eq.len724, label %str.eq.then725, label %choice.next718
 
 str.eq.then708:                                   ; preds = %choice.next684
-  %eq.lhs.data711 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data711 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data712 = load ptr, ptr %eq.lhs.data711, align 8
   %eq.memcmp714 = call i32 @memcmp(ptr %eq.lhs.data712, ptr @str.152, i64 2)
   %eq.cmp.zero715 = icmp eq i32 %eq.memcmp714, 0
@@ -10782,7 +10883,7 @@ choice.next718:                                   ; preds = %choice.next701, %st
   br i1 %eq.len741, label %str.eq.then742, label %choice.next735
 
 str.eq.then725:                                   ; preds = %choice.next701
-  %eq.lhs.data728 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data728 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data729 = load ptr, ptr %eq.lhs.data728, align 8
   %eq.memcmp731 = call i32 @memcmp(ptr %eq.lhs.data729, ptr @str.154, i64 2)
   %eq.cmp.zero732 = icmp eq i32 %eq.memcmp731, 0
@@ -10795,7 +10896,7 @@ choice.next735:                                   ; preds = %choice.next718, %st
   br i1 %eq.len758, label %str.eq.then759, label %choice.next752
 
 str.eq.then742:                                   ; preds = %choice.next718
-  %eq.lhs.data745 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data745 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data746 = load ptr, ptr %eq.lhs.data745, align 8
   %eq.memcmp748 = call i32 @memcmp(ptr %eq.lhs.data746, ptr @str.156, i64 3)
   %eq.cmp.zero749 = icmp eq i32 %eq.memcmp748, 0
@@ -10808,7 +10909,7 @@ choice.next752:                                   ; preds = %choice.next735, %st
   br i1 %eq.len775, label %str.eq.then776, label %choice.next769
 
 str.eq.then759:                                   ; preds = %choice.next735
-  %eq.lhs.data762 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data762 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data763 = load ptr, ptr %eq.lhs.data762, align 8
   %eq.memcmp765 = call i32 @memcmp(ptr %eq.lhs.data763, ptr @str.158, i64 1)
   %eq.cmp.zero766 = icmp eq i32 %eq.memcmp765, 0
@@ -10821,7 +10922,7 @@ choice.next769:                                   ; preds = %choice.next752, %st
   br i1 %eq.len792, label %str.eq.then793, label %choice.next786
 
 str.eq.then776:                                   ; preds = %choice.next752
-  %eq.lhs.data779 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data779 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data780 = load ptr, ptr %eq.lhs.data779, align 8
   %eq.memcmp782 = call i32 @memcmp(ptr %eq.lhs.data780, ptr @str.1, i64 1)
   %eq.cmp.zero783 = icmp eq i32 %eq.memcmp782, 0
@@ -10834,7 +10935,7 @@ choice.next786:                                   ; preds = %choice.next769, %st
   br i1 %eq.len809, label %str.eq.then810, label %choice.next803
 
 str.eq.then793:                                   ; preds = %choice.next769
-  %eq.lhs.data796 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data796 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data797 = load ptr, ptr %eq.lhs.data796, align 8
   %eq.memcmp799 = call i32 @memcmp(ptr %eq.lhs.data797, ptr @str.161, i64 2)
   %eq.cmp.zero800 = icmp eq i32 %eq.memcmp799, 0
@@ -10847,7 +10948,7 @@ choice.next803:                                   ; preds = %choice.next786, %st
   br i1 %eq.len826, label %str.eq.then827, label %choice.next820
 
 str.eq.then810:                                   ; preds = %choice.next786
-  %eq.lhs.data813 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data813 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data814 = load ptr, ptr %eq.lhs.data813, align 8
   %eq.memcmp816 = call i32 @memcmp(ptr %eq.lhs.data814, ptr @str.163, i64 1)
   %eq.cmp.zero817 = icmp eq i32 %eq.memcmp816, 0
@@ -10860,7 +10961,7 @@ choice.next820:                                   ; preds = %choice.next803, %st
   br i1 %eq.len843, label %str.eq.then844, label %choice.next837
 
 str.eq.then827:                                   ; preds = %choice.next803
-  %eq.lhs.data830 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data830 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data831 = load ptr, ptr %eq.lhs.data830, align 8
   %eq.memcmp833 = call i32 @memcmp(ptr %eq.lhs.data831, ptr @str.165, i64 2)
   %eq.cmp.zero834 = icmp eq i32 %eq.memcmp833, 0
@@ -10873,7 +10974,7 @@ choice.next837:                                   ; preds = %choice.next820, %st
   br i1 %eq.len860, label %str.eq.then861, label %choice.next854
 
 str.eq.then844:                                   ; preds = %choice.next820
-  %eq.lhs.data847 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data847 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data848 = load ptr, ptr %eq.lhs.data847, align 8
   %eq.memcmp850 = call i32 @memcmp(ptr %eq.lhs.data848, ptr @str.167, i64 2)
   %eq.cmp.zero851 = icmp eq i32 %eq.memcmp850, 0
@@ -10886,7 +10987,7 @@ choice.next854:                                   ; preds = %choice.next837, %st
   br i1 %eq.len877, label %str.eq.then878, label %choice.next871
 
 str.eq.then861:                                   ; preds = %choice.next837
-  %eq.lhs.data864 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data864 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data865 = load ptr, ptr %eq.lhs.data864, align 8
   %eq.memcmp867 = call i32 @memcmp(ptr %eq.lhs.data865, ptr @str.169, i64 1)
   %eq.cmp.zero868 = icmp eq i32 %eq.memcmp867, 0
@@ -10899,7 +11000,7 @@ choice.next871:                                   ; preds = %choice.next854, %st
   br i1 %eq.len894, label %str.eq.then895, label %choice.next888
 
 str.eq.then878:                                   ; preds = %choice.next854
-  %eq.lhs.data881 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data881 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data882 = load ptr, ptr %eq.lhs.data881, align 8
   %eq.memcmp884 = call i32 @memcmp(ptr %eq.lhs.data882, ptr @str.171, i64 2)
   %eq.cmp.zero885 = icmp eq i32 %eq.memcmp884, 0
@@ -10909,106 +11010,94 @@ choice.next888:                                   ; preds = %choice.next871, %st
   %eq.lhs.len907 = load i64, ptr %0, align 8
   %eq.lhs.len908 = and i64 %eq.lhs.len907, 281474976710655
   %eq.len911 = icmp eq i64 %eq.lhs.len908, 3
-  br i1 %eq.len911, label %str.eq.then912, label %str.eq.merge914
+  br i1 %eq.len911, label %str.eq.then912, label %case.next921
 
 str.eq.then895:                                   ; preds = %choice.next871
-  %eq.lhs.data898 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data898 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data899 = load ptr, ptr %eq.lhs.data898, align 8
   %eq.memcmp901 = call i32 @memcmp(ptr %eq.lhs.data899, ptr @str.173, i64 3)
   %eq.cmp.zero902 = icmp eq i32 %eq.memcmp901, 0
   br i1 %eq.cmp.zero902, label %choice.exit, label %choice.next888
 
-choice.next905:                                   ; preds = %str.eq.merge929
-  %eq.lhs.len940 = load i64, ptr %0, align 8
-  %eq.lhs.len941 = and i64 %eq.lhs.len940, 281474976710655
-  %eq.len944 = icmp eq i64 %eq.lhs.len941, 3
-  br i1 %eq.len944, label %str.eq.then945, label %str.eq.merge947
+choice.next905:                                   ; preds = %case.next921, %str.eq.then929
+  %eq.lhs.len942 = load i64, ptr %0, align 8
+  %eq.lhs.len943 = and i64 %eq.lhs.len942, 281474976710655
+  %eq.len946 = icmp eq i64 %eq.lhs.len943, 3
+  br i1 %eq.len946, label %str.eq.then947, label %case.next956
 
 str.eq.then912:                                   ; preds = %choice.next888
-  %eq.lhs.data915 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data915 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data916 = load ptr, ptr %eq.lhs.data915, align 8
   %eq.memcmp918 = call i32 @memcmp(ptr %eq.lhs.data916, ptr @str.175, i64 3)
   %eq.cmp.zero919 = icmp eq i32 %eq.memcmp918, 0
-  br label %str.eq.merge914
+  br i1 %eq.cmp.zero919, label %choice.exit, label %case.next921
 
-str.eq.merge914:                                  ; preds = %choice.next888, %str.eq.then912
-  %str.eq.result920 = phi i1 [ %eq.cmp.zero919, %str.eq.then912 ], [ false, %choice.next888 ]
-  %eq.lhs.len922 = load i64, ptr %0, align 8
-  %eq.lhs.len923 = and i64 %eq.lhs.len922, 281474976710655
-  %eq.len926 = icmp eq i64 %eq.lhs.len923, 3
-  br i1 %eq.len926, label %str.eq.then927, label %str.eq.merge929
+case.next921:                                     ; preds = %choice.next888, %str.eq.then912
+  %eq.lhs.len924 = load i64, ptr %0, align 8
+  %eq.lhs.len925 = and i64 %eq.lhs.len924, 281474976710655
+  %eq.len928 = icmp eq i64 %eq.lhs.len925, 3
+  br i1 %eq.len928, label %str.eq.then929, label %choice.next905
 
-str.eq.then927:                                   ; preds = %str.eq.merge914
-  %eq.lhs.data930 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
-  %eq.lhs.data931 = load ptr, ptr %eq.lhs.data930, align 8
-  %eq.memcmp933 = call i32 @memcmp(ptr %eq.lhs.data931, ptr @str.176, i64 3)
-  %eq.cmp.zero934 = icmp eq i32 %eq.memcmp933, 0
-  br label %str.eq.merge929
+str.eq.then929:                                   ; preds = %case.next921
+  %eq.lhs.data932 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data933 = load ptr, ptr %eq.lhs.data932, align 8
+  %eq.memcmp935 = call i32 @memcmp(ptr %eq.lhs.data933, ptr @str.176, i64 3)
+  %eq.cmp.zero936 = icmp eq i32 %eq.memcmp935, 0
+  br i1 %eq.cmp.zero936, label %choice.exit, label %choice.next905
 
-str.eq.merge929:                                  ; preds = %str.eq.merge914, %str.eq.then927
-  %str.eq.result935 = phi i1 [ %eq.cmp.zero934, %str.eq.then927 ], [ false, %str.eq.merge914 ]
-  %case.or936 = or i1 %str.eq.result920, %str.eq.result935
-  br i1 %case.or936, label %choice.exit, label %choice.next905
+str.eq.then947:                                   ; preds = %choice.next905
+  %eq.lhs.data950 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data951 = load ptr, ptr %eq.lhs.data950, align 8
+  %eq.memcmp953 = call i32 @memcmp(ptr %eq.lhs.data951, ptr @str.178, i64 3)
+  %eq.cmp.zero954 = icmp eq i32 %eq.memcmp953, 0
+  br i1 %eq.cmp.zero954, label %case.done957, label %case.next956
 
-str.eq.then945:                                   ; preds = %choice.next905
-  %eq.lhs.data948 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
-  %eq.lhs.data949 = load ptr, ptr %eq.lhs.data948, align 8
-  %eq.memcmp951 = call i32 @memcmp(ptr %eq.lhs.data949, ptr @str.178, i64 3)
-  %eq.cmp.zero952 = icmp eq i32 %eq.memcmp951, 0
-  br label %str.eq.merge947
+case.next956:                                     ; preds = %choice.next905, %str.eq.then947
+  %eq.lhs.len959 = load i64, ptr %0, align 8
+  %eq.lhs.len960 = and i64 %eq.lhs.len959, 281474976710655
+  %eq.len963 = icmp eq i64 %eq.lhs.len960, 3
+  br i1 %eq.len963, label %str.eq.then964, label %case.next973
 
-str.eq.merge947:                                  ; preds = %choice.next905, %str.eq.then945
-  %str.eq.result953 = phi i1 [ %eq.cmp.zero952, %str.eq.then945 ], [ false, %choice.next905 ]
-  %eq.lhs.len955 = load i64, ptr %0, align 8
-  %eq.lhs.len956 = and i64 %eq.lhs.len955, 281474976710655
-  %eq.len959 = icmp eq i64 %eq.lhs.len956, 3
-  br i1 %eq.len959, label %str.eq.then960, label %str.eq.merge962
-
-str.eq.then960:                                   ; preds = %str.eq.merge947
-  %eq.lhs.data963 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
-  %eq.lhs.data964 = load ptr, ptr %eq.lhs.data963, align 8
-  %eq.memcmp966 = call i32 @memcmp(ptr %eq.lhs.data964, ptr @str.179, i64 3)
-  %eq.cmp.zero967 = icmp eq i32 %eq.memcmp966, 0
-  br label %str.eq.merge962
-
-str.eq.merge962:                                  ; preds = %str.eq.merge947, %str.eq.then960
-  %str.eq.result968 = phi i1 [ %eq.cmp.zero967, %str.eq.then960 ], [ false, %str.eq.merge947 ]
-  %case.or969 = or i1 %str.eq.result953, %str.eq.result968
-  %eq.lhs.len971 = load i64, ptr %0, align 8
-  %eq.lhs.len972 = and i64 %eq.lhs.len971, 281474976710655
-  %eq.len975 = icmp eq i64 %eq.lhs.len972, 3
-  br i1 %eq.len975, label %str.eq.then976, label %str.eq.merge978
-
-str.eq.then976:                                   ; preds = %str.eq.merge962
-  %eq.lhs.data979 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
-  %eq.lhs.data980 = load ptr, ptr %eq.lhs.data979, align 8
-  %eq.memcmp982 = call i32 @memcmp(ptr %eq.lhs.data980, ptr @str.180, i64 3)
-  %eq.cmp.zero983 = icmp eq i32 %eq.memcmp982, 0
-  br label %str.eq.merge978
-
-str.eq.merge978:                                  ; preds = %str.eq.merge962, %str.eq.then976
-  %str.eq.result984 = phi i1 [ %eq.cmp.zero983, %str.eq.then976 ], [ false, %str.eq.merge962 ]
-  %case.or985 = or i1 %case.or969, %str.eq.result984
-  %eq.lhs.len987 = load i64, ptr %0, align 8
-  %eq.lhs.len988 = and i64 %eq.lhs.len987, 281474976710655
-  %eq.len991 = icmp eq i64 %eq.lhs.len988, 3
-  br i1 %eq.len991, label %str.eq.then992, label %str.eq.merge994
-
-str.eq.then992:                                   ; preds = %str.eq.merge978
-  %eq.lhs.data995 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
-  %eq.lhs.data996 = load ptr, ptr %eq.lhs.data995, align 8
-  %eq.memcmp998 = call i32 @memcmp(ptr %eq.lhs.data996, ptr @str.181, i64 3)
-  %eq.cmp.zero999 = icmp eq i32 %eq.memcmp998, 0
-  br label %str.eq.merge994
-
-str.eq.merge994:                                  ; preds = %str.eq.merge978, %str.eq.then992
-  %str.eq.result1000 = phi i1 [ %eq.cmp.zero999, %str.eq.then992 ], [ false, %str.eq.merge978 ]
-  %case.or1001 = or i1 %case.or985, %str.eq.result1000
-  %spec.select = select i1 %case.or1001, ptr @str.182.struct, ptr @str.0.struct
+case.done957:                                     ; preds = %str.eq.then998, %case.next990, %str.eq.then981, %str.eq.then964, %str.eq.then947
+  %case.or1009 = phi i1 [ true, %str.eq.then947 ], [ true, %str.eq.then964 ], [ true, %str.eq.then981 ], [ %eq.cmp.zero1005, %str.eq.then998 ], [ false, %case.next990 ]
+  %spec.select = select i1 %case.or1009, ptr @str.182.struct, ptr @str.0.struct
   br label %choice.exit
+
+str.eq.then964:                                   ; preds = %case.next956
+  %eq.lhs.data967 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data968 = load ptr, ptr %eq.lhs.data967, align 8
+  %eq.memcmp970 = call i32 @memcmp(ptr %eq.lhs.data968, ptr @str.179, i64 3)
+  %eq.cmp.zero971 = icmp eq i32 %eq.memcmp970, 0
+  br i1 %eq.cmp.zero971, label %case.done957, label %case.next973
+
+case.next973:                                     ; preds = %case.next956, %str.eq.then964
+  %eq.lhs.len976 = load i64, ptr %0, align 8
+  %eq.lhs.len977 = and i64 %eq.lhs.len976, 281474976710655
+  %eq.len980 = icmp eq i64 %eq.lhs.len977, 3
+  br i1 %eq.len980, label %str.eq.then981, label %case.next990
+
+str.eq.then981:                                   ; preds = %case.next973
+  %eq.lhs.data984 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data985 = load ptr, ptr %eq.lhs.data984, align 8
+  %eq.memcmp987 = call i32 @memcmp(ptr %eq.lhs.data985, ptr @str.180, i64 3)
+  %eq.cmp.zero988 = icmp eq i32 %eq.memcmp987, 0
+  br i1 %eq.cmp.zero988, label %case.done957, label %case.next990
+
+case.next990:                                     ; preds = %case.next973, %str.eq.then981
+  %eq.lhs.len993 = load i64, ptr %0, align 8
+  %eq.lhs.len994 = and i64 %eq.lhs.len993, 281474976710655
+  %eq.len997 = icmp eq i64 %eq.lhs.len994, 3
+  br i1 %eq.len997, label %str.eq.then998, label %case.done957
+
+str.eq.then998:                                   ; preds = %case.next990
+  %eq.lhs.data1001 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data1002 = load ptr, ptr %eq.lhs.data1001, align 8
+  %eq.memcmp1004 = call i32 @memcmp(ptr %eq.lhs.data1002, ptr @str.181, i64 3)
+  %eq.cmp.zero1005 = icmp eq i32 %eq.memcmp1004, 0
+  br label %case.done957
 }
 
-define { i64, ptr } @"lsp::builtin_hover_doc"(ptr %0) #3 {
+define { i64, ptr } @"lsp::builtin_hover_doc"(ptr %0) #0 {
 entry:
   %eq.lhs.len1 = load i64, ptr %0, align 8
   %eq.lhs.len2 = and i64 %eq.lhs.len1, 281474976710655
@@ -11027,7 +11116,7 @@ choice.next:                                      ; preds = %entry, %str.eq.then
   br i1 %eq.len12, label %str.eq.then13, label %choice.next6
 
 str.eq.then:                                      ; preds = %entry
-  %eq.lhs.data = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data4 = load ptr, ptr %eq.lhs.data, align 8
   %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data4, ptr @str.17, i64 3)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
@@ -11040,7 +11129,7 @@ choice.next6:                                     ; preds = %choice.next, %str.e
   br i1 %eq.len29, label %str.eq.then30, label %choice.next23
 
 str.eq.then13:                                    ; preds = %choice.next
-  %eq.lhs.data16 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data16 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data17 = load ptr, ptr %eq.lhs.data16, align 8
   %eq.memcmp19 = call i32 @memcmp(ptr %eq.lhs.data17, ptr @str.26, i64 5)
   %eq.cmp.zero20 = icmp eq i32 %eq.memcmp19, 0
@@ -11053,7 +11142,7 @@ choice.next23:                                    ; preds = %choice.next6, %str.
   br i1 %eq.len46, label %str.eq.then47, label %choice.next40
 
 str.eq.then30:                                    ; preds = %choice.next6
-  %eq.lhs.data33 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data33 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data34 = load ptr, ptr %eq.lhs.data33, align 8
   %eq.memcmp36 = call i32 @memcmp(ptr %eq.lhs.data34, ptr @str.28, i64 6)
   %eq.cmp.zero37 = icmp eq i32 %eq.memcmp36, 0
@@ -11066,7 +11155,7 @@ choice.next40:                                    ; preds = %choice.next23, %str
   br i1 %eq.len63, label %str.eq.then64, label %choice.next57
 
 str.eq.then47:                                    ; preds = %choice.next23
-  %eq.lhs.data50 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data50 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data51 = load ptr, ptr %eq.lhs.data50, align 8
   %eq.memcmp53 = call i32 @memcmp(ptr %eq.lhs.data51, ptr @str.29, i64 4)
   %eq.cmp.zero54 = icmp eq i32 %eq.memcmp53, 0
@@ -11079,7 +11168,7 @@ choice.next57:                                    ; preds = %choice.next40, %str
   br i1 %eq.len80, label %str.eq.then81, label %choice.next74
 
 str.eq.then64:                                    ; preds = %choice.next40
-  %eq.lhs.data67 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data67 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data68 = load ptr, ptr %eq.lhs.data67, align 8
   %eq.memcmp70 = call i32 @memcmp(ptr %eq.lhs.data68, ptr @str.33, i64 7)
   %eq.cmp.zero71 = icmp eq i32 %eq.memcmp70, 0
@@ -11092,7 +11181,7 @@ choice.next74:                                    ; preds = %choice.next57, %str
   br i1 %eq.len97, label %str.eq.then98, label %choice.next91
 
 str.eq.then81:                                    ; preds = %choice.next57
-  %eq.lhs.data84 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data84 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data85 = load ptr, ptr %eq.lhs.data84, align 8
   %eq.memcmp87 = call i32 @memcmp(ptr %eq.lhs.data85, ptr @str.31, i64 4)
   %eq.cmp.zero88 = icmp eq i32 %eq.memcmp87, 0
@@ -11105,7 +11194,7 @@ choice.next91:                                    ; preds = %choice.next74, %str
   br i1 %eq.len114, label %str.eq.then115, label %choice.next108
 
 str.eq.then98:                                    ; preds = %choice.next74
-  %eq.lhs.data101 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data101 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data102 = load ptr, ptr %eq.lhs.data101, align 8
   %eq.memcmp104 = call i32 @memcmp(ptr %eq.lhs.data102, ptr @str.34, i64 5)
   %eq.cmp.zero105 = icmp eq i32 %eq.memcmp104, 0
@@ -11118,7 +11207,7 @@ choice.next108:                                   ; preds = %choice.next91, %str
   br i1 %eq.len131, label %str.eq.then132, label %choice.next125
 
 str.eq.then115:                                   ; preds = %choice.next91
-  %eq.lhs.data118 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data118 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data119 = load ptr, ptr %eq.lhs.data118, align 8
   %eq.memcmp121 = call i32 @memcmp(ptr %eq.lhs.data119, ptr @str.35, i64 4)
   %eq.cmp.zero122 = icmp eq i32 %eq.memcmp121, 0
@@ -11131,7 +11220,7 @@ choice.next125:                                   ; preds = %choice.next108, %st
   br i1 %eq.len148, label %str.eq.then149, label %choice.next142
 
 str.eq.then132:                                   ; preds = %choice.next108
-  %eq.lhs.data135 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data135 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data136 = load ptr, ptr %eq.lhs.data135, align 8
   %eq.memcmp138 = call i32 @memcmp(ptr %eq.lhs.data136, ptr @str.191, i64 4)
   %eq.cmp.zero139 = icmp eq i32 %eq.memcmp138, 0
@@ -11144,7 +11233,7 @@ choice.next142:                                   ; preds = %choice.next125, %st
   br i1 %eq.len165, label %str.eq.then166, label %choice.next159
 
 str.eq.then149:                                   ; preds = %choice.next125
-  %eq.lhs.data152 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data152 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data153 = load ptr, ptr %eq.lhs.data152, align 8
   %eq.memcmp155 = call i32 @memcmp(ptr %eq.lhs.data153, ptr @str.193, i64 5)
   %eq.cmp.zero156 = icmp eq i32 %eq.memcmp155, 0
@@ -11157,7 +11246,7 @@ choice.next159:                                   ; preds = %choice.next142, %st
   br i1 %eq.len182, label %str.eq.then183, label %choice.next176
 
 str.eq.then166:                                   ; preds = %choice.next142
-  %eq.lhs.data169 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data169 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data170 = load ptr, ptr %eq.lhs.data169, align 8
   %eq.memcmp172 = call i32 @memcmp(ptr %eq.lhs.data170, ptr @str.195, i64 8)
   %eq.cmp.zero173 = icmp eq i32 %eq.memcmp172, 0
@@ -11170,7 +11259,7 @@ choice.next176:                                   ; preds = %choice.next159, %st
   br i1 %eq.len199, label %str.eq.then200, label %choice.next193
 
 str.eq.then183:                                   ; preds = %choice.next159
-  %eq.lhs.data186 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data186 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data187 = load ptr, ptr %eq.lhs.data186, align 8
   %eq.memcmp189 = call i32 @memcmp(ptr %eq.lhs.data187, ptr @str.197, i64 7)
   %eq.cmp.zero190 = icmp eq i32 %eq.memcmp189, 0
@@ -11183,7 +11272,7 @@ choice.next193:                                   ; preds = %choice.next176, %st
   br i1 %eq.len216, label %str.eq.then217, label %choice.next210
 
 str.eq.then200:                                   ; preds = %choice.next176
-  %eq.lhs.data203 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data203 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data204 = load ptr, ptr %eq.lhs.data203, align 8
   %eq.memcmp206 = call i32 @memcmp(ptr %eq.lhs.data204, ptr @str.199, i64 8)
   %eq.cmp.zero207 = icmp eq i32 %eq.memcmp206, 0
@@ -11196,7 +11285,7 @@ choice.next210:                                   ; preds = %choice.next193, %st
   br i1 %eq.len233, label %str.eq.then234, label %choice.next227
 
 str.eq.then217:                                   ; preds = %choice.next193
-  %eq.lhs.data220 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data220 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data221 = load ptr, ptr %eq.lhs.data220, align 8
   %eq.memcmp223 = call i32 @memcmp(ptr %eq.lhs.data221, ptr @str.201, i64 7)
   %eq.cmp.zero224 = icmp eq i32 %eq.memcmp223, 0
@@ -11209,7 +11298,7 @@ choice.next227:                                   ; preds = %choice.next210, %st
   br i1 %eq.len250, label %str.eq.then251, label %choice.next244
 
 str.eq.then234:                                   ; preds = %choice.next210
-  %eq.lhs.data237 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data237 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data238 = load ptr, ptr %eq.lhs.data237, align 8
   %eq.memcmp240 = call i32 @memcmp(ptr %eq.lhs.data238, ptr @str.203, i64 6)
   %eq.cmp.zero241 = icmp eq i32 %eq.memcmp240, 0
@@ -11222,7 +11311,7 @@ choice.next244:                                   ; preds = %choice.next227, %st
   br i1 %eq.len267, label %str.eq.then268, label %choice.next261
 
 str.eq.then251:                                   ; preds = %choice.next227
-  %eq.lhs.data254 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data254 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data255 = load ptr, ptr %eq.lhs.data254, align 8
   %eq.memcmp257 = call i32 @memcmp(ptr %eq.lhs.data255, ptr @str.205, i64 6)
   %eq.cmp.zero258 = icmp eq i32 %eq.memcmp257, 0
@@ -11235,7 +11324,7 @@ choice.next261:                                   ; preds = %choice.next244, %st
   br i1 %eq.len284, label %str.eq.then285, label %choice.next278
 
 str.eq.then268:                                   ; preds = %choice.next244
-  %eq.lhs.data271 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data271 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data272 = load ptr, ptr %eq.lhs.data271, align 8
   %eq.memcmp274 = call i32 @memcmp(ptr %eq.lhs.data272, ptr @str.207, i64 7)
   %eq.cmp.zero275 = icmp eq i32 %eq.memcmp274, 0
@@ -11248,7 +11337,7 @@ choice.next278:                                   ; preds = %choice.next261, %st
   br i1 %eq.len301, label %str.eq.then302, label %choice.next295
 
 str.eq.then285:                                   ; preds = %choice.next261
-  %eq.lhs.data288 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data288 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data289 = load ptr, ptr %eq.lhs.data288, align 8
   %eq.memcmp291 = call i32 @memcmp(ptr %eq.lhs.data289, ptr @str.209, i64 6)
   %eq.cmp.zero292 = icmp eq i32 %eq.memcmp291, 0
@@ -11261,7 +11350,7 @@ choice.next295:                                   ; preds = %choice.next278, %st
   br i1 %eq.len318, label %str.eq.then319, label %choice.next312
 
 str.eq.then302:                                   ; preds = %choice.next278
-  %eq.lhs.data305 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data305 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data306 = load ptr, ptr %eq.lhs.data305, align 8
   %eq.memcmp308 = call i32 @memcmp(ptr %eq.lhs.data306, ptr @str.211, i64 3)
   %eq.cmp.zero309 = icmp eq i32 %eq.memcmp308, 0
@@ -11274,7 +11363,7 @@ choice.next312:                                   ; preds = %choice.next295, %st
   br i1 %eq.len335, label %str.eq.then336, label %choice.next329
 
 str.eq.then319:                                   ; preds = %choice.next295
-  %eq.lhs.data322 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data322 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data323 = load ptr, ptr %eq.lhs.data322, align 8
   %eq.memcmp325 = call i32 @memcmp(ptr %eq.lhs.data323, ptr @str.213, i64 5)
   %eq.cmp.zero326 = icmp eq i32 %eq.memcmp325, 0
@@ -11287,7 +11376,7 @@ choice.next329:                                   ; preds = %choice.next312, %st
   br i1 %eq.len352, label %str.eq.then353, label %choice.next346
 
 str.eq.then336:                                   ; preds = %choice.next312
-  %eq.lhs.data339 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data339 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data340 = load ptr, ptr %eq.lhs.data339, align 8
   %eq.memcmp342 = call i32 @memcmp(ptr %eq.lhs.data340, ptr @str.215, i64 7)
   %eq.cmp.zero343 = icmp eq i32 %eq.memcmp342, 0
@@ -11300,7 +11389,7 @@ choice.next346:                                   ; preds = %choice.next329, %st
   br i1 %eq.len369, label %str.eq.then370, label %choice.next363
 
 str.eq.then353:                                   ; preds = %choice.next329
-  %eq.lhs.data356 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data356 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data357 = load ptr, ptr %eq.lhs.data356, align 8
   %eq.memcmp359 = call i32 @memcmp(ptr %eq.lhs.data357, ptr @str.217, i64 5)
   %eq.cmp.zero360 = icmp eq i32 %eq.memcmp359, 0
@@ -11313,7 +11402,7 @@ choice.next363:                                   ; preds = %choice.next346, %st
   br i1 %eq.len386, label %str.eq.then387, label %choice.next380
 
 str.eq.then370:                                   ; preds = %choice.next346
-  %eq.lhs.data373 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data373 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data374 = load ptr, ptr %eq.lhs.data373, align 8
   %eq.memcmp376 = call i32 @memcmp(ptr %eq.lhs.data374, ptr @str.219, i64 6)
   %eq.cmp.zero377 = icmp eq i32 %eq.memcmp376, 0
@@ -11326,7 +11415,7 @@ choice.next380:                                   ; preds = %choice.next363, %st
   br i1 %eq.len403, label %str.eq.then404, label %choice.next397
 
 str.eq.then387:                                   ; preds = %choice.next363
-  %eq.lhs.data390 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data390 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data391 = load ptr, ptr %eq.lhs.data390, align 8
   %eq.memcmp393 = call i32 @memcmp(ptr %eq.lhs.data391, ptr @str.221, i64 5)
   %eq.cmp.zero394 = icmp eq i32 %eq.memcmp393, 0
@@ -11339,7 +11428,7 @@ choice.next397:                                   ; preds = %choice.next380, %st
   br i1 %eq.len420, label %str.eq.then421, label %choice.next414
 
 str.eq.then404:                                   ; preds = %choice.next380
-  %eq.lhs.data407 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data407 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data408 = load ptr, ptr %eq.lhs.data407, align 8
   %eq.memcmp410 = call i32 @memcmp(ptr %eq.lhs.data408, ptr @str.223, i64 5)
   %eq.cmp.zero411 = icmp eq i32 %eq.memcmp410, 0
@@ -11352,7 +11441,7 @@ choice.next414:                                   ; preds = %choice.next397, %st
   br i1 %eq.len437, label %str.eq.then438, label %choice.next431
 
 str.eq.then421:                                   ; preds = %choice.next397
-  %eq.lhs.data424 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data424 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data425 = load ptr, ptr %eq.lhs.data424, align 8
   %eq.memcmp427 = call i32 @memcmp(ptr %eq.lhs.data425, ptr @str.225, i64 6)
   %eq.cmp.zero428 = icmp eq i32 %eq.memcmp427, 0
@@ -11365,7 +11454,7 @@ choice.next431:                                   ; preds = %choice.next414, %st
   br i1 %eq.len454, label %str.eq.then455, label %choice.next448
 
 str.eq.then438:                                   ; preds = %choice.next414
-  %eq.lhs.data441 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data441 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data442 = load ptr, ptr %eq.lhs.data441, align 8
   %eq.memcmp444 = call i32 @memcmp(ptr %eq.lhs.data442, ptr @str.227, i64 11)
   %eq.cmp.zero445 = icmp eq i32 %eq.memcmp444, 0
@@ -11378,14 +11467,14 @@ choice.next448:                                   ; preds = %choice.next431, %st
   br i1 %eq.len471, label %str.eq.then472, label %str.eq.merge474
 
 str.eq.then455:                                   ; preds = %choice.next431
-  %eq.lhs.data458 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data458 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data459 = load ptr, ptr %eq.lhs.data458, align 8
   %eq.memcmp461 = call i32 @memcmp(ptr %eq.lhs.data459, ptr @str.229, i64 8)
   %eq.cmp.zero462 = icmp eq i32 %eq.memcmp461, 0
   br i1 %eq.cmp.zero462, label %choice.exit, label %choice.next448
 
 str.eq.then472:                                   ; preds = %choice.next448
-  %eq.lhs.data475 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %eq.lhs.data475 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %eq.lhs.data476 = load ptr, ptr %eq.lhs.data475, align 8
   %eq.memcmp478 = call i32 @memcmp(ptr %eq.lhs.data476, ptr @str.231, i64 7)
   %eq.cmp.zero479 = icmp eq i32 %eq.memcmp478, 0
@@ -11397,7 +11486,7 @@ str.eq.merge474:                                  ; preds = %choice.next448, %st
   br label %choice.exit
 }
 
-define ptr @"lsp::find_imported_symbol"(ptr %0, ptr %1, ptr %2) #3 {
+define ptr @"lsp::find_imported_symbol"(ptr %0, ptr %1, ptr %2) #0 {
 entry:
   %call.res = call { i64, ptr } @"path::parent"(ptr %0)
   %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
@@ -11413,7 +11502,7 @@ entry:
   br i1 %tag.fast.ok, label %str_ok, label %tag.slow_check
 
 str_ok:                                           ; preds = %tag.slow_check, %entry
-  %concat.lhs5 = getelementptr inbounds { i64, ptr }, ptr %1, i32 0, i32 1
+  %concat.lhs5 = getelementptr inbounds nuw { i64, ptr }, ptr %1, i32 0, i32 1
   %concat.lhs6 = load ptr, ptr %concat.lhs5, align 8
   %concat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %concat.lhs4, i64 4)
   %sum = extractvalue { i64, i1 } %concat.sum.len, 0
@@ -11432,7 +11521,7 @@ str_ok:                                           ; preds = %tag.slow_check, %en
   %str.tag.shift = shl i64 %str.tag.gen, 48
   %str.tagged.len = or i64 %sum, %str.tag.shift
   store i64 %str.tagged.len, ptr %concat.str, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   %call.res17 = call { i64, ptr } @"path::join"(ptr %ret.ub.alloc, ptr %concat.str)
   %arena.cur18 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -11461,7 +11550,7 @@ tag.slow_check29:                                 ; preds = %str_ok
   br label %str_ok24
 
 str.eq.then:                                      ; preds = %str_ok24
-  %eq.lhs.data = getelementptr inbounds { i64, ptr }, ptr %var.load20, i32 0, i32 1
+  %eq.lhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %var.load20, i32 0, i32 1
   %eq.lhs.data31 = load ptr, ptr %eq.lhs.data, align 8
   %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data31, ptr @str.0, i64 0)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
@@ -11486,7 +11575,7 @@ choice.then:                                      ; preds = %str.eq.merge
 choice.exit:                                      ; preds = %str.eq.merge, %str_ok38
   %choice.res = phi ptr [ %ret.ub.alloc74, %str_ok38 ], [ @str.0.struct, %str.eq.merge ]
   %call.res76 = call i1 @"lsp::has_override"(ptr %ret.ub.alloc19)
-  br i1 %call.res76, label %choice.exit81, label %or.970.else
+  br i1 %call.res76, label %choice.exit81, label %or.998.else
 
 str_ok38:                                         ; preds = %tag.slow_check43, %choice.then
   %concat.lhs45 = load ptr, ptr %concat.lhs5, align 8
@@ -11507,7 +11596,7 @@ str_ok38:                                         ; preds = %tag.slow_check43, %
   %str.tag.shift69 = shl i64 %str.tag.gen68, 48
   %str.tagged.len70 = or i64 %sum50, %str.tag.shift69
   store i64 %str.tagged.len70, ptr %concat.str66, align 8
-  %str.build.data.gep71 = getelementptr inbounds { i64, ptr }, ptr %concat.str66, i32 0, i32 1
+  %str.build.data.gep71 = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str66, i32 0, i32 1
   store ptr %concat.buf62, ptr %str.build.data.gep71, align 8
   %call.res72 = call { i64, ptr } @"path::join"(ptr %var.load32, ptr %concat.str66)
   %arena.cur73 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -11519,11 +11608,11 @@ tag.slow_check43:                                 ; preds = %choice.then
   call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag37)
   br label %str_ok38
 
-or.970.else:                                      ; preds = %choice.exit
+or.998.else:                                      ; preds = %choice.exit
   %call.res78 = call i1 @"fs::is_file"(ptr %ret.ub.alloc19)
   br i1 %call.res78, label %choice.exit81, label %choice.else80
 
-choice.else80:                                    ; preds = %or.970.else
+choice.else80:                                    ; preds = %or.998.else
   %eq.lhs.len85 = load i64, ptr %choice.res, align 8
   %eq.lhs.len86 = and i64 %eq.lhs.len85, 281474976710655
   %str.tag87 = lshr i64 %eq.lhs.len85, 48
@@ -11533,8 +11622,8 @@ choice.else80:                                    ; preds = %or.970.else
   %tag.fast.ok92 = or i1 %tag.immortal89, %tag.current91
   br i1 %tag.fast.ok92, label %str_ok88, label %tag.slow_check93
 
-choice.exit81:                                    ; preds = %choice.exit, %or.970.else, %and.971.exit
-  %choice.res116 = phi ptr [ %choice.res.str.0.struct, %and.971.exit ], [ %ret.ub.alloc19, %or.970.else ], [ %ret.ub.alloc19, %choice.exit ]
+choice.exit81:                                    ; preds = %choice.exit, %or.998.else, %and.999.exit
+  %choice.res116 = phi ptr [ %choice.res.str.0.struct, %and.999.exit ], [ %ret.ub.alloc19, %or.998.else ], [ %ret.ub.alloc19, %choice.exit ]
   %eq.lhs.len119 = load i64, ptr %choice.res116, align 8
   %eq.lhs.len120 = and i64 %eq.lhs.len119, 281474976710655
   %str.tag121 = lshr i64 %eq.lhs.len119, 48
@@ -11553,7 +11642,7 @@ tag.slow_check93:                                 ; preds = %choice.else80
   br label %str_ok88
 
 str.eq.then97:                                    ; preds = %str_ok88
-  %eq.lhs.data100 = getelementptr inbounds { i64, ptr }, ptr %choice.res, i32 0, i32 1
+  %eq.lhs.data100 = getelementptr inbounds nuw { i64, ptr }, ptr %choice.res, i32 0, i32 1
   %eq.lhs.data101 = load ptr, ptr %eq.lhs.data100, align 8
   %eq.memcmp103 = call i32 @memcmp(ptr %eq.lhs.data101, ptr @str.0, i64 0)
   %eq.cmp.zero104 = icmp eq i32 %eq.memcmp103, 0
@@ -11562,20 +11651,20 @@ str.eq.then97:                                    ; preds = %str_ok88
 str.eq.merge99:                                   ; preds = %str_ok88, %str.eq.then97
   %str.eq.result105 = phi i1 [ %eq.cmp.zero104, %str.eq.then97 ], [ false, %str_ok88 ]
   %str.neq106 = xor i1 %str.eq.result105, true
-  br i1 %str.neq106, label %and.971.then, label %and.971.exit
+  br i1 %str.neq106, label %and.999.then, label %and.999.exit
 
-and.971.then:                                     ; preds = %str.eq.merge99
+and.999.then:                                     ; preds = %str.eq.merge99
   %call.res108 = call i1 @"lsp::has_override"(ptr %choice.res)
-  br i1 %call.res108, label %and.971.exit, label %or.972.else
+  br i1 %call.res108, label %and.999.exit, label %or.1000.else
 
-and.971.exit:                                     ; preds = %or.972.else, %and.971.then, %str.eq.merge99
-  %and.971.phi = phi i1 [ false, %str.eq.merge99 ], [ %call.res110, %or.972.else ], [ true, %and.971.then ]
-  %choice.res.str.0.struct = select i1 %and.971.phi, ptr %choice.res, ptr @str.0.struct
+and.999.exit:                                     ; preds = %or.1000.else, %and.999.then, %str.eq.merge99
+  %and.999.phi = phi i1 [ false, %str.eq.merge99 ], [ %call.res110, %or.1000.else ], [ true, %and.999.then ]
+  %choice.res.str.0.struct = select i1 %and.999.phi, ptr %choice.res, ptr @str.0.struct
   br label %choice.exit81
 
-or.972.else:                                      ; preds = %and.971.then
+or.1000.else:                                     ; preds = %and.999.then
   %call.res110 = call i1 @"fs::is_file"(ptr %choice.res)
-  br label %and.971.exit
+  br label %and.999.exit
 
 str_ok122:                                        ; preds = %tag.slow_check127, %choice.exit81
   %eq.len130 = icmp eq i64 %eq.lhs.len120, 0
@@ -11586,14 +11675,14 @@ tag.slow_check127:                                ; preds = %choice.exit81
   br label %str_ok122
 
 str.eq.then131:                                   ; preds = %str_ok122
-  %eq.lhs.data134 = getelementptr inbounds { i64, ptr }, ptr %choice.res116, i32 0, i32 1
+  %eq.lhs.data134 = getelementptr inbounds nuw { i64, ptr }, ptr %choice.res116, i32 0, i32 1
   %eq.lhs.data135 = load ptr, ptr %eq.lhs.data134, align 8
   %eq.memcmp137 = call i32 @memcmp(ptr %eq.lhs.data135, ptr @str.0, i64 0)
   %eq.cmp.zero138 = icmp eq i32 %eq.memcmp137, 0
   br i1 %eq.cmp.zero138, label %common.ret, label %choice.exit141
 
-common.ret:                                       ; preds = %choice.then242, %loop.header.973, %choice.then174, %choice.then161, %choice.exit147, %str.eq.then131
-  %common.ret.op = phi ptr [ null, %str.eq.then131 ], [ null, %choice.exit147 ], [ null, %choice.then161 ], [ null, %choice.then174 ], [ %rec.alloc, %choice.then242 ], [ null, %loop.header.973 ]
+common.ret:                                       ; preds = %choice.then242, %loop.header.1001, %choice.then174, %choice.then161, %choice.exit147, %str.eq.then131
+  %common.ret.op = phi ptr [ null, %str.eq.then131 ], [ null, %choice.exit147 ], [ null, %choice.then161 ], [ null, %choice.then174 ], [ %rec.alloc, %choice.then242 ], [ null, %loop.header.1001 ]
   ret ptr %common.ret.op
 
 choice.exit141:                                   ; preds = %str_ok122, %str.eq.then131
@@ -11635,7 +11724,7 @@ choice.then161:                                   ; preds = %choice.exit147
   call void @"lexer::lex_set_file"(ptr %choice.res116)
   %call.res167 = call ptr @"parser::parse_init"(ptr %choice.res158)
   call void @"parser::parser_set_file"(ptr %call.res167, ptr %choice.res116)
-  %fld.gep = getelementptr inbounds { { ptr, i64, i64, i64, i64, i64, ptr, i64, ptr, i64, i1, ptr, ptr, i64, i64 }, { ptr, i64, i64, i64, i64, i1, i1, ptr }, i64, i64, i64, i64, i64, i64, i64, ptr, ptr, ptr, i1, i1, i1, i1, i1, ptr, ptr, ptr, ptr, i64, i64, i1, i1, i1, ptr, i1, ptr, ptr, ptr, ptr, i1, i1, i1 }, ptr %call.res167, i32 0, i32 16
+  %fld.gep = getelementptr inbounds nuw { { ptr, i64, i64, i64, i64, i64, ptr, i64, ptr, i64, i1, ptr, ptr, i64, i64 }, { ptr, i64, i64, i64, i64, i1, i1, ptr }, i64, i64, i64, i64, i64, i64, i64, ptr, ptr, ptr, i1, i1, i1, i1, i1, ptr, ptr, ptr, ptr, i64, i64, i1, i1, i1, ptr, i1, ptr, ptr, ptr, ptr, i1, i1, i1 }, ptr %call.res167, i32 0, i32 16
   store i1 true, ptr %fld.gep, align 1
   %call.res172 = call { i1, i64 } @"parser::parse_program"(ptr %call.res167)
   %call.res172.fca.0.extract = extractvalue { i1, i64 } %call.res172, 0
@@ -11650,7 +11739,7 @@ choice.then174:                                   ; preds = %choice.then161
   br i1 %tag.match, label %choice.case, label %common.ret
 
 choice.case:                                      ; preds = %choice.then174
-  %pay.gep = getelementptr inbounds { i64, ptr }, ptr %pay.ptr, i32 0, i32 1
+  %pay.gep = getelementptr inbounds nuw { i64, ptr }, ptr %pay.ptr, i32 0, i32 1
   %payload.ptr = load ptr, ptr %pay.gep, align 8
   %a.null = icmp eq ptr %payload.ptr, null
   br i1 %a.null, label %a.create, label %a.after
@@ -11661,17 +11750,17 @@ a.create:                                         ; preds = %choice.case
   %arena.cur184 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur184, i64 128)
   store i64 0, ptr %a.create183, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create183, i32 0, i32 1
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create183, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create183, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create183, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
   br label %a.after
 
 a.after:                                          ; preds = %a.create, %choice.case
   %var.stmts.0 = phi ptr [ %a.create183, %a.create ], [ %payload.ptr, %choice.case ]
-  %fld.gep186 = getelementptr inbounds { { ptr, i64, i64, i64, i64, i64, ptr, i64, ptr, i64, i1, ptr, ptr, i64, i64 }, { ptr, i64, i64, i64, i64, i1, i1, ptr }, i64, i64, i64, i64, i64, i64, i64, ptr, ptr, ptr, i1, i1, i1, i1, i1, ptr, ptr, ptr, ptr, i64, i64, i1, i1, i1, ptr, i1, ptr, ptr, ptr, ptr, i1, i1, i1 }, ptr %call.res167, i32 0, i32 29
+  %fld.gep186 = getelementptr inbounds nuw { { ptr, i64, i64, i64, i64, i64, ptr, i64, ptr, i64, i1, ptr, ptr, i64, i64 }, { ptr, i64, i64, i64, i64, i1, i1, ptr }, i64, i64, i64, i64, i64, i64, i64, ptr, ptr, ptr, i1, i1, i1, i1, i1, ptr, ptr, ptr, ptr, i64, i64, i1, i1, i1, ptr, i1, ptr, ptr, ptr, ptr, i1, i1, i1 }, ptr %call.res167, i32 0, i32 29
   %fld.load = load ptr, ptr %fld.gep186, align 8
-  %fld.gep188 = getelementptr inbounds { { ptr, i64, i64, i64, i64, i64, ptr, i64, ptr, i64, i1, ptr, ptr, i64, i64 }, { ptr, i64, i64, i64, i64, i1, i1, ptr }, i64, i64, i64, i64, i64, i64, i64, ptr, ptr, ptr, i1, i1, i1, i1, i1, ptr, ptr, ptr, ptr, i64, i64, i1, i1, i1, ptr, i1, ptr, ptr, ptr, ptr, i1, i1, i1 }, ptr %call.res167, i32 0, i32 30
+  %fld.gep188 = getelementptr inbounds nuw { { ptr, i64, i64, i64, i64, i64, ptr, i64, ptr, i64, i1, ptr, ptr, i64, i64 }, { ptr, i64, i64, i64, i64, i1, i1, ptr }, i64, i64, i64, i64, i64, i64, i64, ptr, ptr, ptr, i1, i1, i1, i1, i1, ptr, ptr, ptr, ptr, i64, i64, i1, i1, i1, ptr, i1, ptr, ptr, ptr, ptr, i1, i1, i1 }, ptr %call.res167, i32 0, i32 30
   %fld.load189 = load ptr, ptr %fld.gep188, align 8
   %call.res190 = call ptr @"lsp::extract_symbols"(ptr %var.stmts.0, ptr %fld.load, ptr %fld.load189)
   %a.null193 = icmp eq ptr %call.res190, null
@@ -11683,26 +11772,26 @@ a.create194:                                      ; preds = %a.after
   %arena.cur198 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf199 = call ptr @dva_arena_alloc(ptr %arena.cur198, i64 128)
   store i64 0, ptr %a.create197, align 8
-  %a.data.gep201 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create197, i32 0, i32 1
+  %a.data.gep201 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create197, i32 0, i32 1
   store ptr %a.buf199, ptr %a.data.gep201, align 8
-  %a.cap.gep202 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create197, i32 0, i32 2
+  %a.cap.gep202 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create197, i32 0, i32 2
   store i64 16, ptr %a.cap.gep202, align 8
   br label %a.after195
 
 a.after195:                                       ; preds = %a.create194, %a.after
   %var.syms.0 = phi ptr [ %a.create197, %a.create194 ], [ %call.res190, %a.after ]
   %arr.cycle.len204 = load i64, ptr %var.syms.0, align 8
-  %arr.cycle.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.syms.0, i32 0, i32 1
+  %arr.cycle.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.syms.0, i32 0, i32 1
   %arr.cycle.data205 = load ptr, ptr %arr.cycle.data, align 8
-  br label %loop.header.973
+  br label %loop.header.1001
 
-loop.header.973:                                  ; preds = %choice.exit243, %a.after195
-  %loop.idx.973.0 = phi i64 [ 0, %a.after195 ], [ %loop.next, %choice.exit243 ]
-  %loop.cond = icmp slt i64 %loop.idx.973.0, %arr.cycle.len204
-  br i1 %loop.cond, label %loop.body.973, label %common.ret
+loop.header.1001:                                 ; preds = %choice.exit243, %a.after195
+  %loop.idx.1001.0 = phi i64 [ 0, %a.after195 ], [ %loop.next, %choice.exit243 ]
+  %loop.cond = icmp slt i64 %loop.idx.1001.0, %arr.cycle.len204
+  br i1 %loop.cond, label %loop.body.1001, label %common.ret
 
-loop.body.973:                                    ; preds = %loop.header.973
-  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data205, i64 %loop.idx.973.0
+loop.body.1001:                                   ; preds = %loop.header.1001
+  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data205, i64 %loop.idx.1001.0
   %arr.elem.raw = load i64, ptr %arr.elem.gep, align 8
   %slot.i2p = inttoptr i64 %arr.elem.raw to ptr
   %fld.load209 = load ptr, ptr %slot.i2p, align 8
@@ -11715,7 +11804,7 @@ loop.body.973:                                    ; preds = %loop.header.973
   %tag.fast.ok219 = or i1 %tag.immortal216, %tag.current218
   br i1 %tag.fast.ok219, label %str_ok215, label %tag.slow_check220
 
-str_ok215:                                        ; preds = %tag.slow_check220, %loop.body.973
+str_ok215:                                        ; preds = %tag.slow_check220, %loop.body.1001
   %eq.rhs.len222 = load i64, ptr %2, align 8
   %eq.rhs.len223 = and i64 %eq.rhs.len222, 281474976710655
   %str.tag224 = lshr i64 %eq.rhs.len222, 48
@@ -11725,7 +11814,7 @@ str_ok215:                                        ; preds = %tag.slow_check220, 
   %tag.fast.ok229 = or i1 %tag.immortal226, %tag.current228
   br i1 %tag.fast.ok229, label %str_ok225, label %tag.slow_check230
 
-tag.slow_check220:                                ; preds = %loop.body.973
+tag.slow_check220:                                ; preds = %loop.body.1001
   call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag214)
   br label %str_ok215
 
@@ -11738,9 +11827,9 @@ tag.slow_check230:                                ; preds = %str_ok215
   br label %str_ok225
 
 str.eq.then232:                                   ; preds = %str_ok225
-  %eq.lhs.data235 = getelementptr inbounds { i64, ptr }, ptr %fld.load209, i32 0, i32 1
+  %eq.lhs.data235 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load209, i32 0, i32 1
   %eq.lhs.data236 = load ptr, ptr %eq.lhs.data235, align 8
-  %eq.rhs.data237 = getelementptr inbounds { i64, ptr }, ptr %2, i32 0, i32 1
+  %eq.rhs.data237 = getelementptr inbounds nuw { i64, ptr }, ptr %2, i32 0, i32 1
   %eq.rhs.data238 = load ptr, ptr %eq.rhs.data237, align 8
   %eq.memcmp239 = call i32 @memcmp(ptr %eq.lhs.data236, ptr %eq.rhs.data238, i64 %eq.lhs.len213)
   %eq.cmp.zero240 = icmp eq i32 %eq.memcmp239, 0
@@ -11750,45 +11839,45 @@ choice.then242:                                   ; preds = %str.eq.then232
   %arena.cur246 = load ptr, ptr @dva_active_arena_tls, align 8
   %rec.alloc = call ptr @dva_arena_alloc(ptr %arena.cur246, i64 ptrtoint (ptr getelementptr ({ ptr, { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 } }, ptr null, i32 1) to i64))
   store ptr %choice.res116, ptr %rec.alloc, align 8
-  %rec.fld247 = getelementptr inbounds { ptr, { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 } }, ptr %rec.alloc, i32 0, i32 1
+  %rec.fld247 = getelementptr inbounds nuw { ptr, { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 } }, ptr %rec.alloc, i32 0, i32 1
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %rec.fld247, ptr align 1 %slot.i2p, i64 ptrtoint (ptr getelementptr ({ ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr null, i32 1) to i64), i1 false)
   br label %common.ret
 
 choice.exit243:                                   ; preds = %str_ok225, %str.eq.then232
-  %loop.next = add i64 %loop.idx.973.0, 1
-  br label %loop.header.973
+  %loop.next = add i64 %loop.idx.1001.0, 1
+  br label %loop.header.1001
 }
 
-declare { i64, ptr } @"path::parent"(ptr) #3
+declare { i64, ptr } @"path::parent"(ptr) #0
 
-declare { i64, ptr } @"path::join"(ptr, ptr) #3
+declare { i64, ptr } @"path::join"(ptr, ptr) #0
 
-declare i1 @"fs::is_file"(ptr) #3
+declare i1 @"fs::is_file"(ptr) #0
 
-declare { i64, ptr } @"fs::read_to_string"(ptr) #3
+declare { i64, ptr } @"fs::read_to_string"(ptr) #0
 
-define { ptr, ptr } @"lsp::split_qualified"(ptr %0) #3 {
+define { ptr, ptr } @"lsp::split_qualified"(ptr %0) #0 {
 entry:
   %str.len.query1 = load i64, ptr %0, align 8
   %str.len.query2 = and i64 %str.len.query1, 281474976710655
-  br label %loop.header.975
+  br label %loop.header.1003
 
-loop.header.975:                                  ; preds = %choice.exit28, %entry
+loop.header.1003:                                 ; preds = %choice.exit28, %entry
   %"var.i'.0" = phi i64 [ 0, %entry ], [ %addtmp, %choice.exit28 ]
-  %loop.idx.975.0 = phi i64 [ 0, %entry ], [ %loop.next, %choice.exit28 ]
+  %loop.idx.1003.0 = phi i64 [ 0, %entry ], [ %loop.next, %choice.exit28 ]
   %addtmp = add i64 %"var.i'.0", 1
   %cmptmp = icmp sge i64 %addtmp, %str.len.query2
-  br i1 %cmptmp, label %loop.exit.975, label %choice.exit
+  br i1 %cmptmp, label %loop.exit.1003, label %choice.exit
 
-loop.exit.975:                                    ; preds = %idx_ok20, %loop.header.975
-  %"var.found'.0" = phi i64 [ -1, %loop.header.975 ], [ %"var.i'.0", %idx_ok20 ]
+loop.exit.1003:                                   ; preds = %idx_ok20, %loop.header.1003
+  %"var.found'.0" = phi i64 [ -1, %loop.header.1003 ], [ %"var.i'.0", %idx_ok20 ]
   %cmptmp33 = icmp sge i64 %"var.found'.0", 0
   br i1 %cmptmp33, label %choice.then34, label %choice.exit35
 
-choice.exit:                                      ; preds = %loop.header.975
+choice.exit:                                      ; preds = %loop.header.1003
   %s.read.len6 = load i64, ptr %0, align 8
   %s.read.len7 = and i64 %s.read.len6, 281474976710655
-  %s.read.data = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %s.read.data = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %s.read.data8 = load ptr, ptr %s.read.data, align 8
   %idx.oob = icmp uge i64 %"var.i'.0", %s.read.len7
   br i1 %idx.oob, label %idx_oob, label %idx_ok
@@ -11798,35 +11887,35 @@ idx_ok:                                           ; preds = %choice.exit
   %s.byte = load i8, ptr %s.byte.gep, align 1
   %s.byte.val = zext i8 %s.byte to i64
   %cmptmp10 = icmp eq i64 %s.byte.val, 58
-  br i1 %cmptmp10, label %and.976.then, label %choice.exit28
+  br i1 %cmptmp10, label %and.1004.then, label %choice.exit28
 
 idx_oob:                                          ; preds = %choice.exit
   call void @dva_abort_str_oob_msg()
   unreachable
 
-and.976.then:                                     ; preds = %idx_ok
+and.1004.then:                                    ; preds = %idx_ok
   %idx.oob19 = icmp uge i64 %addtmp, %s.read.len7
   br i1 %idx.oob19, label %idx_oob21, label %idx_ok20
 
-idx_ok20:                                         ; preds = %and.976.then
+idx_ok20:                                         ; preds = %and.1004.then
   %s.byte.gep23 = getelementptr i8, ptr %s.read.data8, i64 %addtmp
   %s.byte24 = load i8, ptr %s.byte.gep23, align 1
   %s.byte.val25 = zext i8 %s.byte24 to i64
   %cmptmp26 = icmp eq i64 %s.byte.val25, 58
-  br i1 %cmptmp26, label %loop.exit.975, label %choice.exit28
+  br i1 %cmptmp26, label %loop.exit.1003, label %choice.exit28
 
-idx_oob21:                                        ; preds = %and.976.then
+idx_oob21:                                        ; preds = %and.1004.then
   call void @dva_abort_str_oob_msg()
   unreachable
 
 choice.exit28:                                    ; preds = %idx_ok, %idx_ok20
-  %loop.next = add i64 %loop.idx.975.0, 1
-  br label %loop.header.975
+  %loop.next = add i64 %loop.idx.1003.0, 1
+  br label %loop.header.1003
 
-choice.then34:                                    ; preds = %loop.exit.975
+choice.then34:                                    ; preds = %loop.exit.1003
   %s.read.len38 = load i64, ptr %0, align 8
   %s.read.len39 = and i64 %s.read.len38, 281474976710655
-  %s.read.data40 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %s.read.data40 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %s.read.data41 = load ptr, ptr %s.read.data40, align 8
   %end.gt.len = icmp sgt i64 %"var.found'.0", %s.read.len39
   %final.end = select i1 %end.gt.len, i64 %s.read.len39, i64 %"var.found'.0"
@@ -11835,44 +11924,40 @@ choice.then34:                                    ; preds = %loop.exit.975
   %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
   %str.view = call ptr @dva_arena_alloc(ptr %arena.cur, i64 16)
   store i64 %view.len, ptr %str.view, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %str.view, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %str.view, i32 0, i32 1
   store ptr %s.read.data41, ptr %str.build.data.gep, align 8
   %s.read.len45 = load i64, ptr %0, align 8
   %s.read.len46 = and i64 %s.read.len45, 281474976710655
   %s.read.data48 = load ptr, ptr %s.read.data40, align 8
-  %addtmp50 = add nuw i64 %"var.found'.0", 2
-  %start.is_neg = icmp slt i64 %addtmp50, 0
-  %rel.start52 = add nuw i64 %s.read.len46, %addtmp50
-  %norm.start53 = select i1 %start.is_neg, i64 %rel.start52, i64 %addtmp50
-  %start.lt.054 = icmp slt i64 %norm.start53, 0
-  %c.start.055 = select i1 %start.lt.054, i64 0, i64 %norm.start53
+  %addtmp50 = add nuw nsw i64 %"var.found'.0", 2
+  %rel.start52 = add nuw nsw i64 %s.read.len46, %addtmp50
+  %norm.start53 = select i1 false, i64 %rel.start52, i64 %addtmp50
+  %c.start.055 = select i1 false, i64 0, i64 %norm.start53
   %start.gt.len56 = icmp sgt i64 %c.start.055, %s.read.len46
   %final.start57 = select i1 %start.gt.len56, i64 %s.read.len46, i64 %c.start.055
   %end.gt.len63 = icmp sgt i64 %str.len.query2, %s.read.len46
   %final.end64 = select i1 %end.gt.len63, i64 %s.read.len46, i64 %str.len.query2
   %view.empty65 = icmp sle i64 %final.end64, %final.start57
-  %view.len.sub66 = sub i64 %final.end64, %final.start57
+  %view.len.sub66 = sub nsw i64 %final.end64, %final.start57
   %view.len67 = select i1 %view.empty65, i64 0, i64 %view.len.sub66
   %view.data68 = getelementptr i8, ptr %s.read.data48, i64 %final.start57
   %arena.cur69 = load ptr, ptr @dva_active_arena_tls, align 8
   %str.view70 = call ptr @dva_arena_alloc(ptr %arena.cur69, i64 16)
   store i64 %view.len67, ptr %str.view70, align 8
-  %str.build.data.gep72 = getelementptr inbounds { i64, ptr }, ptr %str.view70, i32 0, i32 1
+  %str.build.data.gep72 = getelementptr inbounds nuw { i64, ptr }, ptr %str.view70, i32 0, i32 1
   store ptr %view.data68, ptr %str.build.data.gep72, align 8
   br label %choice.exit35
 
-choice.exit35:                                    ; preds = %loop.exit.975, %choice.then34
-  %choice.res.sroa.phi.sroa.speculated = phi ptr [ %str.view, %choice.then34 ], [ @str.0.struct, %loop.exit.975 ]
-  %choice.res.sroa.phi85.sroa.speculated = phi ptr [ %str.view70, %choice.then34 ], [ %0, %loop.exit.975 ]
+choice.exit35:                                    ; preds = %loop.exit.1003, %choice.then34
+  %choice.res.sroa.phi.sroa.speculated = phi ptr [ %str.view, %choice.then34 ], [ @str.0.struct, %loop.exit.1003 ]
+  %choice.res.sroa.phi86.sroa.speculated = phi ptr [ %str.view70, %choice.then34 ], [ %0, %loop.exit.1003 ]
   %ret.pack.fca.0.insert = insertvalue { ptr, ptr } poison, ptr %choice.res.sroa.phi.sroa.speculated, 0
-  %ret.pack.fca.1.insert = insertvalue { ptr, ptr } %ret.pack.fca.0.insert, ptr %choice.res.sroa.phi85.sroa.speculated, 1
+  %ret.pack.fca.1.insert = insertvalue { ptr, ptr } %ret.pack.fca.0.insert, ptr %choice.res.sroa.phi86.sroa.speculated, 1
   ret { ptr, ptr } %ret.pack.fca.1.insert
 }
 
-define { i64, ptr } @"lsp::format_id_json"(ptr %0) #3 {
+define { i64, ptr } @"lsp::format_id_json"(ptr %0) #0 {
 entry:
-  %ret.ub.salloc12 = alloca { i64, ptr }, align 8
-  %ret.ub.salloc = alloca { i64, ptr }, align 8
   %tag.id = load i64, ptr %0, align 8
   switch i64 %tag.id, label %choice.exit [
     i64 1, label %choice.case
@@ -11880,16 +11965,14 @@ entry:
   ]
 
 choice.exit:                                      ; preds = %entry, %choice.case2, %pay.float.merge
-  %choice.res = phi ptr [ %ret.ub.salloc, %pay.float.merge ], [ %ret.ub.salloc12, %choice.case2 ], [ @str.234.struct, %entry ]
-  %ret.pack.fca.0.load = load i64, ptr %choice.res, align 8
-  %ret.pack.fca.0.insert = insertvalue { i64, ptr } poison, i64 %ret.pack.fca.0.load, 0
-  %ret.pack.fca.1.gep = getelementptr inbounds { i64, ptr }, ptr %choice.res, i32 0, i32 1
-  %ret.pack.fca.1.load = load ptr, ptr %ret.pack.fca.1.gep, align 8
-  %ret.pack.fca.1.insert = insertvalue { i64, ptr } %ret.pack.fca.0.insert, ptr %ret.pack.fca.1.load, 1
+  %choice.res.sroa.phi.sroa.speculated = phi i64 [ %call.res.fca.0.extract, %pay.float.merge ], [ %call.res11.fca.0.extract, %choice.case2 ], [ 4, %entry ]
+  %choice.res.sroa.phi14.sroa.speculated = phi ptr [ %call.res.fca.1.extract, %pay.float.merge ], [ %call.res11.fca.1.extract, %choice.case2 ], [ @str.234, %entry ]
+  %ret.pack.fca.0.insert = insertvalue { i64, ptr } poison, i64 %choice.res.sroa.phi.sroa.speculated, 0
+  %ret.pack.fca.1.insert = insertvalue { i64, ptr } %ret.pack.fca.0.insert, ptr %choice.res.sroa.phi14.sroa.speculated, 1
   ret { i64, ptr } %ret.pack.fca.1.insert
 
 choice.case:                                      ; preds = %entry
-  %pay.gep = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %pay.gep = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %payload.ptr = load ptr, ptr %pay.gep, align 8
   %pay.float.null = icmp eq ptr %payload.ptr, null
   br i1 %pay.float.null, label %pay.float.merge, label %pay.float.load
@@ -11902,27 +11985,21 @@ pay.float.merge:                                  ; preds = %choice.case, %pay.f
   %pay.float.phi = phi double [ %pay.float.val, %pay.float.load ], [ 0.000000e+00, %choice.case ]
   %call.res = call { i64, ptr } @"json::format_number"(double %pay.float.phi)
   %call.res.fca.0.extract = extractvalue { i64, ptr } %call.res, 0
-  store i64 %call.res.fca.0.extract, ptr %ret.ub.salloc, align 8
   %call.res.fca.1.extract = extractvalue { i64, ptr } %call.res, 1
-  %call.res.fca.1.gep = getelementptr inbounds { i64, ptr }, ptr %ret.ub.salloc, i32 0, i32 1
-  store ptr %call.res.fca.1.extract, ptr %call.res.fca.1.gep, align 8
   br label %choice.exit
 
 choice.case2:                                     ; preds = %entry
-  %pay.gep7 = getelementptr inbounds { i64, ptr }, ptr %0, i32 0, i32 1
+  %pay.gep7 = getelementptr inbounds nuw { i64, ptr }, ptr %0, i32 0, i32 1
   %payload.ptr8 = load ptr, ptr %pay.gep7, align 8
   %call.res11 = call { i64, ptr } @"json::escape_string"(ptr %payload.ptr8)
   %call.res11.fca.0.extract = extractvalue { i64, ptr } %call.res11, 0
-  store i64 %call.res11.fca.0.extract, ptr %ret.ub.salloc12, align 8
   %call.res11.fca.1.extract = extractvalue { i64, ptr } %call.res11, 1
-  %call.res11.fca.1.gep = getelementptr inbounds { i64, ptr }, ptr %ret.ub.salloc12, i32 0, i32 1
-  store ptr %call.res11.fca.1.extract, ptr %call.res11.fca.1.gep, align 8
   br label %choice.exit
 }
 
-declare { i64, ptr } @"json::format_number"(double) #3
+declare { i64, ptr } @"json::format_number"(double) #0
 
-define void @"lsp::send_result"(ptr %0, ptr %1) #3 {
+define void @"lsp::send_result"(ptr %0, ptr %1) #0 {
 entry:
   %concat.str = alloca { i64, ptr }, align 8
   %call.res = call { i64, ptr } @"lsp::format_id_json"(ptr %0)
@@ -11931,7 +12008,7 @@ entry:
   %cat.seg2 = and i64 %call.res.fca.0.extract, 281474976710655
   %cat.seg8 = load i64, ptr %1, align 8
   %cat.seg9 = and i64 %cat.seg8, 281474976710655
-  %cat.seg10 = getelementptr inbounds { i64, ptr }, ptr %1, i32 0, i32 1
+  %cat.seg10 = getelementptr inbounds nuw { i64, ptr }, ptr %1, i32 0, i32 1
   %cat.seg11 = load ptr, ptr %cat.seg10, align 8
   %cat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 22, i64 %cat.seg2)
   %sum = extractvalue { i64, i1 } %cat.sum.len, 0
@@ -11960,13 +12037,13 @@ entry:
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum27
   store i8 0, ptr %concat.nul, align 1
   store i64 %sum27, ptr %concat.str, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   call void @"lsp::send_rpc_payload"(ptr %concat.str)
   ret void
 }
 
-define void @"lsp::handle_initialize"(ptr %0) #3 {
+define void @"lsp::handle_initialize"(ptr %0) #0 {
 entry:
   %concat.str = alloca { i64, ptr }, align 8
   %var.load = load ptr, ptr @"var.version::VERSION", align 8
@@ -12007,13 +12084,13 @@ entry:
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum64
   store i8 0, ptr %concat.nul, align 1
   store i64 %sum64, ptr %concat.str, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   call void @"lsp::send_result"(ptr %0, ptr %concat.str)
   ret void
 }
 
-define { ptr, i64, i64 } @"lsp::extract_doc_uri_and_pos"(ptr %0) #3 {
+define { ptr, i64, i64 } @"lsp::extract_doc_uri_and_pos"(ptr %0) #0 {
 entry:
   %call.res = call { i1, i64 } @"json::get"(ptr %0, ptr @str.246.struct)
   %ram.tag = extractvalue { i1, i64 } %call.res, 0
@@ -12028,7 +12105,7 @@ choice.else:                                      ; preds = %entry
   %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
   %enum.alloc = call ptr @dva_arena_alloc(ptr %arena.cur, i64 16)
   store i64 3, ptr %enum.alloc, align 8
-  %pay.gep = getelementptr inbounds { i64, ptr }, ptr %enum.alloc, i32 0, i32 1
+  %pay.gep = getelementptr inbounds nuw { i64, ptr }, ptr %enum.alloc, i32 0, i32 1
   store ptr null, ptr %pay.gep, align 8
   br label %choice.exit
 
@@ -12047,7 +12124,7 @@ choice.else6:                                     ; preds = %choice.exit
   %arena.cur13 = load ptr, ptr @dva_active_arena_tls, align 8
   %enum.alloc14 = call ptr @dva_arena_alloc(ptr %arena.cur13, i64 16)
   store i64 3, ptr %enum.alloc14, align 8
-  %pay.gep16 = getelementptr inbounds { i64, ptr }, ptr %enum.alloc14, i32 0, i32 1
+  %pay.gep16 = getelementptr inbounds nuw { i64, ptr }, ptr %enum.alloc14, i32 0, i32 1
   store ptr null, ptr %pay.gep16, align 8
   br label %choice.exit7
 
@@ -12082,1152 +12159,1248 @@ ret.niche.done:                                   ; preds = %ret.niche.alloc, %c
   ret { ptr, i64, i64 } %ret.pack.fca.2.insert
 }
 
-declare { i1, i64 } @"json::get"(ptr, ptr) #3
+declare { i1, i64 } @"json::get"(ptr, ptr) #0
 
-declare { i64, ptr } @"json::get_str"(ptr, ptr) #3
+declare { i64, ptr } @"json::get_str"(ptr, ptr) #0
 
-declare { i1, i64 } @"json::get_int"(ptr, ptr) #3
+declare { i1, i64 } @"json::get_int"(ptr, ptr) #0
 
-define void @"lsp::handle_hover"(ptr %0, ptr %1) #3 {
+define void @"lsp::handle_hover"(ptr %0, ptr %1) #0 {
 entry:
-  %call.res = call { ptr, i64, i64 } @"lsp::extract_doc_uri_and_pos"(ptr %1)
-  %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
-  %ret.ub.alloc = call ptr @dva_arena_alloc(ptr %arena.cur, i64 ptrtoint (ptr getelementptr ({ ptr, i64, i64 }, ptr null, i32 1) to i64))
-  store { ptr, i64, i64 } %call.res, ptr %ret.ub.alloc, align 8
-  %fld.load = load ptr, ptr %ret.ub.alloc, align 8
-  %fld.gep3 = getelementptr inbounds { ptr, i64, i64 }, ptr %ret.ub.alloc, i32 0, i32 1
-  %fld.load4 = load i64, ptr %fld.gep3, align 8
-  %fld.gep6 = getelementptr inbounds { ptr, i64, i64 }, ptr %ret.ub.alloc, i32 0, i32 2
-  %fld.load7 = load i64, ptr %fld.gep6, align 8
-  %call.res9 = call ptr @"lsp::get_doc"(ptr %fld.load)
-  %niche.ne.null = icmp ne ptr %call.res9, null
-  br i1 %niche.ne.null, label %choice.then, label %choice.else
+  %call.res = call { i1, i64 } @"json::get"(ptr %1, ptr @str.246.struct)
+  %ram.tag = extractvalue { i1, i64 } %call.res, 0
+  br i1 %ram.tag, label %choice.then, label %choice.else
 
 choice.then:                                      ; preds = %entry
-  %fld.gep12 = getelementptr inbounds { ptr, ptr, ptr, ptr }, ptr %call.res9, i32 0, i32 2
-  %fld.load13 = load ptr, ptr %fld.gep12, align 8
-  %call.res16 = call { i64, ptr } @"lsp::extract_word_at"(ptr %fld.load13, i64 %fld.load4, i64 %fld.load7)
-  %arena.cur17 = load ptr, ptr @dva_active_arena_tls, align 8
-  %ret.ub.alloc18 = call ptr @dva_arena_alloc(ptr %arena.cur17, i64 16)
-  store { i64, ptr } %call.res16, ptr %ret.ub.alloc18, align 8
-  %str.len.query20 = load i64, ptr %ret.ub.alloc18, align 8
-  %str.len.query21 = and i64 %str.len.query20, 281474976710655
-  %str.tag = lshr i64 %str.len.query20, 48
+  %ram.pay = extractvalue { i1, i64 } %call.res, 1
+  %pay.ptr = inttoptr i64 %ram.pay to ptr
+  br label %choice.exit
+
+choice.else:                                      ; preds = %entry
+  %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
+  %enum.alloc = call ptr @dva_arena_alloc(ptr %arena.cur, i64 16)
+  store i64 3, ptr %enum.alloc, align 8
+  %pay.gep = getelementptr inbounds nuw { i64, ptr }, ptr %enum.alloc, i32 0, i32 1
+  store ptr null, ptr %pay.gep, align 8
+  br label %choice.exit
+
+choice.exit:                                      ; preds = %choice.else, %choice.then
+  %choice.res = phi ptr [ %pay.ptr, %choice.then ], [ %enum.alloc, %choice.else ]
+  %call.res2 = call { i1, i64 } @"json::get"(ptr %1, ptr @str.247.struct)
+  %ram.tag3 = extractvalue { i1, i64 } %call.res2, 0
+  br i1 %ram.tag3, label %choice.then4, label %choice.else5
+
+choice.then4:                                     ; preds = %choice.exit
+  %ram.pay7 = extractvalue { i1, i64 } %call.res2, 1
+  %pay.ptr8 = inttoptr i64 %ram.pay7 to ptr
+  br label %choice.exit6
+
+choice.else5:                                     ; preds = %choice.exit
+  %arena.cur12 = load ptr, ptr @dva_active_arena_tls, align 8
+  %enum.alloc13 = call ptr @dva_arena_alloc(ptr %arena.cur12, i64 16)
+  store i64 3, ptr %enum.alloc13, align 8
+  %pay.gep15 = getelementptr inbounds nuw { i64, ptr }, ptr %enum.alloc13, i32 0, i32 1
+  store ptr null, ptr %pay.gep15, align 8
+  br label %choice.exit6
+
+choice.exit6:                                     ; preds = %choice.else5, %choice.then4
+  %choice.res16 = phi ptr [ %pay.ptr8, %choice.then4 ], [ %enum.alloc13, %choice.else5 ]
+  %call.res18 = call { i64, ptr } @"json::get_str"(ptr %choice.res, ptr @str.248.struct)
+  %ret.niche.data = extractvalue { i64, ptr } %call.res18, 1
+  %ret.niche.ok = icmp ne ptr %ret.niche.data, null
+  br i1 %ret.niche.ok, label %ret.niche.alloc, label %ret.niche.done
+
+ret.niche.alloc:                                  ; preds = %choice.exit6
+  %arena.cur19 = load ptr, ptr @dva_active_arena_tls, align 8
+  %ret.niche.buf = call ptr @dva_arena_alloc(ptr %arena.cur19, i64 16)
+  store { i64, ptr } %call.res18, ptr %ret.niche.buf, align 8
+  br label %ret.niche.done
+
+ret.niche.done:                                   ; preds = %ret.niche.alloc, %choice.exit6
+  %ret.niche.ptr = phi ptr [ %ret.niche.buf, %ret.niche.alloc ], [ null, %choice.exit6 ]
+  %niche.ne.null = icmp ne ptr %ret.niche.ptr, null
+  %ret.niche.ptr.str.0.struct = select i1 %niche.ne.null, ptr %ret.niche.ptr, ptr @str.0.struct
+  %call.res27 = call { i1, i64 } @"json::get_int"(ptr %choice.res16, ptr @str.249.struct)
+  %ram.tag28 = extractvalue { i1, i64 } %call.res27, 0
+  %ram.pay32 = extractvalue { i1, i64 } %call.res27, 1
+  %choice.res35 = select i1 %ram.tag28, i64 %ram.pay32, i64 0
+  %call.res37 = call { i1, i64 } @"json::get_int"(ptr %choice.res16, ptr @str.250.struct)
+  %ram.tag38 = extractvalue { i1, i64 } %call.res37, 0
+  %ram.pay42 = extractvalue { i1, i64 } %call.res37, 1
+  %choice.res45 = select i1 %ram.tag38, i64 %ram.pay42, i64 0
+  %call.res62 = call ptr @"lsp::get_doc"(ptr %ret.niche.ptr.str.0.struct)
+  %niche.ne.null64 = icmp ne ptr %call.res62, null
+  br i1 %niche.ne.null64, label %choice.then65, label %choice.else66
+
+choice.then65:                                    ; preds = %ret.niche.done
+  %fld.gep70 = getelementptr inbounds nuw { ptr, ptr, ptr, ptr }, ptr %call.res62, i32 0, i32 2
+  %fld.load71 = load ptr, ptr %fld.gep70, align 8
+  %call.res74 = call { i64, ptr } @"lsp::extract_word_at"(ptr %fld.load71, i64 %choice.res35, i64 %choice.res45)
+  %arena.cur75 = load ptr, ptr @dva_active_arena_tls, align 8
+  %ret.ub.alloc = call ptr @dva_arena_alloc(ptr %arena.cur75, i64 16)
+  store { i64, ptr } %call.res74, ptr %ret.ub.alloc, align 8
+  %str.len.query77 = load i64, ptr %ret.ub.alloc, align 8
+  %str.len.query78 = and i64 %str.len.query77, 281474976710655
+  %str.tag = lshr i64 %str.len.query77, 48
   %tag.immortal = icmp eq i64 %str.tag, 0
   %active.gen = load i64, ptr @dva_active_gen_tls, align 8
   %tag.current = icmp eq i64 %str.tag, %active.gen
   %tag.fast.ok = or i1 %tag.immortal, %tag.current
   br i1 %tag.fast.ok, label %str_ok, label %tag.slow_check
 
-choice.else:                                      ; preds = %entry
+choice.else66:                                    ; preds = %ret.niche.done
   call void @"lsp::send_result"(ptr %0, ptr @str.234.struct)
-  br label %choice.exit
+  br label %choice.exit67
 
-choice.exit:                                      ; preds = %str_ok681, %choice.else669, %str_ok561, %str_ok479, %str_ok253, %choice.else159, %str_ok87, %choice.else77, %choice.else
+choice.exit67:                                    ; preds = %str_ok738, %choice.else726, %str_ok618, %str_ok536, %str_ok309, %choice.else215, %str_ok145, %choice.else135, %choice.else66
   ret void
 
-str_ok:                                           ; preds = %tag.slow_check, %choice.then
-  %cmptmp = icmp eq i64 %str.len.query21, 0
-  br i1 %cmptmp, label %choice.then22, label %choice.else23
+str_ok:                                           ; preds = %tag.slow_check, %choice.then65
+  %cmptmp = icmp eq i64 %str.len.query78, 0
+  br i1 %cmptmp, label %choice.then79, label %choice.else80
 
-tag.slow_check:                                   ; preds = %choice.then
+tag.slow_check:                                   ; preds = %choice.then65
   call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag)
   br label %str_ok
 
-choice.then22:                                    ; preds = %str_ok
-  %fld.load27 = load ptr, ptr %fld.gep12, align 8
-  %call.res30 = call { i64, ptr } @"lsp::extract_operator_at"(ptr %fld.load27, i64 %fld.load4, i64 %fld.load7)
-  %arena.cur31 = load ptr, ptr @dva_active_arena_tls, align 8
-  %ret.ub.alloc32 = call ptr @dva_arena_alloc(ptr %arena.cur31, i64 16)
-  store { i64, ptr } %call.res30, ptr %ret.ub.alloc32, align 8
-  %eq.lhs.len34 = load i64, ptr %ret.ub.alloc32, align 8
-  %eq.lhs.len35 = and i64 %eq.lhs.len34, 281474976710655
-  %str.tag36 = lshr i64 %eq.lhs.len34, 48
-  %tag.immortal38 = icmp eq i64 %str.tag36, 0
-  %active.gen39 = load i64, ptr @dva_active_gen_tls, align 8
-  %tag.current40 = icmp eq i64 %str.tag36, %active.gen39
-  %tag.fast.ok41 = or i1 %tag.immortal38, %tag.current40
-  br i1 %tag.fast.ok41, label %str_ok37, label %tag.slow_check42
+choice.then79:                                    ; preds = %str_ok
+  %fld.load84 = load ptr, ptr %fld.gep70, align 8
+  %call.res87 = call { i64, ptr } @"lsp::extract_operator_at"(ptr %fld.load84, i64 %choice.res35, i64 %choice.res45)
+  %arena.cur88 = load ptr, ptr @dva_active_arena_tls, align 8
+  %ret.ub.alloc89 = call ptr @dva_arena_alloc(ptr %arena.cur88, i64 16)
+  store { i64, ptr } %call.res87, ptr %ret.ub.alloc89, align 8
+  %eq.lhs.len91 = load i64, ptr %ret.ub.alloc89, align 8
+  %eq.lhs.len92 = and i64 %eq.lhs.len91, 281474976710655
+  %str.tag93 = lshr i64 %eq.lhs.len91, 48
+  %tag.immortal95 = icmp eq i64 %str.tag93, 0
+  %active.gen96 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current97 = icmp eq i64 %str.tag93, %active.gen96
+  %tag.fast.ok98 = or i1 %tag.immortal95, %tag.current97
+  br i1 %tag.fast.ok98, label %str_ok94, label %tag.slow_check99
 
-choice.else23:                                    ; preds = %str_ok
-  %call.res114 = call { ptr, ptr } @"lsp::split_qualified"(ptr %ret.ub.alloc18)
-  %arena.cur115 = load ptr, ptr @dva_active_arena_tls, align 8
-  %ret.ub.alloc116 = call ptr @dva_arena_alloc(ptr %arena.cur115, i64 ptrtoint (ptr getelementptr ({ ptr, ptr }, ptr null, i32 1) to i64))
-  store { ptr, ptr } %call.res114, ptr %ret.ub.alloc116, align 8
-  %fld.load119 = load ptr, ptr %ret.ub.alloc116, align 8
-  %fld.gep121 = getelementptr inbounds { ptr, ptr }, ptr %ret.ub.alloc116, i32 0, i32 1
-  %fld.load122 = load ptr, ptr %fld.gep121, align 8
-  %eq.lhs.len125 = load i64, ptr %fld.load119, align 8
-  %eq.lhs.len126 = and i64 %eq.lhs.len125, 281474976710655
-  %str.tag127 = lshr i64 %eq.lhs.len125, 48
-  %tag.immortal129 = icmp eq i64 %str.tag127, 0
-  %active.gen130 = load i64, ptr @dva_active_gen_tls, align 8
-  %tag.current131 = icmp eq i64 %str.tag127, %active.gen130
-  %tag.fast.ok132 = or i1 %tag.immortal129, %tag.current131
-  br i1 %tag.fast.ok132, label %str_ok128, label %tag.slow_check133
+choice.else80:                                    ; preds = %str_ok
+  %call.res172 = call { ptr, ptr } @"lsp::split_qualified"(ptr %ret.ub.alloc)
+  %call.res172.fca.0.extract = extractvalue { ptr, ptr } %call.res172, 0
+  %call.res172.fca.1.extract = extractvalue { ptr, ptr } %call.res172, 1
+  %eq.lhs.len181 = load i64, ptr %call.res172.fca.0.extract, align 8
+  %eq.lhs.len182 = and i64 %eq.lhs.len181, 281474976710655
+  %str.tag183 = lshr i64 %eq.lhs.len181, 48
+  %tag.immortal185 = icmp eq i64 %str.tag183, 0
+  %active.gen186 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current187 = icmp eq i64 %str.tag183, %active.gen186
+  %tag.fast.ok188 = or i1 %tag.immortal185, %tag.current187
+  br i1 %tag.fast.ok188, label %str_ok184, label %tag.slow_check189
 
-str_ok37:                                         ; preds = %tag.slow_check42, %choice.then22
-  %eq.len = icmp eq i64 %eq.lhs.len35, 0
+str_ok94:                                         ; preds = %tag.slow_check99, %choice.then79
+  %eq.len = icmp eq i64 %eq.lhs.len92, 0
   br i1 %eq.len, label %str.eq.then, label %str.eq.merge
 
-tag.slow_check42:                                 ; preds = %choice.then22
-  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag36)
-  br label %str_ok37
+tag.slow_check99:                                 ; preds = %choice.then79
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag93)
+  br label %str_ok94
 
-str.eq.then:                                      ; preds = %str_ok37
-  %eq.lhs.data = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc32, i32 0, i32 1
-  %eq.lhs.data44 = load ptr, ptr %eq.lhs.data, align 8
-  %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data44, ptr @str.0, i64 0)
+str.eq.then:                                      ; preds = %str_ok94
+  %eq.lhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc89, i32 0, i32 1
+  %eq.lhs.data101 = load ptr, ptr %eq.lhs.data, align 8
+  %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data101, ptr @str.0, i64 0)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
   br label %str.eq.merge
 
-str.eq.merge:                                     ; preds = %str_ok37, %str.eq.then
-  %str.eq.result = phi i1 [ %eq.cmp.zero, %str.eq.then ], [ false, %str_ok37 ]
+str.eq.merge:                                     ; preds = %str_ok94, %str.eq.then
+  %str.eq.result = phi i1 [ %eq.cmp.zero, %str.eq.then ], [ false, %str_ok94 ]
   %str.neq = xor i1 %str.eq.result, true
-  br i1 %str.neq, label %choice.then45, label %choice.exit47
+  br i1 %str.neq, label %choice.then102, label %choice.exit104
 
-choice.then45:                                    ; preds = %str.eq.merge
-  %call.res49 = call { i64, ptr } @"lsp::operator_hover_doc"(ptr %ret.ub.alloc32)
-  %arena.cur50 = load ptr, ptr @dva_active_arena_tls, align 8
-  %ret.ub.alloc51 = call ptr @dva_arena_alloc(ptr %arena.cur50, i64 16)
-  store { i64, ptr } %call.res49, ptr %ret.ub.alloc51, align 8
-  br label %choice.exit47
+choice.then102:                                   ; preds = %str.eq.merge
+  %call.res106 = call { i64, ptr } @"lsp::operator_hover_doc"(ptr %ret.ub.alloc89)
+  %arena.cur107 = load ptr, ptr @dva_active_arena_tls, align 8
+  %ret.ub.alloc108 = call ptr @dva_arena_alloc(ptr %arena.cur107, i64 16)
+  store { i64, ptr } %call.res106, ptr %ret.ub.alloc108, align 8
+  br label %choice.exit104
 
-choice.exit47:                                    ; preds = %str.eq.merge, %choice.then45
-  %choice.res = phi ptr [ %ret.ub.alloc51, %choice.then45 ], [ @str.0.struct, %str.eq.merge ]
-  %eq.lhs.len54 = load i64, ptr %choice.res, align 8
-  %eq.lhs.len55 = and i64 %eq.lhs.len54, 281474976710655
-  %str.tag56 = lshr i64 %eq.lhs.len54, 48
-  %tag.immortal58 = icmp eq i64 %str.tag56, 0
-  %active.gen59 = load i64, ptr @dva_active_gen_tls, align 8
-  %tag.current60 = icmp eq i64 %str.tag56, %active.gen59
-  %tag.fast.ok61 = or i1 %tag.immortal58, %tag.current60
-  br i1 %tag.fast.ok61, label %str_ok57, label %tag.slow_check62
+choice.exit104:                                   ; preds = %str.eq.merge, %choice.then102
+  %choice.res109 = phi ptr [ %ret.ub.alloc108, %choice.then102 ], [ @str.0.struct, %str.eq.merge ]
+  %eq.lhs.len112 = load i64, ptr %choice.res109, align 8
+  %eq.lhs.len113 = and i64 %eq.lhs.len112, 281474976710655
+  %str.tag114 = lshr i64 %eq.lhs.len112, 48
+  %tag.immortal116 = icmp eq i64 %str.tag114, 0
+  %active.gen117 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current118 = icmp eq i64 %str.tag114, %active.gen117
+  %tag.fast.ok119 = or i1 %tag.immortal116, %tag.current118
+  br i1 %tag.fast.ok119, label %str_ok115, label %tag.slow_check120
 
-str_ok57:                                         ; preds = %tag.slow_check62, %choice.exit47
-  %eq.len65 = icmp eq i64 %eq.lhs.len55, 0
-  br i1 %eq.len65, label %str.eq.then66, label %str.eq.merge68
+str_ok115:                                        ; preds = %tag.slow_check120, %choice.exit104
+  %eq.len123 = icmp eq i64 %eq.lhs.len113, 0
+  br i1 %eq.len123, label %str.eq.then124, label %str.eq.merge126
 
-tag.slow_check62:                                 ; preds = %choice.exit47
-  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag56)
-  br label %str_ok57
+tag.slow_check120:                                ; preds = %choice.exit104
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag114)
+  br label %str_ok115
 
-str.eq.then66:                                    ; preds = %str_ok57
-  %eq.lhs.data69 = getelementptr inbounds { i64, ptr }, ptr %choice.res, i32 0, i32 1
-  %eq.lhs.data70 = load ptr, ptr %eq.lhs.data69, align 8
-  %eq.memcmp72 = call i32 @memcmp(ptr %eq.lhs.data70, ptr @str.0, i64 0)
-  %eq.cmp.zero73 = icmp eq i32 %eq.memcmp72, 0
-  br label %str.eq.merge68
+str.eq.then124:                                   ; preds = %str_ok115
+  %eq.lhs.data127 = getelementptr inbounds nuw { i64, ptr }, ptr %choice.res109, i32 0, i32 1
+  %eq.lhs.data128 = load ptr, ptr %eq.lhs.data127, align 8
+  %eq.memcmp130 = call i32 @memcmp(ptr %eq.lhs.data128, ptr @str.0, i64 0)
+  %eq.cmp.zero131 = icmp eq i32 %eq.memcmp130, 0
+  br label %str.eq.merge126
 
-str.eq.merge68:                                   ; preds = %str_ok57, %str.eq.then66
-  %str.eq.result74 = phi i1 [ %eq.cmp.zero73, %str.eq.then66 ], [ false, %str_ok57 ]
-  %str.neq75 = xor i1 %str.eq.result74, true
-  br i1 %str.neq75, label %choice.then76, label %choice.else77
+str.eq.merge126:                                  ; preds = %str_ok115, %str.eq.then124
+  %str.eq.result132 = phi i1 [ %eq.cmp.zero131, %str.eq.then124 ], [ false, %str_ok115 ]
+  %str.neq133 = xor i1 %str.eq.result132, true
+  br i1 %str.neq133, label %choice.then134, label %choice.else135
 
-choice.then76:                                    ; preds = %str.eq.merge68
-  %call.res81 = call { i64, ptr } @"json::escape_string"(ptr %choice.res)
-  %arena.cur82 = load ptr, ptr @dva_active_arena_tls, align 8
-  %ret.ub.alloc83 = call ptr @dva_arena_alloc(ptr %arena.cur82, i64 16)
-  store { i64, ptr } %call.res81, ptr %ret.ub.alloc83, align 8
-  %cat.seg84 = load i64, ptr %ret.ub.alloc83, align 8
-  %cat.seg85 = and i64 %cat.seg84, 281474976710655
-  %str.tag86 = lshr i64 %cat.seg84, 48
-  %tag.immortal88 = icmp eq i64 %str.tag86, 0
-  %active.gen89 = load i64, ptr @dva_active_gen_tls, align 8
-  %tag.current90 = icmp eq i64 %str.tag86, %active.gen89
-  %tag.fast.ok91 = or i1 %tag.immortal88, %tag.current90
-  br i1 %tag.fast.ok91, label %str_ok87, label %tag.slow_check92
+choice.then134:                                   ; preds = %str.eq.merge126
+  %call.res139 = call { i64, ptr } @"json::escape_string"(ptr %choice.res109)
+  %arena.cur140 = load ptr, ptr @dva_active_arena_tls, align 8
+  %ret.ub.alloc141 = call ptr @dva_arena_alloc(ptr %arena.cur140, i64 16)
+  store { i64, ptr } %call.res139, ptr %ret.ub.alloc141, align 8
+  %cat.seg142 = load i64, ptr %ret.ub.alloc141, align 8
+  %cat.seg143 = and i64 %cat.seg142, 281474976710655
+  %str.tag144 = lshr i64 %cat.seg142, 48
+  %tag.immortal146 = icmp eq i64 %str.tag144, 0
+  %active.gen147 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current148 = icmp eq i64 %str.tag144, %active.gen147
+  %tag.fast.ok149 = or i1 %tag.immortal146, %tag.current148
+  br i1 %tag.fast.ok149, label %str_ok145, label %tag.slow_check150
 
-choice.else77:                                    ; preds = %str.eq.merge68
+choice.else135:                                   ; preds = %str.eq.merge126
   call void @"lsp::send_result"(ptr %0, ptr @str.234.struct)
-  br label %choice.exit
+  br label %choice.exit67
 
-str_ok87:                                         ; preds = %tag.slow_check92, %choice.then76
-  %cat.seg93 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc83, i32 0, i32 1
-  %cat.seg94 = load ptr, ptr %cat.seg93, align 8
-  %cat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 39, i64 %cat.seg85)
+str_ok145:                                        ; preds = %tag.slow_check150, %choice.then134
+  %cat.seg151 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc141, i32 0, i32 1
+  %cat.seg152 = load ptr, ptr %cat.seg151, align 8
+  %cat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 39, i64 %cat.seg143)
   %sum = extractvalue { i64, i1 } %cat.sum.len, 0
-  %cat.sum.len97 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum, i64 2)
-  %sum98 = extractvalue { i64, i1 } %cat.sum.len97, 0
-  %concat.tot.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum98, i64 1)
-  %sum103 = extractvalue { i64, i1 } %concat.tot.len, 0
-  %arena.cur108 = load ptr, ptr @dva_active_arena_tls, align 8
-  %concat.buf = call ptr @dva_arena_alloc(ptr %arena.cur108, i64 %sum103)
+  %cat.sum.len155 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum, i64 2)
+  %sum156 = extractvalue { i64, i1 } %cat.sum.len155, 0
+  %concat.tot.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum156, i64 1)
+  %sum161 = extractvalue { i64, i1 } %concat.tot.len, 0
+  %arena.cur166 = load ptr, ptr @dva_active_arena_tls, align 8
+  %concat.buf = call ptr @dva_arena_alloc(ptr %arena.cur166, i64 %sum161)
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.buf, ptr align 1 @str.251, i64 39, i1 false)
-  %cat.dst109 = getelementptr i8, ptr %concat.buf, i64 39
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst109, ptr align 1 %cat.seg94, i64 %cat.seg85, i1 false)
-  %cat.off = add nuw nsw i64 39, %cat.seg85
-  %cat.dst110 = getelementptr i8, ptr %concat.buf, i64 %cat.off
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst110, ptr align 1 @str.59, i64 2, i1 false)
-  %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum98
+  %cat.dst167 = getelementptr i8, ptr %concat.buf, i64 39
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst167, ptr align 1 %cat.seg152, i64 %cat.seg143, i1 false)
+  %cat.off = add nuw nsw i64 39, %cat.seg143
+  %cat.dst168 = getelementptr i8, ptr %concat.buf, i64 %cat.off
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst168, ptr align 1 @str.59, i64 2, i1 false)
+  %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum156
   store i8 0, ptr %concat.nul, align 1
-  %arena.cur111 = load ptr, ptr @dva_active_arena_tls, align 8
-  %concat.str = call ptr @dva_arena_alloc(ptr %arena.cur111, i64 16)
+  %arena.cur169 = load ptr, ptr @dva_active_arena_tls, align 8
+  %concat.str = call ptr @dva_arena_alloc(ptr %arena.cur169, i64 16)
   %str.tag.gen = load i64, ptr @dva_active_gen_tls, align 8
   %str.tag.shift = shl i64 %str.tag.gen, 48
-  %str.tagged.len = or i64 %sum98, %str.tag.shift
+  %str.tagged.len = or i64 %sum156, %str.tag.shift
   store i64 %str.tagged.len, ptr %concat.str, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   call void @"lsp::send_result"(ptr %0, ptr %concat.str)
-  br label %choice.exit
+  br label %choice.exit67
 
-tag.slow_check92:                                 ; preds = %choice.then76
-  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag86)
-  br label %str_ok87
+tag.slow_check150:                                ; preds = %choice.then134
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag144)
+  br label %str_ok145
 
-str_ok128:                                        ; preds = %tag.slow_check133, %choice.else23
-  %eq.len136 = icmp eq i64 %eq.lhs.len126, 0
-  br i1 %eq.len136, label %str.eq.then137, label %str.eq.merge139
+str_ok184:                                        ; preds = %tag.slow_check189, %choice.else80
+  %eq.len192 = icmp eq i64 %eq.lhs.len182, 0
+  br i1 %eq.len192, label %str.eq.then193, label %str.eq.merge195
 
-tag.slow_check133:                                ; preds = %choice.else23
-  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag127)
-  br label %str_ok128
+tag.slow_check189:                                ; preds = %choice.else80
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag183)
+  br label %str_ok184
 
-str.eq.then137:                                   ; preds = %str_ok128
-  %eq.lhs.data140 = getelementptr inbounds { i64, ptr }, ptr %fld.load119, i32 0, i32 1
-  %eq.lhs.data141 = load ptr, ptr %eq.lhs.data140, align 8
-  %eq.memcmp143 = call i32 @memcmp(ptr %eq.lhs.data141, ptr @str.0, i64 0)
-  %eq.cmp.zero144 = icmp eq i32 %eq.memcmp143, 0
-  br label %str.eq.merge139
+str.eq.then193:                                   ; preds = %str_ok184
+  %eq.lhs.data196 = getelementptr inbounds nuw { i64, ptr }, ptr %call.res172.fca.0.extract, i32 0, i32 1
+  %eq.lhs.data197 = load ptr, ptr %eq.lhs.data196, align 8
+  %eq.memcmp199 = call i32 @memcmp(ptr %eq.lhs.data197, ptr @str.0, i64 0)
+  %eq.cmp.zero200 = icmp eq i32 %eq.memcmp199, 0
+  br label %str.eq.merge195
 
-str.eq.merge139:                                  ; preds = %str_ok128, %str.eq.then137
-  %str.eq.result145 = phi i1 [ %eq.cmp.zero144, %str.eq.then137 ], [ false, %str_ok128 ]
-  %str.neq146 = xor i1 %str.eq.result145, true
-  br i1 %str.neq146, label %choice.then147, label %choice.else148
+str.eq.merge195:                                  ; preds = %str_ok184, %str.eq.then193
+  %str.eq.result201 = phi i1 [ %eq.cmp.zero200, %str.eq.then193 ], [ false, %str_ok184 ]
+  %str.neq202 = xor i1 %str.eq.result201, true
+  br i1 %str.neq202, label %choice.then203, label %choice.else204
 
-choice.then147:                                   ; preds = %str.eq.merge139
-  %fld.gep151 = getelementptr inbounds { ptr, ptr, ptr, ptr }, ptr %call.res9, i32 0, i32 1
-  %fld.load152 = load ptr, ptr %fld.gep151, align 8
-  %call.res155 = call ptr @"lsp::find_imported_symbol"(ptr %fld.load152, ptr %fld.load119, ptr %fld.load122)
-  %niche.ne.null157 = icmp ne ptr %call.res155, null
-  br i1 %niche.ne.null157, label %choice.then158, label %choice.else159
+choice.then203:                                   ; preds = %str.eq.merge195
+  %fld.gep207 = getelementptr inbounds nuw { ptr, ptr, ptr, ptr }, ptr %call.res62, i32 0, i32 1
+  %fld.load208 = load ptr, ptr %fld.gep207, align 8
+  %call.res211 = call ptr @"lsp::find_imported_symbol"(ptr %fld.load208, ptr %call.res172.fca.0.extract, ptr %call.res172.fca.1.extract)
+  %niche.ne.null213 = icmp ne ptr %call.res211, null
+  br i1 %niche.ne.null213, label %choice.then214, label %choice.else215
 
-choice.else148:                                   ; preds = %str.eq.merge139
-  %arena.cur297 = load ptr, ptr @dva_active_arena_tls, align 8
-  %copy.buf = call ptr @dva_arena_alloc(ptr %arena.cur297, i64 1)
+choice.else204:                                   ; preds = %str.eq.merge195
+  %arena.cur353 = load ptr, ptr @dva_active_arena_tls, align 8
+  %copy.buf = call ptr @dva_arena_alloc(ptr %arena.cur353, i64 1)
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %copy.buf, ptr align 1 @str.0, i64 0, i1 false)
   store i8 0, ptr %copy.buf, align 1
-  %arena.cur298 = load ptr, ptr @dva_active_arena_tls, align 8
-  %copy.str = call ptr @dva_arena_alloc(ptr %arena.cur298, i64 16)
+  %arena.cur354 = load ptr, ptr @dva_active_arena_tls, align 8
+  %copy.str = call ptr @dva_arena_alloc(ptr %arena.cur354, i64 16)
   store i64 0, ptr %copy.str, align 8
-  %str.copy.data.gep = getelementptr inbounds { i64, ptr }, ptr %copy.str, i32 0, i32 1
+  %str.copy.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %copy.str, i32 0, i32 1
   store ptr %copy.buf, ptr %str.copy.data.gep, align 8
-  %fld.gep300 = getelementptr inbounds { ptr, ptr, ptr, ptr }, ptr %call.res9, i32 0, i32 3
-  %fld.load301 = load ptr, ptr %fld.gep300, align 8
-  %arr.cycle.len302 = load i64, ptr %fld.load301, align 8
-  %arr.cycle.data = getelementptr inbounds { i64, ptr, i64 }, ptr %fld.load301, i32 0, i32 1
-  %arr.cycle.data303 = load ptr, ptr %arr.cycle.data, align 8
-  br label %loop.header.978
+  %fld.gep356 = getelementptr inbounds nuw { ptr, ptr, ptr, ptr }, ptr %call.res62, i32 0, i32 3
+  %fld.load357 = load ptr, ptr %fld.gep356, align 8
+  %arr.cycle.len358 = load i64, ptr %fld.load357, align 8
+  %arr.cycle.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %fld.load357, i32 0, i32 1
+  %arr.cycle.data359 = load ptr, ptr %arr.cycle.data, align 8
+  br label %loop.header.1006
 
-choice.then158:                                   ; preds = %choice.then147
-  %fld.gep163 = getelementptr inbounds { ptr, { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 } }, ptr %call.res155, i32 0, i32 1
-  %fld.gep166 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %fld.gep163, i32 0, i32 1
-  %fld.load167 = load ptr, ptr %fld.gep166, align 8
-  %cat.seg169 = load i64, ptr %fld.load167, align 8
-  %cat.seg170 = and i64 %cat.seg169, 281474976710655
-  %str.tag171 = lshr i64 %cat.seg169, 48
-  %tag.immortal173 = icmp eq i64 %str.tag171, 0
-  %active.gen174 = load i64, ptr @dva_active_gen_tls, align 8
-  %tag.current175 = icmp eq i64 %str.tag171, %active.gen174
-  %tag.fast.ok176 = or i1 %tag.immortal173, %tag.current175
-  br i1 %tag.fast.ok176, label %str_ok172, label %tag.slow_check177
+choice.then214:                                   ; preds = %choice.then203
+  %fld.gep219 = getelementptr inbounds nuw { ptr, { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 } }, ptr %call.res211, i32 0, i32 1
+  %fld.gep222 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %fld.gep219, i32 0, i32 1
+  %fld.load223 = load ptr, ptr %fld.gep222, align 8
+  %cat.seg225 = load i64, ptr %fld.load223, align 8
+  %cat.seg226 = and i64 %cat.seg225, 281474976710655
+  %str.tag227 = lshr i64 %cat.seg225, 48
+  %tag.immortal229 = icmp eq i64 %str.tag227, 0
+  %active.gen230 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current231 = icmp eq i64 %str.tag227, %active.gen230
+  %tag.fast.ok232 = or i1 %tag.immortal229, %tag.current231
+  br i1 %tag.fast.ok232, label %str_ok228, label %tag.slow_check233
 
-choice.else159:                                   ; preds = %choice.then147
+choice.else215:                                   ; preds = %choice.then203
   call void @"lsp::send_result"(ptr %0, ptr @str.234.struct)
-  br label %choice.exit
+  br label %choice.exit67
 
-str_ok172:                                        ; preds = %tag.slow_check177, %choice.then158
-  %cat.seg178 = getelementptr inbounds { i64, ptr }, ptr %fld.load167, i32 0, i32 1
-  %cat.seg179 = load ptr, ptr %cat.seg178, align 8
-  %cat.seg183 = load i64, ptr %fld.load119, align 8
-  %cat.seg184 = and i64 %cat.seg183, 281474976710655
-  %str.tag185 = lshr i64 %cat.seg183, 48
-  %tag.immortal187 = icmp eq i64 %str.tag185, 0
-  %active.gen188 = load i64, ptr @dva_active_gen_tls, align 8
-  %tag.current189 = icmp eq i64 %str.tag185, %active.gen188
-  %tag.fast.ok190 = or i1 %tag.immortal187, %tag.current189
-  br i1 %tag.fast.ok190, label %str_ok186, label %tag.slow_check191
+str_ok228:                                        ; preds = %tag.slow_check233, %choice.then214
+  %cat.seg234 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load223, i32 0, i32 1
+  %cat.seg235 = load ptr, ptr %cat.seg234, align 8
+  %cat.seg239 = load i64, ptr %call.res172.fca.0.extract, align 8
+  %cat.seg240 = and i64 %cat.seg239, 281474976710655
+  %str.tag241 = lshr i64 %cat.seg239, 48
+  %tag.immortal243 = icmp eq i64 %str.tag241, 0
+  %active.gen244 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current245 = icmp eq i64 %str.tag241, %active.gen244
+  %tag.fast.ok246 = or i1 %tag.immortal243, %tag.current245
+  br i1 %tag.fast.ok246, label %str_ok242, label %tag.slow_check247
 
-tag.slow_check177:                                ; preds = %choice.then158
-  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag171)
-  br label %str_ok172
+tag.slow_check233:                                ; preds = %choice.then214
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag227)
+  br label %str_ok228
 
-str_ok186:                                        ; preds = %tag.slow_check191, %str_ok172
-  %cat.seg192 = getelementptr inbounds { i64, ptr }, ptr %fld.load119, i32 0, i32 1
-  %cat.seg193 = load ptr, ptr %cat.seg192, align 8
-  %cat.sum.len195 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 7, i64 %cat.seg170)
-  %sum196 = extractvalue { i64, i1 } %cat.sum.len195, 0
-  %cat.sum.len201 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum196, i64 13)
-  %sum202 = extractvalue { i64, i1 } %cat.sum.len201, 0
-  %cat.sum.len207 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum202, i64 %cat.seg184)
-  %sum208 = extractvalue { i64, i1 } %cat.sum.len207, 0
-  %cat.sum.len213 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum208, i64 3)
-  %sum214 = extractvalue { i64, i1 } %cat.sum.len213, 0
-  %concat.tot.len219 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum214, i64 1)
-  %sum220 = extractvalue { i64, i1 } %concat.tot.len219, 0
-  %arena.cur225 = load ptr, ptr @dva_active_arena_tls, align 8
-  %concat.buf226 = call ptr @dva_arena_alloc(ptr %arena.cur225, i64 %sum220)
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.buf226, ptr align 1 @str.252, i64 7, i1 false)
-  %cat.dst228 = getelementptr i8, ptr %concat.buf226, i64 7
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst228, ptr align 1 %cat.seg179, i64 %cat.seg170, i1 false)
-  %cat.off229 = add nuw nsw i64 7, %cat.seg170
-  %cat.dst230 = getelementptr i8, ptr %concat.buf226, i64 %cat.off229
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst230, ptr align 1 @str.253, i64 13, i1 false)
-  %cat.off231 = add nuw nsw i64 %cat.off229, 13
-  %cat.dst232 = getelementptr i8, ptr %concat.buf226, i64 %cat.off231
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst232, ptr align 1 %cat.seg193, i64 %cat.seg184, i1 false)
-  %cat.off233 = add nuw nsw i64 %cat.off231, %cat.seg184
-  %cat.dst234 = getelementptr i8, ptr %concat.buf226, i64 %cat.off233
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst234, ptr align 1 @str.254, i64 3, i1 false)
-  %concat.nul235 = getelementptr i8, ptr %concat.buf226, i64 %sum214
-  store i8 0, ptr %concat.nul235, align 1
-  %arena.cur236 = load ptr, ptr @dva_active_arena_tls, align 8
-  %concat.str237 = call ptr @dva_arena_alloc(ptr %arena.cur236, i64 16)
-  %str.tag.gen239 = load i64, ptr @dva_active_gen_tls, align 8
-  %str.tag.shift240 = shl i64 %str.tag.gen239, 48
-  %str.tagged.len241 = or i64 %sum214, %str.tag.shift240
-  store i64 %str.tagged.len241, ptr %concat.str237, align 8
-  %str.build.data.gep242 = getelementptr inbounds { i64, ptr }, ptr %concat.str237, i32 0, i32 1
-  store ptr %concat.buf226, ptr %str.build.data.gep242, align 8
-  %call.res246 = call { i64, ptr } @"json::escape_string"(ptr %concat.str237)
-  %arena.cur247 = load ptr, ptr @dva_active_arena_tls, align 8
-  %ret.ub.alloc248 = call ptr @dva_arena_alloc(ptr %arena.cur247, i64 16)
-  store { i64, ptr } %call.res246, ptr %ret.ub.alloc248, align 8
-  %cat.seg250 = load i64, ptr %ret.ub.alloc248, align 8
-  %cat.seg251 = and i64 %cat.seg250, 281474976710655
-  %str.tag252 = lshr i64 %cat.seg250, 48
-  %tag.immortal254 = icmp eq i64 %str.tag252, 0
-  %active.gen255 = load i64, ptr @dva_active_gen_tls, align 8
-  %tag.current256 = icmp eq i64 %str.tag252, %active.gen255
-  %tag.fast.ok257 = or i1 %tag.immortal254, %tag.current256
-  br i1 %tag.fast.ok257, label %str_ok253, label %tag.slow_check258
+str_ok242:                                        ; preds = %tag.slow_check247, %str_ok228
+  %cat.seg248 = getelementptr inbounds nuw { i64, ptr }, ptr %call.res172.fca.0.extract, i32 0, i32 1
+  %cat.seg249 = load ptr, ptr %cat.seg248, align 8
+  %cat.sum.len251 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 7, i64 %cat.seg226)
+  %sum252 = extractvalue { i64, i1 } %cat.sum.len251, 0
+  %cat.sum.len257 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum252, i64 13)
+  %sum258 = extractvalue { i64, i1 } %cat.sum.len257, 0
+  %cat.sum.len263 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum258, i64 %cat.seg240)
+  %sum264 = extractvalue { i64, i1 } %cat.sum.len263, 0
+  %cat.sum.len269 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum264, i64 3)
+  %sum270 = extractvalue { i64, i1 } %cat.sum.len269, 0
+  %concat.tot.len275 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum270, i64 1)
+  %sum276 = extractvalue { i64, i1 } %concat.tot.len275, 0
+  %arena.cur281 = load ptr, ptr @dva_active_arena_tls, align 8
+  %concat.buf282 = call ptr @dva_arena_alloc(ptr %arena.cur281, i64 %sum276)
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.buf282, ptr align 1 @str.252, i64 7, i1 false)
+  %cat.dst284 = getelementptr i8, ptr %concat.buf282, i64 7
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst284, ptr align 1 %cat.seg235, i64 %cat.seg226, i1 false)
+  %cat.off285 = add nuw nsw i64 7, %cat.seg226
+  %cat.dst286 = getelementptr i8, ptr %concat.buf282, i64 %cat.off285
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst286, ptr align 1 @str.253, i64 13, i1 false)
+  %cat.off287 = add nuw nsw i64 %cat.off285, 13
+  %cat.dst288 = getelementptr i8, ptr %concat.buf282, i64 %cat.off287
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst288, ptr align 1 %cat.seg249, i64 %cat.seg240, i1 false)
+  %cat.off289 = add nuw nsw i64 %cat.off287, %cat.seg240
+  %cat.dst290 = getelementptr i8, ptr %concat.buf282, i64 %cat.off289
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst290, ptr align 1 @str.254, i64 3, i1 false)
+  %concat.nul291 = getelementptr i8, ptr %concat.buf282, i64 %sum270
+  store i8 0, ptr %concat.nul291, align 1
+  %arena.cur292 = load ptr, ptr @dva_active_arena_tls, align 8
+  %concat.str293 = call ptr @dva_arena_alloc(ptr %arena.cur292, i64 16)
+  %str.tag.gen295 = load i64, ptr @dva_active_gen_tls, align 8
+  %str.tag.shift296 = shl i64 %str.tag.gen295, 48
+  %str.tagged.len297 = or i64 %sum270, %str.tag.shift296
+  store i64 %str.tagged.len297, ptr %concat.str293, align 8
+  %str.build.data.gep298 = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str293, i32 0, i32 1
+  store ptr %concat.buf282, ptr %str.build.data.gep298, align 8
+  %call.res302 = call { i64, ptr } @"json::escape_string"(ptr %concat.str293)
+  %arena.cur303 = load ptr, ptr @dva_active_arena_tls, align 8
+  %ret.ub.alloc304 = call ptr @dva_arena_alloc(ptr %arena.cur303, i64 16)
+  store { i64, ptr } %call.res302, ptr %ret.ub.alloc304, align 8
+  %cat.seg306 = load i64, ptr %ret.ub.alloc304, align 8
+  %cat.seg307 = and i64 %cat.seg306, 281474976710655
+  %str.tag308 = lshr i64 %cat.seg306, 48
+  %tag.immortal310 = icmp eq i64 %str.tag308, 0
+  %active.gen311 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current312 = icmp eq i64 %str.tag308, %active.gen311
+  %tag.fast.ok313 = or i1 %tag.immortal310, %tag.current312
+  br i1 %tag.fast.ok313, label %str_ok309, label %tag.slow_check314
 
-tag.slow_check191:                                ; preds = %str_ok172
-  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag185)
-  br label %str_ok186
+tag.slow_check247:                                ; preds = %str_ok228
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag241)
+  br label %str_ok242
 
-str_ok253:                                        ; preds = %tag.slow_check258, %str_ok186
-  %cat.seg259 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc248, i32 0, i32 1
-  %cat.seg260 = load ptr, ptr %cat.seg259, align 8
-  %cat.sum.len262 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 39, i64 %cat.seg251)
-  %sum263 = extractvalue { i64, i1 } %cat.sum.len262, 0
-  %cat.sum.len268 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum263, i64 2)
-  %sum269 = extractvalue { i64, i1 } %cat.sum.len268, 0
-  %concat.tot.len274 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum269, i64 1)
-  %sum275 = extractvalue { i64, i1 } %concat.tot.len274, 0
-  %arena.cur280 = load ptr, ptr @dva_active_arena_tls, align 8
-  %concat.buf281 = call ptr @dva_arena_alloc(ptr %arena.cur280, i64 %sum275)
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.buf281, ptr align 1 @str.251, i64 39, i1 false)
-  %cat.dst283 = getelementptr i8, ptr %concat.buf281, i64 39
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst283, ptr align 1 %cat.seg260, i64 %cat.seg251, i1 false)
-  %cat.off284 = add nuw nsw i64 39, %cat.seg251
-  %cat.dst285 = getelementptr i8, ptr %concat.buf281, i64 %cat.off284
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst285, ptr align 1 @str.59, i64 2, i1 false)
-  %concat.nul286 = getelementptr i8, ptr %concat.buf281, i64 %sum269
-  store i8 0, ptr %concat.nul286, align 1
-  %arena.cur287 = load ptr, ptr @dva_active_arena_tls, align 8
-  %concat.str288 = call ptr @dva_arena_alloc(ptr %arena.cur287, i64 16)
-  %str.tag.gen290 = load i64, ptr @dva_active_gen_tls, align 8
-  %str.tag.shift291 = shl i64 %str.tag.gen290, 48
-  %str.tagged.len292 = or i64 %sum269, %str.tag.shift291
-  store i64 %str.tagged.len292, ptr %concat.str288, align 8
-  %str.build.data.gep293 = getelementptr inbounds { i64, ptr }, ptr %concat.str288, i32 0, i32 1
-  store ptr %concat.buf281, ptr %str.build.data.gep293, align 8
-  call void @"lsp::send_result"(ptr %0, ptr %concat.str288)
-  br label %choice.exit
+str_ok309:                                        ; preds = %tag.slow_check314, %str_ok242
+  %cat.seg315 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc304, i32 0, i32 1
+  %cat.seg316 = load ptr, ptr %cat.seg315, align 8
+  %cat.sum.len318 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 39, i64 %cat.seg307)
+  %sum319 = extractvalue { i64, i1 } %cat.sum.len318, 0
+  %cat.sum.len324 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum319, i64 2)
+  %sum325 = extractvalue { i64, i1 } %cat.sum.len324, 0
+  %concat.tot.len330 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum325, i64 1)
+  %sum331 = extractvalue { i64, i1 } %concat.tot.len330, 0
+  %arena.cur336 = load ptr, ptr @dva_active_arena_tls, align 8
+  %concat.buf337 = call ptr @dva_arena_alloc(ptr %arena.cur336, i64 %sum331)
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.buf337, ptr align 1 @str.251, i64 39, i1 false)
+  %cat.dst339 = getelementptr i8, ptr %concat.buf337, i64 39
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst339, ptr align 1 %cat.seg316, i64 %cat.seg307, i1 false)
+  %cat.off340 = add nuw nsw i64 39, %cat.seg307
+  %cat.dst341 = getelementptr i8, ptr %concat.buf337, i64 %cat.off340
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst341, ptr align 1 @str.59, i64 2, i1 false)
+  %concat.nul342 = getelementptr i8, ptr %concat.buf337, i64 %sum325
+  store i8 0, ptr %concat.nul342, align 1
+  %arena.cur343 = load ptr, ptr @dva_active_arena_tls, align 8
+  %concat.str344 = call ptr @dva_arena_alloc(ptr %arena.cur343, i64 16)
+  %str.tag.gen346 = load i64, ptr @dva_active_gen_tls, align 8
+  %str.tag.shift347 = shl i64 %str.tag.gen346, 48
+  %str.tagged.len348 = or i64 %sum325, %str.tag.shift347
+  store i64 %str.tagged.len348, ptr %concat.str344, align 8
+  %str.build.data.gep349 = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str344, i32 0, i32 1
+  store ptr %concat.buf337, ptr %str.build.data.gep349, align 8
+  call void @"lsp::send_result"(ptr %0, ptr %concat.str344)
+  br label %choice.exit67
 
-tag.slow_check258:                                ; preds = %str_ok186
-  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag252)
-  br label %str_ok253
+tag.slow_check314:                                ; preds = %str_ok242
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag308)
+  br label %str_ok309
 
-loop.header.978:                                  ; preds = %choice.exit341, %choice.else148
-  %"var.hit_det'.0" = phi ptr [ %copy.str, %choice.else148 ], [ %"var.hit_det'.1", %choice.exit341 ]
-  %"var.hit_local_ln'.0" = phi i64 [ 0, %choice.else148 ], [ %"var.hit_local_ln'.1", %choice.exit341 ]
-  %loop.idx.978.0 = phi i64 [ 0, %choice.else148 ], [ %loop.next, %choice.exit341 ]
-  %loop.cond = icmp slt i64 %loop.idx.978.0, %arr.cycle.len302
-  br i1 %loop.cond, label %loop.body.978, label %loop.exit.978
+loop.header.1006:                                 ; preds = %choice.exit398, %choice.else204
+  %"var.hit_det'.0" = phi ptr [ %copy.str, %choice.else204 ], [ %"var.hit_det'.1", %choice.exit398 ]
+  %"var.hit_local_ln'.0" = phi i64 [ 0, %choice.else204 ], [ %"var.hit_local_ln'.1", %choice.exit398 ]
+  %loop.idx.1006.0 = phi i64 [ 0, %choice.else204 ], [ %loop.next, %choice.exit398 ]
+  %loop.cond = icmp slt i64 %loop.idx.1006.0, %arr.cycle.len358
+  br i1 %loop.cond, label %loop.body.1006, label %loop.exit.1006
 
-loop.body.978:                                    ; preds = %loop.header.978
-  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data303, i64 %loop.idx.978.0
+loop.body.1006:                                   ; preds = %loop.header.1006
+  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data359, i64 %loop.idx.1006.0
   %arr.elem.raw = load i64, ptr %arr.elem.gep, align 8
   %slot.i2p = inttoptr i64 %arr.elem.raw to ptr
-  %fld.load307 = load ptr, ptr %slot.i2p, align 8
-  %eq.lhs.len310 = load i64, ptr %fld.load307, align 8
-  %eq.lhs.len311 = and i64 %eq.lhs.len310, 281474976710655
-  %str.tag312 = lshr i64 %eq.lhs.len310, 48
-  %tag.immortal314 = icmp eq i64 %str.tag312, 0
-  %active.gen315 = load i64, ptr @dva_active_gen_tls, align 8
-  %tag.current316 = icmp eq i64 %str.tag312, %active.gen315
-  %tag.fast.ok317 = or i1 %tag.immortal314, %tag.current316
-  br i1 %tag.fast.ok317, label %str_ok313, label %tag.slow_check318
+  %fld.load364 = load ptr, ptr %slot.i2p, align 8
+  %eq.lhs.len367 = load i64, ptr %fld.load364, align 8
+  %eq.lhs.len368 = and i64 %eq.lhs.len367, 281474976710655
+  %str.tag369 = lshr i64 %eq.lhs.len367, 48
+  %tag.immortal371 = icmp eq i64 %str.tag369, 0
+  %active.gen372 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current373 = icmp eq i64 %str.tag369, %active.gen372
+  %tag.fast.ok374 = or i1 %tag.immortal371, %tag.current373
+  br i1 %tag.fast.ok374, label %str_ok370, label %tag.slow_check375
 
-loop.exit.978:                                    ; preds = %loop.header.978
-  %eq.lhs.len396 = load i64, ptr %"var.hit_det'.0", align 8
-  %eq.lhs.len397 = and i64 %eq.lhs.len396, 281474976710655
-  %str.tag398 = lshr i64 %eq.lhs.len396, 48
-  %tag.immortal400 = icmp eq i64 %str.tag398, 0
-  %active.gen401 = load i64, ptr @dva_active_gen_tls, align 8
-  %tag.current402 = icmp eq i64 %str.tag398, %active.gen401
-  %tag.fast.ok403 = or i1 %tag.immortal400, %tag.current402
-  br i1 %tag.fast.ok403, label %str_ok399, label %tag.slow_check404
+loop.exit.1006:                                   ; preds = %loop.header.1006
+  %eq.lhs.len453 = load i64, ptr %"var.hit_det'.0", align 8
+  %eq.lhs.len454 = and i64 %eq.lhs.len453, 281474976710655
+  %str.tag455 = lshr i64 %eq.lhs.len453, 48
+  %tag.immortal457 = icmp eq i64 %str.tag455, 0
+  %active.gen458 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current459 = icmp eq i64 %str.tag455, %active.gen458
+  %tag.fast.ok460 = or i1 %tag.immortal457, %tag.current459
+  br i1 %tag.fast.ok460, label %str_ok456, label %tag.slow_check461
 
-str_ok313:                                        ; preds = %tag.slow_check318, %loop.body.978
-  %eq.rhs.len320 = load i64, ptr %fld.load122, align 8
-  %eq.rhs.len321 = and i64 %eq.rhs.len320, 281474976710655
-  %str.tag322 = lshr i64 %eq.rhs.len320, 48
-  %tag.immortal324 = icmp eq i64 %str.tag322, 0
-  %active.gen325 = load i64, ptr @dva_active_gen_tls, align 8
-  %tag.current326 = icmp eq i64 %str.tag322, %active.gen325
-  %tag.fast.ok327 = or i1 %tag.immortal324, %tag.current326
-  br i1 %tag.fast.ok327, label %str_ok323, label %tag.slow_check328
+str_ok370:                                        ; preds = %tag.slow_check375, %loop.body.1006
+  %eq.rhs.len377 = load i64, ptr %call.res172.fca.1.extract, align 8
+  %eq.rhs.len378 = and i64 %eq.rhs.len377, 281474976710655
+  %str.tag379 = lshr i64 %eq.rhs.len377, 48
+  %tag.immortal381 = icmp eq i64 %str.tag379, 0
+  %active.gen382 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current383 = icmp eq i64 %str.tag379, %active.gen382
+  %tag.fast.ok384 = or i1 %tag.immortal381, %tag.current383
+  br i1 %tag.fast.ok384, label %str_ok380, label %tag.slow_check385
 
-tag.slow_check318:                                ; preds = %loop.body.978
-  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag312)
-  br label %str_ok313
+tag.slow_check375:                                ; preds = %loop.body.1006
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag369)
+  br label %str_ok370
 
-str_ok323:                                        ; preds = %tag.slow_check328, %str_ok313
-  %eq.len329 = icmp eq i64 %eq.lhs.len311, %eq.rhs.len321
-  br i1 %eq.len329, label %str.eq.then330, label %choice.exit341
+str_ok380:                                        ; preds = %tag.slow_check385, %str_ok370
+  %eq.len386 = icmp eq i64 %eq.lhs.len368, %eq.rhs.len378
+  br i1 %eq.len386, label %str.eq.then387, label %choice.exit398
 
-tag.slow_check328:                                ; preds = %str_ok313
-  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag322)
-  br label %str_ok323
+tag.slow_check385:                                ; preds = %str_ok370
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag379)
+  br label %str_ok380
 
-str.eq.then330:                                   ; preds = %str_ok323
-  %eq.lhs.data333 = getelementptr inbounds { i64, ptr }, ptr %fld.load307, i32 0, i32 1
-  %eq.lhs.data334 = load ptr, ptr %eq.lhs.data333, align 8
-  %eq.rhs.data335 = getelementptr inbounds { i64, ptr }, ptr %fld.load122, i32 0, i32 1
-  %eq.rhs.data336 = load ptr, ptr %eq.rhs.data335, align 8
-  %eq.memcmp337 = call i32 @memcmp(ptr %eq.lhs.data334, ptr %eq.rhs.data336, i64 %eq.lhs.len311)
-  %eq.cmp.zero338 = icmp eq i32 %eq.memcmp337, 0
-  br i1 %eq.cmp.zero338, label %choice.then340, label %choice.exit341
+str.eq.then387:                                   ; preds = %str_ok380
+  %eq.lhs.data390 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load364, i32 0, i32 1
+  %eq.lhs.data391 = load ptr, ptr %eq.lhs.data390, align 8
+  %eq.rhs.data392 = getelementptr inbounds nuw { i64, ptr }, ptr %call.res172.fca.1.extract, i32 0, i32 1
+  %eq.rhs.data393 = load ptr, ptr %eq.rhs.data392, align 8
+  %eq.memcmp394 = call i32 @memcmp(ptr %eq.lhs.data391, ptr %eq.rhs.data393, i64 %eq.lhs.len368)
+  %eq.cmp.zero395 = icmp eq i32 %eq.memcmp394, 0
+  br i1 %eq.cmp.zero395, label %choice.then397, label %choice.exit398
 
-choice.then340:                                   ; preds = %str.eq.then330
-  %fld.gep343 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 8
-  %fld.load344 = load i1, ptr %fld.gep343, align 1
-  br i1 %fld.load344, label %choice.then345, label %choice.else346
+choice.then397:                                   ; preds = %str.eq.then387
+  %fld.gep400 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 8
+  %fld.load401 = load i1, ptr %fld.gep400, align 1
+  br i1 %fld.load401, label %choice.then402, label %choice.else403
 
-choice.exit341:                                   ; preds = %str.eq.then380, %choice.then389, %str_ok371, %choice.then345, %choice.then358, %str_ok323, %str.eq.then330
-  %"var.hit_det'.1" = phi ptr [ %"var.hit_det'.0", %str.eq.then330 ], [ %"var.hit_det'.0", %str_ok323 ], [ %fld.load365, %choice.then358 ], [ %"var.hit_det'.0", %choice.then345 ], [ %fld.load393, %choice.then389 ], [ %"var.hit_det'.0", %str.eq.then380 ], [ %"var.hit_det'.0", %str_ok371 ]
-  %"var.hit_local_ln'.1" = phi i64 [ %"var.hit_local_ln'.0", %str.eq.then330 ], [ %"var.hit_local_ln'.0", %str_ok323 ], [ %fld.load350, %choice.then358 ], [ %"var.hit_local_ln'.0", %choice.then345 ], [ %"var.hit_local_ln'.0", %str_ok371 ], [ %"var.hit_local_ln'.0", %choice.then389 ], [ %"var.hit_local_ln'.0", %str.eq.then380 ]
-  %loop.next = add i64 %loop.idx.978.0, 1
-  br label %loop.header.978
+choice.exit398:                                   ; preds = %str.eq.then437, %choice.then446, %str_ok428, %choice.then402, %choice.then415, %str_ok380, %str.eq.then387
+  %"var.hit_det'.1" = phi ptr [ %"var.hit_det'.0", %str.eq.then387 ], [ %"var.hit_det'.0", %str_ok380 ], [ %fld.load422, %choice.then415 ], [ %"var.hit_det'.0", %choice.then402 ], [ %fld.load450, %choice.then446 ], [ %"var.hit_det'.0", %str.eq.then437 ], [ %"var.hit_det'.0", %str_ok428 ]
+  %"var.hit_local_ln'.1" = phi i64 [ %"var.hit_local_ln'.0", %str.eq.then387 ], [ %"var.hit_local_ln'.0", %str_ok380 ], [ %fld.load407, %choice.then415 ], [ %"var.hit_local_ln'.0", %choice.then402 ], [ %"var.hit_local_ln'.0", %str_ok428 ], [ %"var.hit_local_ln'.0", %choice.then446 ], [ %"var.hit_local_ln'.0", %str.eq.then437 ]
+  %loop.next = add i64 %loop.idx.1006.0, 1
+  br label %loop.header.1006
 
-choice.then345:                                   ; preds = %choice.then340
-  %fld.gep349 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 3
-  %fld.load350 = load i64, ptr %fld.gep349, align 8
-  %addtmp = add i64 %fld.load4, 1
-  %cmptmp352 = icmp sle i64 %fld.load350, %addtmp
-  %cmptmp357 = icmp sge i64 %fld.load350, %"var.hit_local_ln'.0"
-  %and.979.phi = select i1 %cmptmp352, i1 %cmptmp357, i1 false
-  br i1 %and.979.phi, label %choice.then358, label %choice.exit341
+choice.then402:                                   ; preds = %choice.then397
+  %fld.gep406 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 3
+  %fld.load407 = load i64, ptr %fld.gep406, align 8
+  %addtmp = add i64 %choice.res35, 1
+  %cmptmp409 = icmp sle i64 %fld.load407, %addtmp
+  %cmptmp414 = icmp sge i64 %fld.load407, %"var.hit_local_ln'.0"
+  %and.1007.phi = select i1 %cmptmp409, i1 %cmptmp414, i1 false
+  br i1 %and.1007.phi, label %choice.then415, label %choice.exit398
 
-choice.else346:                                   ; preds = %choice.then340
-  %eq.lhs.len368 = load i64, ptr %"var.hit_det'.0", align 8
-  %eq.lhs.len369 = and i64 %eq.lhs.len368, 281474976710655
-  %str.tag370 = lshr i64 %eq.lhs.len368, 48
-  %tag.immortal372 = icmp eq i64 %str.tag370, 0
-  %active.gen373 = load i64, ptr @dva_active_gen_tls, align 8
-  %tag.current374 = icmp eq i64 %str.tag370, %active.gen373
-  %tag.fast.ok375 = or i1 %tag.immortal372, %tag.current374
-  br i1 %tag.fast.ok375, label %str_ok371, label %tag.slow_check376
+choice.else403:                                   ; preds = %choice.then397
+  %eq.lhs.len425 = load i64, ptr %"var.hit_det'.0", align 8
+  %eq.lhs.len426 = and i64 %eq.lhs.len425, 281474976710655
+  %str.tag427 = lshr i64 %eq.lhs.len425, 48
+  %tag.immortal429 = icmp eq i64 %str.tag427, 0
+  %active.gen430 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current431 = icmp eq i64 %str.tag427, %active.gen430
+  %tag.fast.ok432 = or i1 %tag.immortal429, %tag.current431
+  br i1 %tag.fast.ok432, label %str_ok428, label %tag.slow_check433
 
-choice.then358:                                   ; preds = %choice.then345
-  %fld.gep364 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 1
-  %fld.load365 = load ptr, ptr %fld.gep364, align 8
-  br label %choice.exit341
+choice.then415:                                   ; preds = %choice.then402
+  %fld.gep421 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 1
+  %fld.load422 = load ptr, ptr %fld.gep421, align 8
+  br label %choice.exit398
 
-str_ok371:                                        ; preds = %tag.slow_check376, %choice.else346
-  %eq.len379 = icmp eq i64 %eq.lhs.len369, 0
-  br i1 %eq.len379, label %str.eq.then380, label %choice.exit341
+str_ok428:                                        ; preds = %tag.slow_check433, %choice.else403
+  %eq.len436 = icmp eq i64 %eq.lhs.len426, 0
+  br i1 %eq.len436, label %str.eq.then437, label %choice.exit398
 
-tag.slow_check376:                                ; preds = %choice.else346
-  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag370)
-  br label %str_ok371
+tag.slow_check433:                                ; preds = %choice.else403
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag427)
+  br label %str_ok428
 
-str.eq.then380:                                   ; preds = %str_ok371
-  %eq.lhs.data383 = getelementptr inbounds { i64, ptr }, ptr %"var.hit_det'.0", i32 0, i32 1
-  %eq.lhs.data384 = load ptr, ptr %eq.lhs.data383, align 8
-  %eq.memcmp386 = call i32 @memcmp(ptr %eq.lhs.data384, ptr @str.0, i64 0)
-  %eq.cmp.zero387 = icmp eq i32 %eq.memcmp386, 0
-  br i1 %eq.cmp.zero387, label %choice.then389, label %choice.exit341
+str.eq.then437:                                   ; preds = %str_ok428
+  %eq.lhs.data440 = getelementptr inbounds nuw { i64, ptr }, ptr %"var.hit_det'.0", i32 0, i32 1
+  %eq.lhs.data441 = load ptr, ptr %eq.lhs.data440, align 8
+  %eq.memcmp443 = call i32 @memcmp(ptr %eq.lhs.data441, ptr @str.0, i64 0)
+  %eq.cmp.zero444 = icmp eq i32 %eq.memcmp443, 0
+  br i1 %eq.cmp.zero444, label %choice.then446, label %choice.exit398
 
-choice.then389:                                   ; preds = %str.eq.then380
-  %fld.gep392 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 1
-  %fld.load393 = load ptr, ptr %fld.gep392, align 8
-  br label %choice.exit341
+choice.then446:                                   ; preds = %str.eq.then437
+  %fld.gep449 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 1
+  %fld.load450 = load ptr, ptr %fld.gep449, align 8
+  br label %choice.exit398
 
-str_ok399:                                        ; preds = %tag.slow_check404, %loop.exit.978
-  %eq.len407 = icmp eq i64 %eq.lhs.len397, 0
-  br i1 %eq.len407, label %str.eq.then408, label %str.eq.merge410
+str_ok456:                                        ; preds = %tag.slow_check461, %loop.exit.1006
+  %eq.len464 = icmp eq i64 %eq.lhs.len454, 0
+  br i1 %eq.len464, label %str.eq.then465, label %str.eq.merge467
 
-tag.slow_check404:                                ; preds = %loop.exit.978
-  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag398)
-  br label %str_ok399
+tag.slow_check461:                                ; preds = %loop.exit.1006
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag455)
+  br label %str_ok456
 
-str.eq.then408:                                   ; preds = %str_ok399
-  %eq.lhs.data411 = getelementptr inbounds { i64, ptr }, ptr %"var.hit_det'.0", i32 0, i32 1
-  %eq.lhs.data412 = load ptr, ptr %eq.lhs.data411, align 8
-  %eq.memcmp414 = call i32 @memcmp(ptr %eq.lhs.data412, ptr @str.0, i64 0)
-  %eq.cmp.zero415 = icmp eq i32 %eq.memcmp414, 0
-  br label %str.eq.merge410
+str.eq.then465:                                   ; preds = %str_ok456
+  %eq.lhs.data468 = getelementptr inbounds nuw { i64, ptr }, ptr %"var.hit_det'.0", i32 0, i32 1
+  %eq.lhs.data469 = load ptr, ptr %eq.lhs.data468, align 8
+  %eq.memcmp471 = call i32 @memcmp(ptr %eq.lhs.data469, ptr @str.0, i64 0)
+  %eq.cmp.zero472 = icmp eq i32 %eq.memcmp471, 0
+  br label %str.eq.merge467
 
-str.eq.merge410:                                  ; preds = %str_ok399, %str.eq.then408
-  %str.eq.result416 = phi i1 [ %eq.cmp.zero415, %str.eq.then408 ], [ false, %str_ok399 ]
-  %str.neq417 = xor i1 %str.eq.result416, true
-  br i1 %str.neq417, label %choice.then418, label %choice.else419
+str.eq.merge467:                                  ; preds = %str_ok456, %str.eq.then465
+  %str.eq.result473 = phi i1 [ %eq.cmp.zero472, %str.eq.then465 ], [ false, %str_ok456 ]
+  %str.neq474 = xor i1 %str.eq.result473, true
+  br i1 %str.neq474, label %choice.then475, label %choice.else476
 
-choice.then418:                                   ; preds = %str.eq.merge410
-  %cat.seg424 = load i64, ptr %"var.hit_det'.0", align 8
-  %cat.seg425 = and i64 %cat.seg424, 281474976710655
-  %str.tag426 = lshr i64 %cat.seg424, 48
-  %tag.immortal428 = icmp eq i64 %str.tag426, 0
-  %active.gen429 = load i64, ptr @dva_active_gen_tls, align 8
-  %tag.current430 = icmp eq i64 %str.tag426, %active.gen429
-  %tag.fast.ok431 = or i1 %tag.immortal428, %tag.current430
-  br i1 %tag.fast.ok431, label %str_ok427, label %tag.slow_check432
+choice.then475:                                   ; preds = %str.eq.merge467
+  %cat.seg481 = load i64, ptr %"var.hit_det'.0", align 8
+  %cat.seg482 = and i64 %cat.seg481, 281474976710655
+  %str.tag483 = lshr i64 %cat.seg481, 48
+  %tag.immortal485 = icmp eq i64 %str.tag483, 0
+  %active.gen486 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current487 = icmp eq i64 %str.tag483, %active.gen486
+  %tag.fast.ok488 = or i1 %tag.immortal485, %tag.current487
+  br i1 %tag.fast.ok488, label %str_ok484, label %tag.slow_check489
 
-choice.else419:                                   ; preds = %str.eq.merge410
-  %call.res521 = call { i64, ptr } @"lsp::builtin_hover_doc"(ptr %ret.ub.alloc18)
-  %arena.cur522 = load ptr, ptr @dva_active_arena_tls, align 8
-  %ret.ub.alloc523 = call ptr @dva_arena_alloc(ptr %arena.cur522, i64 16)
-  store { i64, ptr } %call.res521, ptr %ret.ub.alloc523, align 8
-  %eq.lhs.len526 = load i64, ptr %ret.ub.alloc523, align 8
-  %eq.lhs.len527 = and i64 %eq.lhs.len526, 281474976710655
-  %str.tag528 = lshr i64 %eq.lhs.len526, 48
-  %tag.immortal530 = icmp eq i64 %str.tag528, 0
-  %active.gen531 = load i64, ptr @dva_active_gen_tls, align 8
-  %tag.current532 = icmp eq i64 %str.tag528, %active.gen531
-  %tag.fast.ok533 = or i1 %tag.immortal530, %tag.current532
-  br i1 %tag.fast.ok533, label %str_ok529, label %tag.slow_check534
+choice.else476:                                   ; preds = %str.eq.merge467
+  %call.res578 = call { i64, ptr } @"lsp::builtin_hover_doc"(ptr %ret.ub.alloc)
+  %arena.cur579 = load ptr, ptr @dva_active_arena_tls, align 8
+  %ret.ub.alloc580 = call ptr @dva_arena_alloc(ptr %arena.cur579, i64 16)
+  store { i64, ptr } %call.res578, ptr %ret.ub.alloc580, align 8
+  %eq.lhs.len583 = load i64, ptr %ret.ub.alloc580, align 8
+  %eq.lhs.len584 = and i64 %eq.lhs.len583, 281474976710655
+  %str.tag585 = lshr i64 %eq.lhs.len583, 48
+  %tag.immortal587 = icmp eq i64 %str.tag585, 0
+  %active.gen588 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current589 = icmp eq i64 %str.tag585, %active.gen588
+  %tag.fast.ok590 = or i1 %tag.immortal587, %tag.current589
+  br i1 %tag.fast.ok590, label %str_ok586, label %tag.slow_check591
 
-str_ok427:                                        ; preds = %tag.slow_check432, %choice.then418
-  %cat.seg433 = getelementptr inbounds { i64, ptr }, ptr %"var.hit_det'.0", i32 0, i32 1
-  %cat.seg434 = load ptr, ptr %cat.seg433, align 8
-  %cat.sum.len436 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 7, i64 %cat.seg425)
-  %sum437 = extractvalue { i64, i1 } %cat.sum.len436, 0
-  %cat.sum.len442 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum437, i64 4)
-  %sum443 = extractvalue { i64, i1 } %cat.sum.len442, 0
-  %concat.tot.len448 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum443, i64 1)
-  %sum449 = extractvalue { i64, i1 } %concat.tot.len448, 0
-  %arena.cur454 = load ptr, ptr @dva_active_arena_tls, align 8
-  %concat.buf455 = call ptr @dva_arena_alloc(ptr %arena.cur454, i64 %sum449)
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.buf455, ptr align 1 @str.252, i64 7, i1 false)
-  %cat.dst457 = getelementptr i8, ptr %concat.buf455, i64 7
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst457, ptr align 1 %cat.seg434, i64 %cat.seg425, i1 false)
-  %cat.off458 = add nuw nsw i64 7, %cat.seg425
-  %cat.dst459 = getelementptr i8, ptr %concat.buf455, i64 %cat.off458
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst459, ptr align 1 @str.255, i64 4, i1 false)
-  %concat.nul460 = getelementptr i8, ptr %concat.buf455, i64 %sum443
-  store i8 0, ptr %concat.nul460, align 1
-  %arena.cur461 = load ptr, ptr @dva_active_arena_tls, align 8
-  %concat.str462 = call ptr @dva_arena_alloc(ptr %arena.cur461, i64 16)
-  %str.tag.gen464 = load i64, ptr @dva_active_gen_tls, align 8
-  %str.tag.shift465 = shl i64 %str.tag.gen464, 48
-  %str.tagged.len466 = or i64 %sum443, %str.tag.shift465
-  store i64 %str.tagged.len466, ptr %concat.str462, align 8
-  %str.build.data.gep467 = getelementptr inbounds { i64, ptr }, ptr %concat.str462, i32 0, i32 1
-  store ptr %concat.buf455, ptr %str.build.data.gep467, align 8
-  %call.res472 = call { i64, ptr } @"json::escape_string"(ptr %concat.str462)
-  %arena.cur473 = load ptr, ptr @dva_active_arena_tls, align 8
-  %ret.ub.alloc474 = call ptr @dva_arena_alloc(ptr %arena.cur473, i64 16)
-  store { i64, ptr } %call.res472, ptr %ret.ub.alloc474, align 8
-  %cat.seg476 = load i64, ptr %ret.ub.alloc474, align 8
-  %cat.seg477 = and i64 %cat.seg476, 281474976710655
-  %str.tag478 = lshr i64 %cat.seg476, 48
-  %tag.immortal480 = icmp eq i64 %str.tag478, 0
-  %active.gen481 = load i64, ptr @dva_active_gen_tls, align 8
-  %tag.current482 = icmp eq i64 %str.tag478, %active.gen481
-  %tag.fast.ok483 = or i1 %tag.immortal480, %tag.current482
-  br i1 %tag.fast.ok483, label %str_ok479, label %tag.slow_check484
+str_ok484:                                        ; preds = %tag.slow_check489, %choice.then475
+  %cat.seg490 = getelementptr inbounds nuw { i64, ptr }, ptr %"var.hit_det'.0", i32 0, i32 1
+  %cat.seg491 = load ptr, ptr %cat.seg490, align 8
+  %cat.sum.len493 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 7, i64 %cat.seg482)
+  %sum494 = extractvalue { i64, i1 } %cat.sum.len493, 0
+  %cat.sum.len499 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum494, i64 4)
+  %sum500 = extractvalue { i64, i1 } %cat.sum.len499, 0
+  %concat.tot.len505 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum500, i64 1)
+  %sum506 = extractvalue { i64, i1 } %concat.tot.len505, 0
+  %arena.cur511 = load ptr, ptr @dva_active_arena_tls, align 8
+  %concat.buf512 = call ptr @dva_arena_alloc(ptr %arena.cur511, i64 %sum506)
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.buf512, ptr align 1 @str.252, i64 7, i1 false)
+  %cat.dst514 = getelementptr i8, ptr %concat.buf512, i64 7
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst514, ptr align 1 %cat.seg491, i64 %cat.seg482, i1 false)
+  %cat.off515 = add nuw nsw i64 7, %cat.seg482
+  %cat.dst516 = getelementptr i8, ptr %concat.buf512, i64 %cat.off515
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst516, ptr align 1 @str.255, i64 4, i1 false)
+  %concat.nul517 = getelementptr i8, ptr %concat.buf512, i64 %sum500
+  store i8 0, ptr %concat.nul517, align 1
+  %arena.cur518 = load ptr, ptr @dva_active_arena_tls, align 8
+  %concat.str519 = call ptr @dva_arena_alloc(ptr %arena.cur518, i64 16)
+  %str.tag.gen521 = load i64, ptr @dva_active_gen_tls, align 8
+  %str.tag.shift522 = shl i64 %str.tag.gen521, 48
+  %str.tagged.len523 = or i64 %sum500, %str.tag.shift522
+  store i64 %str.tagged.len523, ptr %concat.str519, align 8
+  %str.build.data.gep524 = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str519, i32 0, i32 1
+  store ptr %concat.buf512, ptr %str.build.data.gep524, align 8
+  %call.res529 = call { i64, ptr } @"json::escape_string"(ptr %concat.str519)
+  %arena.cur530 = load ptr, ptr @dva_active_arena_tls, align 8
+  %ret.ub.alloc531 = call ptr @dva_arena_alloc(ptr %arena.cur530, i64 16)
+  store { i64, ptr } %call.res529, ptr %ret.ub.alloc531, align 8
+  %cat.seg533 = load i64, ptr %ret.ub.alloc531, align 8
+  %cat.seg534 = and i64 %cat.seg533, 281474976710655
+  %str.tag535 = lshr i64 %cat.seg533, 48
+  %tag.immortal537 = icmp eq i64 %str.tag535, 0
+  %active.gen538 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current539 = icmp eq i64 %str.tag535, %active.gen538
+  %tag.fast.ok540 = or i1 %tag.immortal537, %tag.current539
+  br i1 %tag.fast.ok540, label %str_ok536, label %tag.slow_check541
 
-tag.slow_check432:                                ; preds = %choice.then418
-  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag426)
-  br label %str_ok427
+tag.slow_check489:                                ; preds = %choice.then475
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag483)
+  br label %str_ok484
 
-str_ok479:                                        ; preds = %tag.slow_check484, %str_ok427
-  %cat.seg485 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc474, i32 0, i32 1
-  %cat.seg486 = load ptr, ptr %cat.seg485, align 8
-  %cat.sum.len488 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 39, i64 %cat.seg477)
-  %sum489 = extractvalue { i64, i1 } %cat.sum.len488, 0
-  %cat.sum.len494 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum489, i64 2)
-  %sum495 = extractvalue { i64, i1 } %cat.sum.len494, 0
-  %concat.tot.len500 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum495, i64 1)
-  %sum501 = extractvalue { i64, i1 } %concat.tot.len500, 0
-  %arena.cur506 = load ptr, ptr @dva_active_arena_tls, align 8
-  %concat.buf507 = call ptr @dva_arena_alloc(ptr %arena.cur506, i64 %sum501)
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.buf507, ptr align 1 @str.251, i64 39, i1 false)
-  %cat.dst509 = getelementptr i8, ptr %concat.buf507, i64 39
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst509, ptr align 1 %cat.seg486, i64 %cat.seg477, i1 false)
-  %cat.off510 = add nuw nsw i64 39, %cat.seg477
-  %cat.dst511 = getelementptr i8, ptr %concat.buf507, i64 %cat.off510
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst511, ptr align 1 @str.59, i64 2, i1 false)
-  %concat.nul512 = getelementptr i8, ptr %concat.buf507, i64 %sum495
-  store i8 0, ptr %concat.nul512, align 1
-  %arena.cur513 = load ptr, ptr @dva_active_arena_tls, align 8
-  %concat.str514 = call ptr @dva_arena_alloc(ptr %arena.cur513, i64 16)
-  %str.tag.gen516 = load i64, ptr @dva_active_gen_tls, align 8
-  %str.tag.shift517 = shl i64 %str.tag.gen516, 48
-  %str.tagged.len518 = or i64 %sum495, %str.tag.shift517
-  store i64 %str.tagged.len518, ptr %concat.str514, align 8
-  %str.build.data.gep519 = getelementptr inbounds { i64, ptr }, ptr %concat.str514, i32 0, i32 1
-  store ptr %concat.buf507, ptr %str.build.data.gep519, align 8
-  call void @"lsp::send_result"(ptr %0, ptr %concat.str514)
-  br label %choice.exit
+str_ok536:                                        ; preds = %tag.slow_check541, %str_ok484
+  %cat.seg542 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc531, i32 0, i32 1
+  %cat.seg543 = load ptr, ptr %cat.seg542, align 8
+  %cat.sum.len545 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 39, i64 %cat.seg534)
+  %sum546 = extractvalue { i64, i1 } %cat.sum.len545, 0
+  %cat.sum.len551 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum546, i64 2)
+  %sum552 = extractvalue { i64, i1 } %cat.sum.len551, 0
+  %concat.tot.len557 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum552, i64 1)
+  %sum558 = extractvalue { i64, i1 } %concat.tot.len557, 0
+  %arena.cur563 = load ptr, ptr @dva_active_arena_tls, align 8
+  %concat.buf564 = call ptr @dva_arena_alloc(ptr %arena.cur563, i64 %sum558)
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.buf564, ptr align 1 @str.251, i64 39, i1 false)
+  %cat.dst566 = getelementptr i8, ptr %concat.buf564, i64 39
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst566, ptr align 1 %cat.seg543, i64 %cat.seg534, i1 false)
+  %cat.off567 = add nuw nsw i64 39, %cat.seg534
+  %cat.dst568 = getelementptr i8, ptr %concat.buf564, i64 %cat.off567
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst568, ptr align 1 @str.59, i64 2, i1 false)
+  %concat.nul569 = getelementptr i8, ptr %concat.buf564, i64 %sum552
+  store i8 0, ptr %concat.nul569, align 1
+  %arena.cur570 = load ptr, ptr @dva_active_arena_tls, align 8
+  %concat.str571 = call ptr @dva_arena_alloc(ptr %arena.cur570, i64 16)
+  %str.tag.gen573 = load i64, ptr @dva_active_gen_tls, align 8
+  %str.tag.shift574 = shl i64 %str.tag.gen573, 48
+  %str.tagged.len575 = or i64 %sum552, %str.tag.shift574
+  store i64 %str.tagged.len575, ptr %concat.str571, align 8
+  %str.build.data.gep576 = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str571, i32 0, i32 1
+  store ptr %concat.buf564, ptr %str.build.data.gep576, align 8
+  call void @"lsp::send_result"(ptr %0, ptr %concat.str571)
+  br label %choice.exit67
 
-tag.slow_check484:                                ; preds = %str_ok427
-  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag478)
-  br label %str_ok479
+tag.slow_check541:                                ; preds = %str_ok484
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag535)
+  br label %str_ok536
 
-str_ok529:                                        ; preds = %tag.slow_check534, %choice.else419
-  %eq.len537 = icmp eq i64 %eq.lhs.len527, 0
-  br i1 %eq.len537, label %str.eq.then538, label %str.eq.merge540
+str_ok586:                                        ; preds = %tag.slow_check591, %choice.else476
+  %eq.len594 = icmp eq i64 %eq.lhs.len584, 0
+  br i1 %eq.len594, label %str.eq.then595, label %str.eq.merge597
 
-tag.slow_check534:                                ; preds = %choice.else419
-  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag528)
-  br label %str_ok529
+tag.slow_check591:                                ; preds = %choice.else476
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag585)
+  br label %str_ok586
 
-str.eq.then538:                                   ; preds = %str_ok529
-  %eq.lhs.data541 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc523, i32 0, i32 1
-  %eq.lhs.data542 = load ptr, ptr %eq.lhs.data541, align 8
-  %eq.memcmp544 = call i32 @memcmp(ptr %eq.lhs.data542, ptr @str.0, i64 0)
-  %eq.cmp.zero545 = icmp eq i32 %eq.memcmp544, 0
-  br label %str.eq.merge540
+str.eq.then595:                                   ; preds = %str_ok586
+  %eq.lhs.data598 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc580, i32 0, i32 1
+  %eq.lhs.data599 = load ptr, ptr %eq.lhs.data598, align 8
+  %eq.memcmp601 = call i32 @memcmp(ptr %eq.lhs.data599, ptr @str.0, i64 0)
+  %eq.cmp.zero602 = icmp eq i32 %eq.memcmp601, 0
+  br label %str.eq.merge597
 
-str.eq.merge540:                                  ; preds = %str_ok529, %str.eq.then538
-  %str.eq.result546 = phi i1 [ %eq.cmp.zero545, %str.eq.then538 ], [ false, %str_ok529 ]
-  %str.neq547 = xor i1 %str.eq.result546, true
-  br i1 %str.neq547, label %choice.then548, label %choice.else549
+str.eq.merge597:                                  ; preds = %str_ok586, %str.eq.then595
+  %str.eq.result603 = phi i1 [ %eq.cmp.zero602, %str.eq.then595 ], [ false, %str_ok586 ]
+  %str.neq604 = xor i1 %str.eq.result603, true
+  br i1 %str.neq604, label %choice.then605, label %choice.else606
 
-choice.then548:                                   ; preds = %str.eq.merge540
-  %call.res554 = call { i64, ptr } @"json::escape_string"(ptr %ret.ub.alloc523)
-  %arena.cur555 = load ptr, ptr @dva_active_arena_tls, align 8
-  %ret.ub.alloc556 = call ptr @dva_arena_alloc(ptr %arena.cur555, i64 16)
-  store { i64, ptr } %call.res554, ptr %ret.ub.alloc556, align 8
-  %cat.seg558 = load i64, ptr %ret.ub.alloc556, align 8
-  %cat.seg559 = and i64 %cat.seg558, 281474976710655
-  %str.tag560 = lshr i64 %cat.seg558, 48
-  %tag.immortal562 = icmp eq i64 %str.tag560, 0
-  %active.gen563 = load i64, ptr @dva_active_gen_tls, align 8
-  %tag.current564 = icmp eq i64 %str.tag560, %active.gen563
-  %tag.fast.ok565 = or i1 %tag.immortal562, %tag.current564
-  br i1 %tag.fast.ok565, label %str_ok561, label %tag.slow_check566
+choice.then605:                                   ; preds = %str.eq.merge597
+  %call.res611 = call { i64, ptr } @"json::escape_string"(ptr %ret.ub.alloc580)
+  %arena.cur612 = load ptr, ptr @dva_active_arena_tls, align 8
+  %ret.ub.alloc613 = call ptr @dva_arena_alloc(ptr %arena.cur612, i64 16)
+  store { i64, ptr } %call.res611, ptr %ret.ub.alloc613, align 8
+  %cat.seg615 = load i64, ptr %ret.ub.alloc613, align 8
+  %cat.seg616 = and i64 %cat.seg615, 281474976710655
+  %str.tag617 = lshr i64 %cat.seg615, 48
+  %tag.immortal619 = icmp eq i64 %str.tag617, 0
+  %active.gen620 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current621 = icmp eq i64 %str.tag617, %active.gen620
+  %tag.fast.ok622 = or i1 %tag.immortal619, %tag.current621
+  br i1 %tag.fast.ok622, label %str_ok618, label %tag.slow_check623
 
-choice.else549:                                   ; preds = %str.eq.merge540
-  %fld.load604 = load ptr, ptr %fld.gep12, align 8
-  %call.res607 = call { i64, ptr } @"lsp::extract_operator_at"(ptr %fld.load604, i64 %fld.load4, i64 %fld.load7)
-  %arena.cur608 = load ptr, ptr @dva_active_arena_tls, align 8
-  %ret.ub.alloc609 = call ptr @dva_arena_alloc(ptr %arena.cur608, i64 16)
-  store { i64, ptr } %call.res607, ptr %ret.ub.alloc609, align 8
-  %eq.lhs.len613 = load i64, ptr %ret.ub.alloc609, align 8
-  %eq.lhs.len614 = and i64 %eq.lhs.len613, 281474976710655
-  %str.tag615 = lshr i64 %eq.lhs.len613, 48
-  %tag.immortal617 = icmp eq i64 %str.tag615, 0
-  %active.gen618 = load i64, ptr @dva_active_gen_tls, align 8
-  %tag.current619 = icmp eq i64 %str.tag615, %active.gen618
-  %tag.fast.ok620 = or i1 %tag.immortal617, %tag.current619
-  br i1 %tag.fast.ok620, label %str_ok616, label %tag.slow_check621
+choice.else606:                                   ; preds = %str.eq.merge597
+  %fld.load661 = load ptr, ptr %fld.gep70, align 8
+  %call.res664 = call { i64, ptr } @"lsp::extract_operator_at"(ptr %fld.load661, i64 %choice.res35, i64 %choice.res45)
+  %arena.cur665 = load ptr, ptr @dva_active_arena_tls, align 8
+  %ret.ub.alloc666 = call ptr @dva_arena_alloc(ptr %arena.cur665, i64 16)
+  store { i64, ptr } %call.res664, ptr %ret.ub.alloc666, align 8
+  %eq.lhs.len670 = load i64, ptr %ret.ub.alloc666, align 8
+  %eq.lhs.len671 = and i64 %eq.lhs.len670, 281474976710655
+  %str.tag672 = lshr i64 %eq.lhs.len670, 48
+  %tag.immortal674 = icmp eq i64 %str.tag672, 0
+  %active.gen675 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current676 = icmp eq i64 %str.tag672, %active.gen675
+  %tag.fast.ok677 = or i1 %tag.immortal674, %tag.current676
+  br i1 %tag.fast.ok677, label %str_ok673, label %tag.slow_check678
 
-str_ok561:                                        ; preds = %tag.slow_check566, %choice.then548
-  %cat.seg567 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc556, i32 0, i32 1
-  %cat.seg568 = load ptr, ptr %cat.seg567, align 8
-  %cat.sum.len570 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 39, i64 %cat.seg559)
-  %sum571 = extractvalue { i64, i1 } %cat.sum.len570, 0
-  %cat.sum.len576 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum571, i64 2)
-  %sum577 = extractvalue { i64, i1 } %cat.sum.len576, 0
-  %concat.tot.len582 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum577, i64 1)
-  %sum583 = extractvalue { i64, i1 } %concat.tot.len582, 0
-  %arena.cur588 = load ptr, ptr @dva_active_arena_tls, align 8
-  %concat.buf589 = call ptr @dva_arena_alloc(ptr %arena.cur588, i64 %sum583)
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.buf589, ptr align 1 @str.251, i64 39, i1 false)
-  %cat.dst591 = getelementptr i8, ptr %concat.buf589, i64 39
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst591, ptr align 1 %cat.seg568, i64 %cat.seg559, i1 false)
-  %cat.off592 = add nuw nsw i64 39, %cat.seg559
-  %cat.dst593 = getelementptr i8, ptr %concat.buf589, i64 %cat.off592
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst593, ptr align 1 @str.59, i64 2, i1 false)
-  %concat.nul594 = getelementptr i8, ptr %concat.buf589, i64 %sum577
-  store i8 0, ptr %concat.nul594, align 1
-  %arena.cur595 = load ptr, ptr @dva_active_arena_tls, align 8
-  %concat.str596 = call ptr @dva_arena_alloc(ptr %arena.cur595, i64 16)
-  %str.tag.gen598 = load i64, ptr @dva_active_gen_tls, align 8
-  %str.tag.shift599 = shl i64 %str.tag.gen598, 48
-  %str.tagged.len600 = or i64 %sum577, %str.tag.shift599
-  store i64 %str.tagged.len600, ptr %concat.str596, align 8
-  %str.build.data.gep601 = getelementptr inbounds { i64, ptr }, ptr %concat.str596, i32 0, i32 1
-  store ptr %concat.buf589, ptr %str.build.data.gep601, align 8
-  call void @"lsp::send_result"(ptr %0, ptr %concat.str596)
-  br label %choice.exit
+str_ok618:                                        ; preds = %tag.slow_check623, %choice.then605
+  %cat.seg624 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc613, i32 0, i32 1
+  %cat.seg625 = load ptr, ptr %cat.seg624, align 8
+  %cat.sum.len627 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 39, i64 %cat.seg616)
+  %sum628 = extractvalue { i64, i1 } %cat.sum.len627, 0
+  %cat.sum.len633 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum628, i64 2)
+  %sum634 = extractvalue { i64, i1 } %cat.sum.len633, 0
+  %concat.tot.len639 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum634, i64 1)
+  %sum640 = extractvalue { i64, i1 } %concat.tot.len639, 0
+  %arena.cur645 = load ptr, ptr @dva_active_arena_tls, align 8
+  %concat.buf646 = call ptr @dva_arena_alloc(ptr %arena.cur645, i64 %sum640)
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.buf646, ptr align 1 @str.251, i64 39, i1 false)
+  %cat.dst648 = getelementptr i8, ptr %concat.buf646, i64 39
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst648, ptr align 1 %cat.seg625, i64 %cat.seg616, i1 false)
+  %cat.off649 = add nuw nsw i64 39, %cat.seg616
+  %cat.dst650 = getelementptr i8, ptr %concat.buf646, i64 %cat.off649
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst650, ptr align 1 @str.59, i64 2, i1 false)
+  %concat.nul651 = getelementptr i8, ptr %concat.buf646, i64 %sum634
+  store i8 0, ptr %concat.nul651, align 1
+  %arena.cur652 = load ptr, ptr @dva_active_arena_tls, align 8
+  %concat.str653 = call ptr @dva_arena_alloc(ptr %arena.cur652, i64 16)
+  %str.tag.gen655 = load i64, ptr @dva_active_gen_tls, align 8
+  %str.tag.shift656 = shl i64 %str.tag.gen655, 48
+  %str.tagged.len657 = or i64 %sum634, %str.tag.shift656
+  store i64 %str.tagged.len657, ptr %concat.str653, align 8
+  %str.build.data.gep658 = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str653, i32 0, i32 1
+  store ptr %concat.buf646, ptr %str.build.data.gep658, align 8
+  call void @"lsp::send_result"(ptr %0, ptr %concat.str653)
+  br label %choice.exit67
 
-tag.slow_check566:                                ; preds = %choice.then548
-  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag560)
-  br label %str_ok561
+tag.slow_check623:                                ; preds = %choice.then605
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag617)
+  br label %str_ok618
 
-str_ok616:                                        ; preds = %tag.slow_check621, %choice.else549
-  %eq.len624 = icmp eq i64 %eq.lhs.len614, 0
-  br i1 %eq.len624, label %str.eq.then625, label %str.eq.merge627
+str_ok673:                                        ; preds = %tag.slow_check678, %choice.else606
+  %eq.len681 = icmp eq i64 %eq.lhs.len671, 0
+  br i1 %eq.len681, label %str.eq.then682, label %str.eq.merge684
 
-tag.slow_check621:                                ; preds = %choice.else549
-  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag615)
-  br label %str_ok616
+tag.slow_check678:                                ; preds = %choice.else606
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag672)
+  br label %str_ok673
 
-str.eq.then625:                                   ; preds = %str_ok616
-  %eq.lhs.data628 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc609, i32 0, i32 1
-  %eq.lhs.data629 = load ptr, ptr %eq.lhs.data628, align 8
-  %eq.memcmp631 = call i32 @memcmp(ptr %eq.lhs.data629, ptr @str.0, i64 0)
-  %eq.cmp.zero632 = icmp eq i32 %eq.memcmp631, 0
-  br label %str.eq.merge627
+str.eq.then682:                                   ; preds = %str_ok673
+  %eq.lhs.data685 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc666, i32 0, i32 1
+  %eq.lhs.data686 = load ptr, ptr %eq.lhs.data685, align 8
+  %eq.memcmp688 = call i32 @memcmp(ptr %eq.lhs.data686, ptr @str.0, i64 0)
+  %eq.cmp.zero689 = icmp eq i32 %eq.memcmp688, 0
+  br label %str.eq.merge684
 
-str.eq.merge627:                                  ; preds = %str_ok616, %str.eq.then625
-  %str.eq.result633 = phi i1 [ %eq.cmp.zero632, %str.eq.then625 ], [ false, %str_ok616 ]
-  %str.neq634 = xor i1 %str.eq.result633, true
-  br i1 %str.neq634, label %choice.then635, label %choice.exit637
+str.eq.merge684:                                  ; preds = %str_ok673, %str.eq.then682
+  %str.eq.result690 = phi i1 [ %eq.cmp.zero689, %str.eq.then682 ], [ false, %str_ok673 ]
+  %str.neq691 = xor i1 %str.eq.result690, true
+  br i1 %str.neq691, label %choice.then692, label %choice.exit694
 
-choice.then635:                                   ; preds = %str.eq.merge627
-  %call.res639 = call { i64, ptr } @"lsp::operator_hover_doc"(ptr %ret.ub.alloc609)
-  %arena.cur640 = load ptr, ptr @dva_active_arena_tls, align 8
-  %ret.ub.alloc641 = call ptr @dva_arena_alloc(ptr %arena.cur640, i64 16)
-  store { i64, ptr } %call.res639, ptr %ret.ub.alloc641, align 8
-  br label %choice.exit637
+choice.then692:                                   ; preds = %str.eq.merge684
+  %call.res696 = call { i64, ptr } @"lsp::operator_hover_doc"(ptr %ret.ub.alloc666)
+  %arena.cur697 = load ptr, ptr @dva_active_arena_tls, align 8
+  %ret.ub.alloc698 = call ptr @dva_arena_alloc(ptr %arena.cur697, i64 16)
+  store { i64, ptr } %call.res696, ptr %ret.ub.alloc698, align 8
+  br label %choice.exit694
 
-choice.exit637:                                   ; preds = %str.eq.merge627, %choice.then635
-  %choice.res642 = phi ptr [ %ret.ub.alloc641, %choice.then635 ], [ @str.0.struct, %str.eq.merge627 ]
-  %eq.lhs.len646 = load i64, ptr %choice.res642, align 8
-  %eq.lhs.len647 = and i64 %eq.lhs.len646, 281474976710655
-  %str.tag648 = lshr i64 %eq.lhs.len646, 48
-  %tag.immortal650 = icmp eq i64 %str.tag648, 0
-  %active.gen651 = load i64, ptr @dva_active_gen_tls, align 8
-  %tag.current652 = icmp eq i64 %str.tag648, %active.gen651
-  %tag.fast.ok653 = or i1 %tag.immortal650, %tag.current652
-  br i1 %tag.fast.ok653, label %str_ok649, label %tag.slow_check654
+choice.exit694:                                   ; preds = %str.eq.merge684, %choice.then692
+  %choice.res699 = phi ptr [ %ret.ub.alloc698, %choice.then692 ], [ @str.0.struct, %str.eq.merge684 ]
+  %eq.lhs.len703 = load i64, ptr %choice.res699, align 8
+  %eq.lhs.len704 = and i64 %eq.lhs.len703, 281474976710655
+  %str.tag705 = lshr i64 %eq.lhs.len703, 48
+  %tag.immortal707 = icmp eq i64 %str.tag705, 0
+  %active.gen708 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current709 = icmp eq i64 %str.tag705, %active.gen708
+  %tag.fast.ok710 = or i1 %tag.immortal707, %tag.current709
+  br i1 %tag.fast.ok710, label %str_ok706, label %tag.slow_check711
 
-str_ok649:                                        ; preds = %tag.slow_check654, %choice.exit637
-  %eq.len657 = icmp eq i64 %eq.lhs.len647, 0
-  br i1 %eq.len657, label %str.eq.then658, label %str.eq.merge660
+str_ok706:                                        ; preds = %tag.slow_check711, %choice.exit694
+  %eq.len714 = icmp eq i64 %eq.lhs.len704, 0
+  br i1 %eq.len714, label %str.eq.then715, label %str.eq.merge717
 
-tag.slow_check654:                                ; preds = %choice.exit637
-  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag648)
-  br label %str_ok649
+tag.slow_check711:                                ; preds = %choice.exit694
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag705)
+  br label %str_ok706
 
-str.eq.then658:                                   ; preds = %str_ok649
-  %eq.lhs.data661 = getelementptr inbounds { i64, ptr }, ptr %choice.res642, i32 0, i32 1
-  %eq.lhs.data662 = load ptr, ptr %eq.lhs.data661, align 8
-  %eq.memcmp664 = call i32 @memcmp(ptr %eq.lhs.data662, ptr @str.0, i64 0)
-  %eq.cmp.zero665 = icmp eq i32 %eq.memcmp664, 0
-  br label %str.eq.merge660
+str.eq.then715:                                   ; preds = %str_ok706
+  %eq.lhs.data718 = getelementptr inbounds nuw { i64, ptr }, ptr %choice.res699, i32 0, i32 1
+  %eq.lhs.data719 = load ptr, ptr %eq.lhs.data718, align 8
+  %eq.memcmp721 = call i32 @memcmp(ptr %eq.lhs.data719, ptr @str.0, i64 0)
+  %eq.cmp.zero722 = icmp eq i32 %eq.memcmp721, 0
+  br label %str.eq.merge717
 
-str.eq.merge660:                                  ; preds = %str_ok649, %str.eq.then658
-  %str.eq.result666 = phi i1 [ %eq.cmp.zero665, %str.eq.then658 ], [ false, %str_ok649 ]
-  %str.neq667 = xor i1 %str.eq.result666, true
-  br i1 %str.neq667, label %choice.then668, label %choice.else669
+str.eq.merge717:                                  ; preds = %str_ok706, %str.eq.then715
+  %str.eq.result723 = phi i1 [ %eq.cmp.zero722, %str.eq.then715 ], [ false, %str_ok706 ]
+  %str.neq724 = xor i1 %str.eq.result723, true
+  br i1 %str.neq724, label %choice.then725, label %choice.else726
 
-choice.then668:                                   ; preds = %str.eq.merge660
-  %call.res674 = call { i64, ptr } @"json::escape_string"(ptr %choice.res642)
-  %arena.cur675 = load ptr, ptr @dva_active_arena_tls, align 8
-  %ret.ub.alloc676 = call ptr @dva_arena_alloc(ptr %arena.cur675, i64 16)
-  store { i64, ptr } %call.res674, ptr %ret.ub.alloc676, align 8
-  %cat.seg678 = load i64, ptr %ret.ub.alloc676, align 8
-  %cat.seg679 = and i64 %cat.seg678, 281474976710655
-  %str.tag680 = lshr i64 %cat.seg678, 48
-  %tag.immortal682 = icmp eq i64 %str.tag680, 0
-  %active.gen683 = load i64, ptr @dva_active_gen_tls, align 8
-  %tag.current684 = icmp eq i64 %str.tag680, %active.gen683
-  %tag.fast.ok685 = or i1 %tag.immortal682, %tag.current684
-  br i1 %tag.fast.ok685, label %str_ok681, label %tag.slow_check686
+choice.then725:                                   ; preds = %str.eq.merge717
+  %call.res731 = call { i64, ptr } @"json::escape_string"(ptr %choice.res699)
+  %arena.cur732 = load ptr, ptr @dva_active_arena_tls, align 8
+  %ret.ub.alloc733 = call ptr @dva_arena_alloc(ptr %arena.cur732, i64 16)
+  store { i64, ptr } %call.res731, ptr %ret.ub.alloc733, align 8
+  %cat.seg735 = load i64, ptr %ret.ub.alloc733, align 8
+  %cat.seg736 = and i64 %cat.seg735, 281474976710655
+  %str.tag737 = lshr i64 %cat.seg735, 48
+  %tag.immortal739 = icmp eq i64 %str.tag737, 0
+  %active.gen740 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current741 = icmp eq i64 %str.tag737, %active.gen740
+  %tag.fast.ok742 = or i1 %tag.immortal739, %tag.current741
+  br i1 %tag.fast.ok742, label %str_ok738, label %tag.slow_check743
 
-choice.else669:                                   ; preds = %str.eq.merge660
+choice.else726:                                   ; preds = %str.eq.merge717
   call void @"lsp::send_result"(ptr %0, ptr @str.234.struct)
-  br label %choice.exit
+  br label %choice.exit67
 
-str_ok681:                                        ; preds = %tag.slow_check686, %choice.then668
-  %cat.seg687 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc676, i32 0, i32 1
-  %cat.seg688 = load ptr, ptr %cat.seg687, align 8
-  %cat.sum.len690 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 39, i64 %cat.seg679)
-  %sum691 = extractvalue { i64, i1 } %cat.sum.len690, 0
-  %cat.sum.len696 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum691, i64 2)
-  %sum697 = extractvalue { i64, i1 } %cat.sum.len696, 0
-  %concat.tot.len702 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum697, i64 1)
-  %sum703 = extractvalue { i64, i1 } %concat.tot.len702, 0
-  %arena.cur708 = load ptr, ptr @dva_active_arena_tls, align 8
-  %concat.buf709 = call ptr @dva_arena_alloc(ptr %arena.cur708, i64 %sum703)
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.buf709, ptr align 1 @str.251, i64 39, i1 false)
-  %cat.dst711 = getelementptr i8, ptr %concat.buf709, i64 39
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst711, ptr align 1 %cat.seg688, i64 %cat.seg679, i1 false)
-  %cat.off712 = add nuw nsw i64 39, %cat.seg679
-  %cat.dst713 = getelementptr i8, ptr %concat.buf709, i64 %cat.off712
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst713, ptr align 1 @str.59, i64 2, i1 false)
-  %concat.nul714 = getelementptr i8, ptr %concat.buf709, i64 %sum697
-  store i8 0, ptr %concat.nul714, align 1
-  %arena.cur715 = load ptr, ptr @dva_active_arena_tls, align 8
-  %concat.str716 = call ptr @dva_arena_alloc(ptr %arena.cur715, i64 16)
-  %str.tag.gen718 = load i64, ptr @dva_active_gen_tls, align 8
-  %str.tag.shift719 = shl i64 %str.tag.gen718, 48
-  %str.tagged.len720 = or i64 %sum697, %str.tag.shift719
-  store i64 %str.tagged.len720, ptr %concat.str716, align 8
-  %str.build.data.gep721 = getelementptr inbounds { i64, ptr }, ptr %concat.str716, i32 0, i32 1
-  store ptr %concat.buf709, ptr %str.build.data.gep721, align 8
-  call void @"lsp::send_result"(ptr %0, ptr %concat.str716)
-  br label %choice.exit
+str_ok738:                                        ; preds = %tag.slow_check743, %choice.then725
+  %cat.seg744 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc733, i32 0, i32 1
+  %cat.seg745 = load ptr, ptr %cat.seg744, align 8
+  %cat.sum.len747 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 39, i64 %cat.seg736)
+  %sum748 = extractvalue { i64, i1 } %cat.sum.len747, 0
+  %cat.sum.len753 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum748, i64 2)
+  %sum754 = extractvalue { i64, i1 } %cat.sum.len753, 0
+  %concat.tot.len759 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum754, i64 1)
+  %sum760 = extractvalue { i64, i1 } %concat.tot.len759, 0
+  %arena.cur765 = load ptr, ptr @dva_active_arena_tls, align 8
+  %concat.buf766 = call ptr @dva_arena_alloc(ptr %arena.cur765, i64 %sum760)
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.buf766, ptr align 1 @str.251, i64 39, i1 false)
+  %cat.dst768 = getelementptr i8, ptr %concat.buf766, i64 39
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst768, ptr align 1 %cat.seg745, i64 %cat.seg736, i1 false)
+  %cat.off769 = add nuw nsw i64 39, %cat.seg736
+  %cat.dst770 = getelementptr i8, ptr %concat.buf766, i64 %cat.off769
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst770, ptr align 1 @str.59, i64 2, i1 false)
+  %concat.nul771 = getelementptr i8, ptr %concat.buf766, i64 %sum754
+  store i8 0, ptr %concat.nul771, align 1
+  %arena.cur772 = load ptr, ptr @dva_active_arena_tls, align 8
+  %concat.str773 = call ptr @dva_arena_alloc(ptr %arena.cur772, i64 16)
+  %str.tag.gen775 = load i64, ptr @dva_active_gen_tls, align 8
+  %str.tag.shift776 = shl i64 %str.tag.gen775, 48
+  %str.tagged.len777 = or i64 %sum754, %str.tag.shift776
+  store i64 %str.tagged.len777, ptr %concat.str773, align 8
+  %str.build.data.gep778 = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str773, i32 0, i32 1
+  store ptr %concat.buf766, ptr %str.build.data.gep778, align 8
+  call void @"lsp::send_result"(ptr %0, ptr %concat.str773)
+  br label %choice.exit67
 
-tag.slow_check686:                                ; preds = %choice.then668
-  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag680)
-  br label %str_ok681
+tag.slow_check743:                                ; preds = %choice.then725
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag737)
+  br label %str_ok738
 }
 
-define void @"lsp::handle_definition"(ptr %0, ptr %1) #3 {
+define void @"lsp::handle_definition"(ptr %0, ptr %1) #0 {
 entry:
-  %call.res = call { ptr, i64, i64 } @"lsp::extract_doc_uri_and_pos"(ptr %1)
-  %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
-  %ret.ub.alloc = call ptr @dva_arena_alloc(ptr %arena.cur, i64 ptrtoint (ptr getelementptr ({ ptr, i64, i64 }, ptr null, i32 1) to i64))
-  store { ptr, i64, i64 } %call.res, ptr %ret.ub.alloc, align 8
-  %fld.load = load ptr, ptr %ret.ub.alloc, align 8
-  %fld.gep3 = getelementptr inbounds { ptr, i64, i64 }, ptr %ret.ub.alloc, i32 0, i32 1
-  %fld.load4 = load i64, ptr %fld.gep3, align 8
-  %fld.gep6 = getelementptr inbounds { ptr, i64, i64 }, ptr %ret.ub.alloc, i32 0, i32 2
-  %fld.load7 = load i64, ptr %fld.gep6, align 8
-  %call.res9 = call ptr @"lsp::get_doc"(ptr %fld.load)
-  %niche.ne.null = icmp ne ptr %call.res9, null
-  br i1 %niche.ne.null, label %choice.then, label %choice.else
+  %call.res = call { i1, i64 } @"json::get"(ptr %1, ptr @str.246.struct)
+  %ram.tag = extractvalue { i1, i64 } %call.res, 0
+  br i1 %ram.tag, label %choice.then, label %choice.else
 
 choice.then:                                      ; preds = %entry
-  %fld.gep12 = getelementptr inbounds { ptr, ptr, ptr, ptr }, ptr %call.res9, i32 0, i32 2
-  %fld.load13 = load ptr, ptr %fld.gep12, align 8
-  %call.res16 = call { i64, ptr } @"lsp::extract_word_at"(ptr %fld.load13, i64 %fld.load4, i64 %fld.load7)
-  %arena.cur17 = load ptr, ptr @dva_active_arena_tls, align 8
-  %ret.ub.alloc18 = call ptr @dva_arena_alloc(ptr %arena.cur17, i64 16)
-  store { i64, ptr } %call.res16, ptr %ret.ub.alloc18, align 8
-  %str.len.query20 = load i64, ptr %ret.ub.alloc18, align 8
-  %str.len.query21 = and i64 %str.len.query20, 281474976710655
-  %str.tag = lshr i64 %str.len.query20, 48
+  %ram.pay = extractvalue { i1, i64 } %call.res, 1
+  %pay.ptr = inttoptr i64 %ram.pay to ptr
+  br label %choice.exit
+
+choice.else:                                      ; preds = %entry
+  %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
+  %enum.alloc = call ptr @dva_arena_alloc(ptr %arena.cur, i64 16)
+  store i64 3, ptr %enum.alloc, align 8
+  %pay.gep = getelementptr inbounds nuw { i64, ptr }, ptr %enum.alloc, i32 0, i32 1
+  store ptr null, ptr %pay.gep, align 8
+  br label %choice.exit
+
+choice.exit:                                      ; preds = %choice.else, %choice.then
+  %choice.res = phi ptr [ %pay.ptr, %choice.then ], [ %enum.alloc, %choice.else ]
+  %call.res2 = call { i1, i64 } @"json::get"(ptr %1, ptr @str.247.struct)
+  %ram.tag3 = extractvalue { i1, i64 } %call.res2, 0
+  br i1 %ram.tag3, label %choice.then4, label %choice.else5
+
+choice.then4:                                     ; preds = %choice.exit
+  %ram.pay7 = extractvalue { i1, i64 } %call.res2, 1
+  %pay.ptr8 = inttoptr i64 %ram.pay7 to ptr
+  br label %choice.exit6
+
+choice.else5:                                     ; preds = %choice.exit
+  %arena.cur12 = load ptr, ptr @dva_active_arena_tls, align 8
+  %enum.alloc13 = call ptr @dva_arena_alloc(ptr %arena.cur12, i64 16)
+  store i64 3, ptr %enum.alloc13, align 8
+  %pay.gep15 = getelementptr inbounds nuw { i64, ptr }, ptr %enum.alloc13, i32 0, i32 1
+  store ptr null, ptr %pay.gep15, align 8
+  br label %choice.exit6
+
+choice.exit6:                                     ; preds = %choice.else5, %choice.then4
+  %choice.res16 = phi ptr [ %pay.ptr8, %choice.then4 ], [ %enum.alloc13, %choice.else5 ]
+  %call.res18 = call { i64, ptr } @"json::get_str"(ptr %choice.res, ptr @str.248.struct)
+  %ret.niche.data = extractvalue { i64, ptr } %call.res18, 1
+  %ret.niche.ok = icmp ne ptr %ret.niche.data, null
+  br i1 %ret.niche.ok, label %ret.niche.alloc, label %ret.niche.done
+
+ret.niche.alloc:                                  ; preds = %choice.exit6
+  %arena.cur19 = load ptr, ptr @dva_active_arena_tls, align 8
+  %ret.niche.buf = call ptr @dva_arena_alloc(ptr %arena.cur19, i64 16)
+  store { i64, ptr } %call.res18, ptr %ret.niche.buf, align 8
+  br label %ret.niche.done
+
+ret.niche.done:                                   ; preds = %ret.niche.alloc, %choice.exit6
+  %ret.niche.ptr = phi ptr [ %ret.niche.buf, %ret.niche.alloc ], [ null, %choice.exit6 ]
+  %niche.ne.null = icmp ne ptr %ret.niche.ptr, null
+  %ret.niche.ptr.str.0.struct = select i1 %niche.ne.null, ptr %ret.niche.ptr, ptr @str.0.struct
+  %call.res27 = call { i1, i64 } @"json::get_int"(ptr %choice.res16, ptr @str.249.struct)
+  %ram.tag28 = extractvalue { i1, i64 } %call.res27, 0
+  %ram.pay32 = extractvalue { i1, i64 } %call.res27, 1
+  %choice.res35 = select i1 %ram.tag28, i64 %ram.pay32, i64 0
+  %call.res37 = call { i1, i64 } @"json::get_int"(ptr %choice.res16, ptr @str.250.struct)
+  %ram.tag38 = extractvalue { i1, i64 } %call.res37, 0
+  %ram.pay42 = extractvalue { i1, i64 } %call.res37, 1
+  %choice.res45 = select i1 %ram.tag38, i64 %ram.pay42, i64 0
+  %call.res62 = call ptr @"lsp::get_doc"(ptr %ret.niche.ptr.str.0.struct)
+  %niche.ne.null64 = icmp ne ptr %call.res62, null
+  br i1 %niche.ne.null64, label %choice.then65, label %choice.else66
+
+choice.then65:                                    ; preds = %ret.niche.done
+  %fld.gep70 = getelementptr inbounds nuw { ptr, ptr, ptr, ptr }, ptr %call.res62, i32 0, i32 2
+  %fld.load71 = load ptr, ptr %fld.gep70, align 8
+  %call.res74 = call { i64, ptr } @"lsp::extract_word_at"(ptr %fld.load71, i64 %choice.res35, i64 %choice.res45)
+  %arena.cur75 = load ptr, ptr @dva_active_arena_tls, align 8
+  %ret.ub.alloc = call ptr @dva_arena_alloc(ptr %arena.cur75, i64 16)
+  store { i64, ptr } %call.res74, ptr %ret.ub.alloc, align 8
+  %str.len.query77 = load i64, ptr %ret.ub.alloc, align 8
+  %str.len.query78 = and i64 %str.len.query77, 281474976710655
+  %str.tag = lshr i64 %str.len.query77, 48
   %tag.immortal = icmp eq i64 %str.tag, 0
   %active.gen = load i64, ptr @dva_active_gen_tls, align 8
   %tag.current = icmp eq i64 %str.tag, %active.gen
   %tag.fast.ok = or i1 %tag.immortal, %tag.current
   br i1 %tag.fast.ok, label %str_ok, label %tag.slow_check
 
-choice.else:                                      ; preds = %entry
+choice.else66:                                    ; preds = %ret.niche.done
   call void @"lsp::send_result"(ptr %0, ptr @str.234.struct)
-  br label %choice.exit
+  br label %choice.exit67
 
-choice.exit:                                      ; preds = %str_ok109, %choice.else60, %loop.exit.980, %choice.then22, %choice.else
+choice.exit67:                                    ; preds = %str_ok164, %choice.else115, %loop.exit.1008, %choice.then79, %choice.else66
   ret void
 
-str_ok:                                           ; preds = %tag.slow_check, %choice.then
-  %cmptmp = icmp eq i64 %str.len.query21, 0
-  br i1 %cmptmp, label %choice.then22, label %choice.else23
+str_ok:                                           ; preds = %tag.slow_check, %choice.then65
+  %cmptmp = icmp eq i64 %str.len.query78, 0
+  br i1 %cmptmp, label %choice.then79, label %choice.else80
 
-tag.slow_check:                                   ; preds = %choice.then
+tag.slow_check:                                   ; preds = %choice.then65
   call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag)
   br label %str_ok
 
-choice.then22:                                    ; preds = %str_ok
+choice.then79:                                    ; preds = %str_ok
   call void @"lsp::send_result"(ptr %0, ptr @str.234.struct)
-  br label %choice.exit
+  br label %choice.exit67
 
-choice.else23:                                    ; preds = %str_ok
-  %call.res27 = call { ptr, ptr } @"lsp::split_qualified"(ptr %ret.ub.alloc18)
-  %arena.cur28 = load ptr, ptr @dva_active_arena_tls, align 8
-  %ret.ub.alloc29 = call ptr @dva_arena_alloc(ptr %arena.cur28, i64 ptrtoint (ptr getelementptr ({ ptr, ptr }, ptr null, i32 1) to i64))
-  store { ptr, ptr } %call.res27, ptr %ret.ub.alloc29, align 8
-  %fld.load32 = load ptr, ptr %ret.ub.alloc29, align 8
-  %fld.gep34 = getelementptr inbounds { ptr, ptr }, ptr %ret.ub.alloc29, i32 0, i32 1
-  %fld.load35 = load ptr, ptr %fld.gep34, align 8
-  %eq.lhs.len37 = load i64, ptr %fld.load32, align 8
-  %eq.lhs.len38 = and i64 %eq.lhs.len37, 281474976710655
-  %str.tag39 = lshr i64 %eq.lhs.len37, 48
-  %tag.immortal41 = icmp eq i64 %str.tag39, 0
-  %active.gen42 = load i64, ptr @dva_active_gen_tls, align 8
-  %tag.current43 = icmp eq i64 %str.tag39, %active.gen42
-  %tag.fast.ok44 = or i1 %tag.immortal41, %tag.current43
-  br i1 %tag.fast.ok44, label %str_ok40, label %tag.slow_check45
-
-str_ok40:                                         ; preds = %tag.slow_check45, %choice.else23
-  %eq.len = icmp eq i64 %eq.lhs.len38, 0
-  br i1 %eq.len, label %str.eq.then, label %str.eq.merge
-
-tag.slow_check45:                                 ; preds = %choice.else23
-  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag39)
-  br label %str_ok40
-
-str.eq.then:                                      ; preds = %str_ok40
-  %eq.lhs.data = getelementptr inbounds { i64, ptr }, ptr %fld.load32, i32 0, i32 1
-  %eq.lhs.data47 = load ptr, ptr %eq.lhs.data, align 8
-  %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data47, ptr @str.0, i64 0)
-  %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
-  br label %str.eq.merge
-
-str.eq.merge:                                     ; preds = %str_ok40, %str.eq.then
-  %str.eq.result = phi i1 [ %eq.cmp.zero, %str.eq.then ], [ false, %str_ok40 ]
-  %str.neq = xor i1 %str.eq.result, true
-  br i1 %str.neq, label %choice.then48, label %choice.else49
-
-choice.then48:                                    ; preds = %str.eq.merge
-  %fld.gep52 = getelementptr inbounds { ptr, ptr, ptr, ptr }, ptr %call.res9, i32 0, i32 1
-  %fld.load53 = load ptr, ptr %fld.gep52, align 8
-  %call.res56 = call ptr @"lsp::find_imported_symbol"(ptr %fld.load53, ptr %fld.load32, ptr %fld.load35)
-  %niche.ne.null58 = icmp ne ptr %call.res56, null
-  br i1 %niche.ne.null58, label %choice.then59, label %choice.else60
-
-choice.else49:                                    ; preds = %str.eq.merge
-  %arena.cur153 = load ptr, ptr @dva_active_arena_tls, align 8
-  %copy.buf = call ptr @dva_arena_alloc(ptr %arena.cur153, i64 5)
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %copy.buf, ptr align 1 @str.234, i64 4, i1 false)
-  %copy.nul = getelementptr i8, ptr %copy.buf, i64 4
-  store i8 0, ptr %copy.nul, align 1
-  %arena.cur154 = load ptr, ptr @dva_active_arena_tls, align 8
-  %copy.str = call ptr @dva_arena_alloc(ptr %arena.cur154, i64 16)
-  store i64 4, ptr %copy.str, align 8
-  %str.copy.data.gep = getelementptr inbounds { i64, ptr }, ptr %copy.str, i32 0, i32 1
-  store ptr %copy.buf, ptr %str.copy.data.gep, align 8
-  %fld.gep156 = getelementptr inbounds { ptr, ptr, ptr, ptr }, ptr %call.res9, i32 0, i32 3
-  %fld.load157 = load ptr, ptr %fld.gep156, align 8
-  %arr.cycle.len158 = load i64, ptr %fld.load157, align 8
-  %arr.cycle.data = getelementptr inbounds { i64, ptr, i64 }, ptr %fld.load157, i32 0, i32 1
-  %arr.cycle.data159 = load ptr, ptr %arr.cycle.data, align 8
-  br label %loop.header.980
-
-choice.then59:                                    ; preds = %choice.then48
-  %fld.load65 = load ptr, ptr %call.res56, align 8
-  %fld.gep67 = getelementptr inbounds { ptr, { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 } }, ptr %call.res56, i32 0, i32 1
-  %call.res69 = call { i64, ptr } @"lsp::path_to_uri"(ptr %fld.load65)
-  %arena.cur70 = load ptr, ptr @dva_active_arena_tls, align 8
-  %ret.ub.alloc71 = call ptr @dva_arena_alloc(ptr %arena.cur70, i64 16)
-  store { i64, ptr } %call.res69, ptr %ret.ub.alloc71, align 8
-  %fld.gep73 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %fld.gep67, i32 0, i32 3
-  %fld.load74 = load i64, ptr %fld.gep73, align 8
-  %fld.gep76 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %fld.gep67, i32 0, i32 4
-  %fld.load77 = load i64, ptr %fld.gep76, align 8
-  %fld.gep79 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %fld.gep67, i32 0, i32 5
-  %fld.load80 = load i64, ptr %fld.gep79, align 8
-  %fld.gep82 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %fld.gep67, i32 0, i32 6
-  %fld.load83 = load i64, ptr %fld.gep82, align 8
-  %call.res84 = call { i64, ptr } @"lsp::lsp_range_json"(i64 %fld.load74, i64 %fld.load77, i64 %fld.load80, i64 %fld.load83)
-  %arena.cur85 = load ptr, ptr @dva_active_arena_tls, align 8
-  %ret.ub.alloc86 = call ptr @dva_arena_alloc(ptr %arena.cur85, i64 16)
-  store { i64, ptr } %call.res84, ptr %ret.ub.alloc86, align 8
-  %call.res89 = call { i64, ptr } @"json::escape_string"(ptr %ret.ub.alloc71)
-  %arena.cur90 = load ptr, ptr @dva_active_arena_tls, align 8
-  %ret.ub.alloc91 = call ptr @dva_arena_alloc(ptr %arena.cur90, i64 16)
-  store { i64, ptr } %call.res89, ptr %ret.ub.alloc91, align 8
-  %cat.seg92 = load i64, ptr %ret.ub.alloc91, align 8
-  %cat.seg93 = and i64 %cat.seg92, 281474976710655
-  %str.tag94 = lshr i64 %cat.seg92, 48
+choice.else80:                                    ; preds = %str_ok
+  %call.res84 = call { ptr, ptr } @"lsp::split_qualified"(ptr %ret.ub.alloc)
+  %call.res84.fca.0.extract = extractvalue { ptr, ptr } %call.res84, 0
+  %call.res84.fca.1.extract = extractvalue { ptr, ptr } %call.res84, 1
+  %eq.lhs.len92 = load i64, ptr %call.res84.fca.0.extract, align 8
+  %eq.lhs.len93 = and i64 %eq.lhs.len92, 281474976710655
+  %str.tag94 = lshr i64 %eq.lhs.len92, 48
   %tag.immortal96 = icmp eq i64 %str.tag94, 0
   %active.gen97 = load i64, ptr @dva_active_gen_tls, align 8
   %tag.current98 = icmp eq i64 %str.tag94, %active.gen97
   %tag.fast.ok99 = or i1 %tag.immortal96, %tag.current98
   br i1 %tag.fast.ok99, label %str_ok95, label %tag.slow_check100
 
-choice.else60:                                    ; preds = %choice.then48
-  call void @"lsp::send_result"(ptr %0, ptr @str.234.struct)
-  br label %choice.exit
+str_ok95:                                         ; preds = %tag.slow_check100, %choice.else80
+  %eq.len = icmp eq i64 %eq.lhs.len93, 0
+  br i1 %eq.len, label %str.eq.then, label %str.eq.merge
 
-str_ok95:                                         ; preds = %tag.slow_check100, %choice.then59
-  %cat.seg101 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc91, i32 0, i32 1
-  %cat.seg102 = load ptr, ptr %cat.seg101, align 8
-  %cat.seg106 = load i64, ptr %ret.ub.alloc86, align 8
-  %cat.seg107 = and i64 %cat.seg106, 281474976710655
-  %str.tag108 = lshr i64 %cat.seg106, 48
-  %tag.immortal110 = icmp eq i64 %str.tag108, 0
-  %active.gen111 = load i64, ptr @dva_active_gen_tls, align 8
-  %tag.current112 = icmp eq i64 %str.tag108, %active.gen111
-  %tag.fast.ok113 = or i1 %tag.immortal110, %tag.current112
-  br i1 %tag.fast.ok113, label %str_ok109, label %tag.slow_check114
-
-tag.slow_check100:                                ; preds = %choice.then59
+tag.slow_check100:                                ; preds = %choice.else80
   call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag94)
   br label %str_ok95
 
-str_ok109:                                        ; preds = %tag.slow_check114, %str_ok95
-  %cat.seg115 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc86, i32 0, i32 1
-  %cat.seg116 = load ptr, ptr %cat.seg115, align 8
-  %cat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 7, i64 %cat.seg93)
+str.eq.then:                                      ; preds = %str_ok95
+  %eq.lhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %call.res84.fca.0.extract, i32 0, i32 1
+  %eq.lhs.data102 = load ptr, ptr %eq.lhs.data, align 8
+  %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data102, ptr @str.0, i64 0)
+  %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
+  br label %str.eq.merge
+
+str.eq.merge:                                     ; preds = %str_ok95, %str.eq.then
+  %str.eq.result = phi i1 [ %eq.cmp.zero, %str.eq.then ], [ false, %str_ok95 ]
+  %str.neq = xor i1 %str.eq.result, true
+  br i1 %str.neq, label %choice.then103, label %choice.else104
+
+choice.then103:                                   ; preds = %str.eq.merge
+  %fld.gep107 = getelementptr inbounds nuw { ptr, ptr, ptr, ptr }, ptr %call.res62, i32 0, i32 1
+  %fld.load108 = load ptr, ptr %fld.gep107, align 8
+  %call.res111 = call ptr @"lsp::find_imported_symbol"(ptr %fld.load108, ptr %call.res84.fca.0.extract, ptr %call.res84.fca.1.extract)
+  %niche.ne.null113 = icmp ne ptr %call.res111, null
+  br i1 %niche.ne.null113, label %choice.then114, label %choice.else115
+
+choice.else104:                                   ; preds = %str.eq.merge
+  %arena.cur208 = load ptr, ptr @dva_active_arena_tls, align 8
+  %copy.buf = call ptr @dva_arena_alloc(ptr %arena.cur208, i64 5)
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %copy.buf, ptr align 1 @str.234, i64 4, i1 false)
+  %copy.nul = getelementptr i8, ptr %copy.buf, i64 4
+  store i8 0, ptr %copy.nul, align 1
+  %arena.cur209 = load ptr, ptr @dva_active_arena_tls, align 8
+  %copy.str = call ptr @dva_arena_alloc(ptr %arena.cur209, i64 16)
+  store i64 4, ptr %copy.str, align 8
+  %str.copy.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %copy.str, i32 0, i32 1
+  store ptr %copy.buf, ptr %str.copy.data.gep, align 8
+  %fld.gep211 = getelementptr inbounds nuw { ptr, ptr, ptr, ptr }, ptr %call.res62, i32 0, i32 3
+  %fld.load212 = load ptr, ptr %fld.gep211, align 8
+  %arr.cycle.len213 = load i64, ptr %fld.load212, align 8
+  %arr.cycle.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %fld.load212, i32 0, i32 1
+  %arr.cycle.data214 = load ptr, ptr %arr.cycle.data, align 8
+  br label %loop.header.1008
+
+choice.then114:                                   ; preds = %choice.then103
+  %fld.load120 = load ptr, ptr %call.res111, align 8
+  %fld.gep122 = getelementptr inbounds nuw { ptr, { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 } }, ptr %call.res111, i32 0, i32 1
+  %call.res124 = call { i64, ptr } @"lsp::path_to_uri"(ptr %fld.load120)
+  %arena.cur125 = load ptr, ptr @dva_active_arena_tls, align 8
+  %ret.ub.alloc126 = call ptr @dva_arena_alloc(ptr %arena.cur125, i64 16)
+  store { i64, ptr } %call.res124, ptr %ret.ub.alloc126, align 8
+  %fld.gep128 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %fld.gep122, i32 0, i32 3
+  %fld.load129 = load i64, ptr %fld.gep128, align 8
+  %fld.gep131 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %fld.gep122, i32 0, i32 4
+  %fld.load132 = load i64, ptr %fld.gep131, align 8
+  %fld.gep134 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %fld.gep122, i32 0, i32 5
+  %fld.load135 = load i64, ptr %fld.gep134, align 8
+  %fld.gep137 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %fld.gep122, i32 0, i32 6
+  %fld.load138 = load i64, ptr %fld.gep137, align 8
+  %call.res139 = call { i64, ptr } @"lsp::lsp_range_json"(i64 %fld.load129, i64 %fld.load132, i64 %fld.load135, i64 %fld.load138)
+  %arena.cur140 = load ptr, ptr @dva_active_arena_tls, align 8
+  %ret.ub.alloc141 = call ptr @dva_arena_alloc(ptr %arena.cur140, i64 16)
+  store { i64, ptr } %call.res139, ptr %ret.ub.alloc141, align 8
+  %call.res144 = call { i64, ptr } @"json::escape_string"(ptr %ret.ub.alloc126)
+  %arena.cur145 = load ptr, ptr @dva_active_arena_tls, align 8
+  %ret.ub.alloc146 = call ptr @dva_arena_alloc(ptr %arena.cur145, i64 16)
+  store { i64, ptr } %call.res144, ptr %ret.ub.alloc146, align 8
+  %cat.seg147 = load i64, ptr %ret.ub.alloc146, align 8
+  %cat.seg148 = and i64 %cat.seg147, 281474976710655
+  %str.tag149 = lshr i64 %cat.seg147, 48
+  %tag.immortal151 = icmp eq i64 %str.tag149, 0
+  %active.gen152 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current153 = icmp eq i64 %str.tag149, %active.gen152
+  %tag.fast.ok154 = or i1 %tag.immortal151, %tag.current153
+  br i1 %tag.fast.ok154, label %str_ok150, label %tag.slow_check155
+
+choice.else115:                                   ; preds = %choice.then103
+  call void @"lsp::send_result"(ptr %0, ptr @str.234.struct)
+  br label %choice.exit67
+
+str_ok150:                                        ; preds = %tag.slow_check155, %choice.then114
+  %cat.seg156 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc146, i32 0, i32 1
+  %cat.seg157 = load ptr, ptr %cat.seg156, align 8
+  %cat.seg161 = load i64, ptr %ret.ub.alloc141, align 8
+  %cat.seg162 = and i64 %cat.seg161, 281474976710655
+  %str.tag163 = lshr i64 %cat.seg161, 48
+  %tag.immortal165 = icmp eq i64 %str.tag163, 0
+  %active.gen166 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current167 = icmp eq i64 %str.tag163, %active.gen166
+  %tag.fast.ok168 = or i1 %tag.immortal165, %tag.current167
+  br i1 %tag.fast.ok168, label %str_ok164, label %tag.slow_check169
+
+tag.slow_check155:                                ; preds = %choice.then114
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag149)
+  br label %str_ok150
+
+str_ok164:                                        ; preds = %tag.slow_check169, %str_ok150
+  %cat.seg170 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc141, i32 0, i32 1
+  %cat.seg171 = load ptr, ptr %cat.seg170, align 8
+  %cat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 7, i64 %cat.seg148)
   %sum = extractvalue { i64, i1 } %cat.sum.len, 0
-  %cat.sum.len119 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum, i64 9)
-  %sum120 = extractvalue { i64, i1 } %cat.sum.len119, 0
-  %cat.sum.len125 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum120, i64 %cat.seg107)
-  %sum126 = extractvalue { i64, i1 } %cat.sum.len125, 0
-  %cat.sum.len131 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum126, i64 1)
-  %sum132 = extractvalue { i64, i1 } %cat.sum.len131, 0
-  %concat.tot.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum132, i64 1)
-  %sum137 = extractvalue { i64, i1 } %concat.tot.len, 0
-  %arena.cur142 = load ptr, ptr @dva_active_arena_tls, align 8
-  %concat.buf = call ptr @dva_arena_alloc(ptr %arena.cur142, i64 %sum137)
+  %cat.sum.len174 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum, i64 9)
+  %sum175 = extractvalue { i64, i1 } %cat.sum.len174, 0
+  %cat.sum.len180 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum175, i64 %cat.seg162)
+  %sum181 = extractvalue { i64, i1 } %cat.sum.len180, 0
+  %cat.sum.len186 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum181, i64 1)
+  %sum187 = extractvalue { i64, i1 } %cat.sum.len186, 0
+  %concat.tot.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum187, i64 1)
+  %sum192 = extractvalue { i64, i1 } %concat.tot.len, 0
+  %arena.cur197 = load ptr, ptr @dva_active_arena_tls, align 8
+  %concat.buf = call ptr @dva_arena_alloc(ptr %arena.cur197, i64 %sum192)
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.buf, ptr align 1 @str.256, i64 7, i1 false)
-  %cat.dst143 = getelementptr i8, ptr %concat.buf, i64 7
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst143, ptr align 1 %cat.seg102, i64 %cat.seg93, i1 false)
-  %cat.off = add nuw nsw i64 7, %cat.seg93
-  %cat.dst144 = getelementptr i8, ptr %concat.buf, i64 %cat.off
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst144, ptr align 1 @str.257, i64 9, i1 false)
-  %cat.off145 = add nuw nsw i64 %cat.off, 9
-  %cat.dst146 = getelementptr i8, ptr %concat.buf, i64 %cat.off145
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst146, ptr align 1 %cat.seg116, i64 %cat.seg107, i1 false)
-  %cat.off147 = add nuw nsw i64 %cat.off145, %cat.seg107
-  %cat.dst148 = getelementptr i8, ptr %concat.buf, i64 %cat.off147
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst148, ptr align 1 @str.45, i64 1, i1 false)
-  %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum132
+  %cat.dst198 = getelementptr i8, ptr %concat.buf, i64 7
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst198, ptr align 1 %cat.seg157, i64 %cat.seg148, i1 false)
+  %cat.off = add nuw nsw i64 7, %cat.seg148
+  %cat.dst199 = getelementptr i8, ptr %concat.buf, i64 %cat.off
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst199, ptr align 1 @str.257, i64 9, i1 false)
+  %cat.off200 = add nuw nsw i64 %cat.off, 9
+  %cat.dst201 = getelementptr i8, ptr %concat.buf, i64 %cat.off200
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst201, ptr align 1 %cat.seg171, i64 %cat.seg162, i1 false)
+  %cat.off202 = add nuw nsw i64 %cat.off200, %cat.seg162
+  %cat.dst203 = getelementptr i8, ptr %concat.buf, i64 %cat.off202
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst203, ptr align 1 @str.45, i64 1, i1 false)
+  %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum187
   store i8 0, ptr %concat.nul, align 1
-  %arena.cur149 = load ptr, ptr @dva_active_arena_tls, align 8
-  %concat.str = call ptr @dva_arena_alloc(ptr %arena.cur149, i64 16)
+  %arena.cur204 = load ptr, ptr @dva_active_arena_tls, align 8
+  %concat.str = call ptr @dva_arena_alloc(ptr %arena.cur204, i64 16)
   %str.tag.gen = load i64, ptr @dva_active_gen_tls, align 8
   %str.tag.shift = shl i64 %str.tag.gen, 48
-  %str.tagged.len = or i64 %sum132, %str.tag.shift
+  %str.tagged.len = or i64 %sum187, %str.tag.shift
   store i64 %str.tagged.len, ptr %concat.str, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   call void @"lsp::send_result"(ptr %0, ptr %concat.str)
-  br label %choice.exit
+  br label %choice.exit67
 
-tag.slow_check114:                                ; preds = %str_ok95
-  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag108)
-  br label %str_ok109
+tag.slow_check169:                                ; preds = %str_ok150
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag163)
+  br label %str_ok164
 
-loop.header.980:                                  ; preds = %choice.exit197, %choice.else49
-  %loop.idx.980.0 = phi i64 [ 0, %choice.else49 ], [ %loop.next, %choice.exit197 ]
-  %loop.cond = icmp slt i64 %loop.idx.980.0, %arr.cycle.len158
-  br i1 %loop.cond, label %loop.body.980, label %loop.exit.980
+loop.header.1008:                                 ; preds = %choice.exit253, %choice.else104
+  %loop.idx.1008.0 = phi i64 [ 0, %choice.else104 ], [ %loop.next, %choice.exit253 ]
+  %loop.cond = icmp slt i64 %loop.idx.1008.0, %arr.cycle.len213
+  br i1 %loop.cond, label %loop.body.1008, label %loop.exit.1008
 
-loop.body.980:                                    ; preds = %loop.header.980
-  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data159, i64 %loop.idx.980.0
+loop.body.1008:                                   ; preds = %loop.header.1008
+  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data214, i64 %loop.idx.1008.0
   %arr.elem.raw = load i64, ptr %arr.elem.gep, align 8
   %slot.i2p = inttoptr i64 %arr.elem.raw to ptr
-  %fld.load163 = load ptr, ptr %slot.i2p, align 8
-  %eq.lhs.len166 = load i64, ptr %fld.load163, align 8
-  %eq.lhs.len167 = and i64 %eq.lhs.len166, 281474976710655
-  %str.tag168 = lshr i64 %eq.lhs.len166, 48
-  %tag.immortal170 = icmp eq i64 %str.tag168, 0
-  %active.gen171 = load i64, ptr @dva_active_gen_tls, align 8
-  %tag.current172 = icmp eq i64 %str.tag168, %active.gen171
-  %tag.fast.ok173 = or i1 %tag.immortal170, %tag.current172
-  br i1 %tag.fast.ok173, label %str_ok169, label %tag.slow_check174
+  %fld.load219 = load ptr, ptr %slot.i2p, align 8
+  %eq.lhs.len222 = load i64, ptr %fld.load219, align 8
+  %eq.lhs.len223 = and i64 %eq.lhs.len222, 281474976710655
+  %str.tag224 = lshr i64 %eq.lhs.len222, 48
+  %tag.immortal226 = icmp eq i64 %str.tag224, 0
+  %active.gen227 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current228 = icmp eq i64 %str.tag224, %active.gen227
+  %tag.fast.ok229 = or i1 %tag.immortal226, %tag.current228
+  br i1 %tag.fast.ok229, label %str_ok225, label %tag.slow_check230
 
-loop.exit.980:                                    ; preds = %loop.header.980, %str_ok237
-  %"var.loc_json'.0" = phi ptr [ %concat.str288, %str_ok237 ], [ %copy.str, %loop.header.980 ]
+loop.exit.1008:                                   ; preds = %loop.header.1008, %str_ok293
+  %"var.loc_json'.0" = phi ptr [ %concat.str344, %str_ok293 ], [ %copy.str, %loop.header.1008 ]
   call void @"lsp::send_result"(ptr %0, ptr %"var.loc_json'.0")
-  br label %choice.exit
+  br label %choice.exit67
 
-str_ok169:                                        ; preds = %tag.slow_check174, %loop.body.980
-  %eq.rhs.len176 = load i64, ptr %fld.load35, align 8
-  %eq.rhs.len177 = and i64 %eq.rhs.len176, 281474976710655
-  %str.tag178 = lshr i64 %eq.rhs.len176, 48
-  %tag.immortal180 = icmp eq i64 %str.tag178, 0
-  %active.gen181 = load i64, ptr @dva_active_gen_tls, align 8
-  %tag.current182 = icmp eq i64 %str.tag178, %active.gen181
-  %tag.fast.ok183 = or i1 %tag.immortal180, %tag.current182
-  br i1 %tag.fast.ok183, label %str_ok179, label %tag.slow_check184
+str_ok225:                                        ; preds = %tag.slow_check230, %loop.body.1008
+  %eq.rhs.len232 = load i64, ptr %call.res84.fca.1.extract, align 8
+  %eq.rhs.len233 = and i64 %eq.rhs.len232, 281474976710655
+  %str.tag234 = lshr i64 %eq.rhs.len232, 48
+  %tag.immortal236 = icmp eq i64 %str.tag234, 0
+  %active.gen237 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current238 = icmp eq i64 %str.tag234, %active.gen237
+  %tag.fast.ok239 = or i1 %tag.immortal236, %tag.current238
+  br i1 %tag.fast.ok239, label %str_ok235, label %tag.slow_check240
 
-tag.slow_check174:                                ; preds = %loop.body.980
-  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag168)
-  br label %str_ok169
+tag.slow_check230:                                ; preds = %loop.body.1008
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag224)
+  br label %str_ok225
 
-str_ok179:                                        ; preds = %tag.slow_check184, %str_ok169
-  %eq.len185 = icmp eq i64 %eq.lhs.len167, %eq.rhs.len177
-  br i1 %eq.len185, label %str.eq.then186, label %choice.exit197
+str_ok235:                                        ; preds = %tag.slow_check240, %str_ok225
+  %eq.len241 = icmp eq i64 %eq.lhs.len223, %eq.rhs.len233
+  br i1 %eq.len241, label %str.eq.then242, label %choice.exit253
 
-tag.slow_check184:                                ; preds = %str_ok169
-  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag178)
-  br label %str_ok179
+tag.slow_check240:                                ; preds = %str_ok225
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag234)
+  br label %str_ok235
 
-str.eq.then186:                                   ; preds = %str_ok179
-  %eq.lhs.data189 = getelementptr inbounds { i64, ptr }, ptr %fld.load163, i32 0, i32 1
-  %eq.lhs.data190 = load ptr, ptr %eq.lhs.data189, align 8
-  %eq.rhs.data191 = getelementptr inbounds { i64, ptr }, ptr %fld.load35, i32 0, i32 1
-  %eq.rhs.data192 = load ptr, ptr %eq.rhs.data191, align 8
-  %eq.memcmp193 = call i32 @memcmp(ptr %eq.lhs.data190, ptr %eq.rhs.data192, i64 %eq.lhs.len167)
-  %eq.cmp.zero194 = icmp eq i32 %eq.memcmp193, 0
-  br i1 %eq.cmp.zero194, label %choice.then196, label %choice.exit197
+str.eq.then242:                                   ; preds = %str_ok235
+  %eq.lhs.data245 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load219, i32 0, i32 1
+  %eq.lhs.data246 = load ptr, ptr %eq.lhs.data245, align 8
+  %eq.rhs.data247 = getelementptr inbounds nuw { i64, ptr }, ptr %call.res84.fca.1.extract, i32 0, i32 1
+  %eq.rhs.data248 = load ptr, ptr %eq.rhs.data247, align 8
+  %eq.memcmp249 = call i32 @memcmp(ptr %eq.lhs.data246, ptr %eq.rhs.data248, i64 %eq.lhs.len223)
+  %eq.cmp.zero250 = icmp eq i32 %eq.memcmp249, 0
+  br i1 %eq.cmp.zero250, label %choice.then252, label %choice.exit253
 
-choice.then196:                                   ; preds = %str.eq.then186
-  %fld.gep199 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 3
-  %fld.load200 = load i64, ptr %fld.gep199, align 8
-  %fld.gep202 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 4
-  %fld.load203 = load i64, ptr %fld.gep202, align 8
-  %fld.gep205 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 5
-  %fld.load206 = load i64, ptr %fld.gep205, align 8
-  %fld.gep208 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 6
-  %fld.load209 = load i64, ptr %fld.gep208, align 8
-  %call.res210 = call { i64, ptr } @"lsp::lsp_range_json"(i64 %fld.load200, i64 %fld.load203, i64 %fld.load206, i64 %fld.load209)
-  %arena.cur211 = load ptr, ptr @dva_active_arena_tls, align 8
-  %ret.ub.alloc212 = call ptr @dva_arena_alloc(ptr %arena.cur211, i64 16)
-  store { i64, ptr } %call.res210, ptr %ret.ub.alloc212, align 8
-  %call.res216 = call { i64, ptr } @"json::escape_string"(ptr %fld.load)
-  %arena.cur217 = load ptr, ptr @dva_active_arena_tls, align 8
-  %ret.ub.alloc218 = call ptr @dva_arena_alloc(ptr %arena.cur217, i64 16)
-  store { i64, ptr } %call.res216, ptr %ret.ub.alloc218, align 8
-  %cat.seg220 = load i64, ptr %ret.ub.alloc218, align 8
-  %cat.seg221 = and i64 %cat.seg220, 281474976710655
-  %str.tag222 = lshr i64 %cat.seg220, 48
-  %tag.immortal224 = icmp eq i64 %str.tag222, 0
-  %active.gen225 = load i64, ptr @dva_active_gen_tls, align 8
-  %tag.current226 = icmp eq i64 %str.tag222, %active.gen225
-  %tag.fast.ok227 = or i1 %tag.immortal224, %tag.current226
-  br i1 %tag.fast.ok227, label %str_ok223, label %tag.slow_check228
+choice.then252:                                   ; preds = %str.eq.then242
+  %fld.gep255 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 3
+  %fld.load256 = load i64, ptr %fld.gep255, align 8
+  %fld.gep258 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 4
+  %fld.load259 = load i64, ptr %fld.gep258, align 8
+  %fld.gep261 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 5
+  %fld.load262 = load i64, ptr %fld.gep261, align 8
+  %fld.gep264 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 6
+  %fld.load265 = load i64, ptr %fld.gep264, align 8
+  %call.res266 = call { i64, ptr } @"lsp::lsp_range_json"(i64 %fld.load256, i64 %fld.load259, i64 %fld.load262, i64 %fld.load265)
+  %arena.cur267 = load ptr, ptr @dva_active_arena_tls, align 8
+  %ret.ub.alloc268 = call ptr @dva_arena_alloc(ptr %arena.cur267, i64 16)
+  store { i64, ptr } %call.res266, ptr %ret.ub.alloc268, align 8
+  %call.res272 = call { i64, ptr } @"json::escape_string"(ptr %ret.niche.ptr.str.0.struct)
+  %arena.cur273 = load ptr, ptr @dva_active_arena_tls, align 8
+  %ret.ub.alloc274 = call ptr @dva_arena_alloc(ptr %arena.cur273, i64 16)
+  store { i64, ptr } %call.res272, ptr %ret.ub.alloc274, align 8
+  %cat.seg276 = load i64, ptr %ret.ub.alloc274, align 8
+  %cat.seg277 = and i64 %cat.seg276, 281474976710655
+  %str.tag278 = lshr i64 %cat.seg276, 48
+  %tag.immortal280 = icmp eq i64 %str.tag278, 0
+  %active.gen281 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current282 = icmp eq i64 %str.tag278, %active.gen281
+  %tag.fast.ok283 = or i1 %tag.immortal280, %tag.current282
+  br i1 %tag.fast.ok283, label %str_ok279, label %tag.slow_check284
 
-choice.exit197:                                   ; preds = %str_ok179, %str.eq.then186
-  %loop.next = add i64 %loop.idx.980.0, 1
-  br label %loop.header.980
+choice.exit253:                                   ; preds = %str_ok235, %str.eq.then242
+  %loop.next = add i64 %loop.idx.1008.0, 1
+  br label %loop.header.1008
 
-str_ok223:                                        ; preds = %tag.slow_check228, %choice.then196
-  %cat.seg229 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc218, i32 0, i32 1
-  %cat.seg230 = load ptr, ptr %cat.seg229, align 8
-  %cat.seg234 = load i64, ptr %ret.ub.alloc212, align 8
-  %cat.seg235 = and i64 %cat.seg234, 281474976710655
-  %str.tag236 = lshr i64 %cat.seg234, 48
-  %tag.immortal238 = icmp eq i64 %str.tag236, 0
-  %active.gen239 = load i64, ptr @dva_active_gen_tls, align 8
-  %tag.current240 = icmp eq i64 %str.tag236, %active.gen239
-  %tag.fast.ok241 = or i1 %tag.immortal238, %tag.current240
-  br i1 %tag.fast.ok241, label %str_ok237, label %tag.slow_check242
+str_ok279:                                        ; preds = %tag.slow_check284, %choice.then252
+  %cat.seg285 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc274, i32 0, i32 1
+  %cat.seg286 = load ptr, ptr %cat.seg285, align 8
+  %cat.seg290 = load i64, ptr %ret.ub.alloc268, align 8
+  %cat.seg291 = and i64 %cat.seg290, 281474976710655
+  %str.tag292 = lshr i64 %cat.seg290, 48
+  %tag.immortal294 = icmp eq i64 %str.tag292, 0
+  %active.gen295 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current296 = icmp eq i64 %str.tag292, %active.gen295
+  %tag.fast.ok297 = or i1 %tag.immortal294, %tag.current296
+  br i1 %tag.fast.ok297, label %str_ok293, label %tag.slow_check298
 
-tag.slow_check228:                                ; preds = %choice.then196
-  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag222)
-  br label %str_ok223
+tag.slow_check284:                                ; preds = %choice.then252
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag278)
+  br label %str_ok279
 
-str_ok237:                                        ; preds = %tag.slow_check242, %str_ok223
-  %cat.seg243 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc212, i32 0, i32 1
-  %cat.seg244 = load ptr, ptr %cat.seg243, align 8
-  %cat.sum.len246 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 7, i64 %cat.seg221)
-  %sum247 = extractvalue { i64, i1 } %cat.sum.len246, 0
-  %cat.sum.len252 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum247, i64 9)
-  %sum253 = extractvalue { i64, i1 } %cat.sum.len252, 0
-  %cat.sum.len258 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum253, i64 %cat.seg235)
-  %sum259 = extractvalue { i64, i1 } %cat.sum.len258, 0
-  %cat.sum.len264 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum259, i64 1)
-  %sum265 = extractvalue { i64, i1 } %cat.sum.len264, 0
-  %concat.tot.len270 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum265, i64 1)
-  %sum271 = extractvalue { i64, i1 } %concat.tot.len270, 0
-  %arena.cur276 = load ptr, ptr @dva_active_arena_tls, align 8
-  %concat.buf277 = call ptr @dva_arena_alloc(ptr %arena.cur276, i64 %sum271)
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.buf277, ptr align 1 @str.256, i64 7, i1 false)
-  %cat.dst279 = getelementptr i8, ptr %concat.buf277, i64 7
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst279, ptr align 1 %cat.seg230, i64 %cat.seg221, i1 false)
-  %cat.off280 = add nuw nsw i64 7, %cat.seg221
-  %cat.dst281 = getelementptr i8, ptr %concat.buf277, i64 %cat.off280
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst281, ptr align 1 @str.257, i64 9, i1 false)
-  %cat.off282 = add nuw nsw i64 %cat.off280, 9
-  %cat.dst283 = getelementptr i8, ptr %concat.buf277, i64 %cat.off282
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst283, ptr align 1 %cat.seg244, i64 %cat.seg235, i1 false)
-  %cat.off284 = add nuw nsw i64 %cat.off282, %cat.seg235
-  %cat.dst285 = getelementptr i8, ptr %concat.buf277, i64 %cat.off284
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst285, ptr align 1 @str.45, i64 1, i1 false)
-  %concat.nul286 = getelementptr i8, ptr %concat.buf277, i64 %sum265
-  store i8 0, ptr %concat.nul286, align 1
-  %arena.cur287 = load ptr, ptr @dva_active_arena_tls, align 8
-  %concat.str288 = call ptr @dva_arena_alloc(ptr %arena.cur287, i64 16)
-  %str.tag.gen290 = load i64, ptr @dva_active_gen_tls, align 8
-  %str.tag.shift291 = shl i64 %str.tag.gen290, 48
-  %str.tagged.len292 = or i64 %sum265, %str.tag.shift291
-  store i64 %str.tagged.len292, ptr %concat.str288, align 8
-  %str.build.data.gep293 = getelementptr inbounds { i64, ptr }, ptr %concat.str288, i32 0, i32 1
-  store ptr %concat.buf277, ptr %str.build.data.gep293, align 8
-  br label %loop.exit.980
+str_ok293:                                        ; preds = %tag.slow_check298, %str_ok279
+  %cat.seg299 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc268, i32 0, i32 1
+  %cat.seg300 = load ptr, ptr %cat.seg299, align 8
+  %cat.sum.len302 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 7, i64 %cat.seg277)
+  %sum303 = extractvalue { i64, i1 } %cat.sum.len302, 0
+  %cat.sum.len308 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum303, i64 9)
+  %sum309 = extractvalue { i64, i1 } %cat.sum.len308, 0
+  %cat.sum.len314 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum309, i64 %cat.seg291)
+  %sum315 = extractvalue { i64, i1 } %cat.sum.len314, 0
+  %cat.sum.len320 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum315, i64 1)
+  %sum321 = extractvalue { i64, i1 } %cat.sum.len320, 0
+  %concat.tot.len326 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum321, i64 1)
+  %sum327 = extractvalue { i64, i1 } %concat.tot.len326, 0
+  %arena.cur332 = load ptr, ptr @dva_active_arena_tls, align 8
+  %concat.buf333 = call ptr @dva_arena_alloc(ptr %arena.cur332, i64 %sum327)
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.buf333, ptr align 1 @str.256, i64 7, i1 false)
+  %cat.dst335 = getelementptr i8, ptr %concat.buf333, i64 7
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst335, ptr align 1 %cat.seg286, i64 %cat.seg277, i1 false)
+  %cat.off336 = add nuw nsw i64 7, %cat.seg277
+  %cat.dst337 = getelementptr i8, ptr %concat.buf333, i64 %cat.off336
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst337, ptr align 1 @str.257, i64 9, i1 false)
+  %cat.off338 = add nuw nsw i64 %cat.off336, 9
+  %cat.dst339 = getelementptr i8, ptr %concat.buf333, i64 %cat.off338
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst339, ptr align 1 %cat.seg300, i64 %cat.seg291, i1 false)
+  %cat.off340 = add nuw nsw i64 %cat.off338, %cat.seg291
+  %cat.dst341 = getelementptr i8, ptr %concat.buf333, i64 %cat.off340
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst341, ptr align 1 @str.45, i64 1, i1 false)
+  %concat.nul342 = getelementptr i8, ptr %concat.buf333, i64 %sum321
+  store i8 0, ptr %concat.nul342, align 1
+  %arena.cur343 = load ptr, ptr @dva_active_arena_tls, align 8
+  %concat.str344 = call ptr @dva_arena_alloc(ptr %arena.cur343, i64 16)
+  %str.tag.gen346 = load i64, ptr @dva_active_gen_tls, align 8
+  %str.tag.shift347 = shl i64 %str.tag.gen346, 48
+  %str.tagged.len348 = or i64 %sum321, %str.tag.shift347
+  store i64 %str.tagged.len348, ptr %concat.str344, align 8
+  %str.build.data.gep349 = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str344, i32 0, i32 1
+  store ptr %concat.buf333, ptr %str.build.data.gep349, align 8
+  br label %loop.exit.1008
 
-tag.slow_check242:                                ; preds = %str_ok223
-  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag236)
-  br label %str_ok237
+tag.slow_check298:                                ; preds = %str_ok279
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag292)
+  br label %str_ok293
 }
 
-define void @"lsp::handle_document_symbol"(ptr %0, ptr %1) #3 {
+define void @"lsp::handle_document_symbol"(ptr %0, ptr %1) #0 {
 entry:
   %builder.freeze = alloca { i64, ptr }, align 8
   %ret.niche.salloc = alloca { i64, ptr }, align 8
@@ -13244,7 +13417,7 @@ choice.else:                                      ; preds = %entry
   %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
   %enum.alloc = call ptr @dva_arena_alloc(ptr %arena.cur, i64 16)
   store i64 3, ptr %enum.alloc, align 8
-  %pay.gep = getelementptr inbounds { i64, ptr }, ptr %enum.alloc, i32 0, i32 1
+  %pay.gep = getelementptr inbounds nuw { i64, ptr }, ptr %enum.alloc, i32 0, i32 1
   store ptr null, ptr %pay.gep, align 8
   br label %choice.exit
 
@@ -13255,7 +13428,7 @@ choice.exit:                                      ; preds = %choice.else, %choic
   %ret.niche.ok = icmp ne ptr %ret.niche.data, null
   %call.res3.fca.0.extract = extractvalue { i64, ptr } %call.res3, 0
   store i64 %call.res3.fca.0.extract, ptr %ret.niche.salloc, align 8
-  %call.res3.fca.1.gep = getelementptr inbounds { i64, ptr }, ptr %ret.niche.salloc, i32 0, i32 1
+  %call.res3.fca.1.gep = getelementptr inbounds nuw { i64, ptr }, ptr %ret.niche.salloc, i32 0, i32 1
   store ptr %ret.niche.data, ptr %call.res3.fca.1.gep, align 8
   %ret.niche.sel = select i1 %ret.niche.ok, ptr %ret.niche.salloc, ptr null
   %ret.niche.sel.str.0.struct = select i1 %ret.niche.ok, ptr %ret.niche.sel, ptr @str.0.struct
@@ -13277,48 +13450,48 @@ b.buf.len18:                                      ; preds = %choice.exit
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %b.buf, ptr align 1 @str.258, i64 1, i1 false)
   %b.app.nul = getelementptr i8, ptr %b.buf, i64 1
   store i8 0, ptr %b.app.nul, align 1
-  %fld.gep = getelementptr inbounds { ptr, ptr, ptr, ptr }, ptr %call.res11, i32 0, i32 3
+  %fld.gep = getelementptr inbounds nuw { ptr, ptr, ptr, ptr }, ptr %call.res11, i32 0, i32 3
   %fld.load = load ptr, ptr %fld.gep, align 8
   %arr.cycle.len39 = load i64, ptr %fld.load, align 8
-  %arr.cycle.data = getelementptr inbounds { i64, ptr, i64 }, ptr %fld.load, i32 0, i32 1
+  %arr.cycle.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %fld.load, i32 0, i32 1
   %arr.cycle.data40 = load ptr, ptr %arr.cycle.data, align 8
-  br label %loop.header.981
+  br label %loop.header.1009
 
-loop.header.981:                                  ; preds = %choice.exit47, %b.buf.len18
+loop.header.1009:                                 ; preds = %choice.exit47, %b.buf.len18
   %builder.new.salloc.sroa.0.0 = phi i64 [ 1, %b.buf.len18 ], [ %builder.new.salloc.sroa.0.1, %choice.exit47 ]
   %builder.new.salloc.sroa.45.1 = phi ptr [ %b.buf, %b.buf.len18 ], [ %builder.new.salloc.sroa.45.2, %choice.exit47 ]
   %builder.new.salloc.sroa.90.1 = phi i64 [ 512, %b.buf.len18 ], [ %builder.new.salloc.sroa.90.2, %choice.exit47 ]
   %"var.emitted'.0" = phi i64 [ 0, %b.buf.len18 ], [ %"var.emitted'.1", %choice.exit47 ]
-  %loop.idx.981.0 = phi i64 [ 0, %b.buf.len18 ], [ %loop.next, %choice.exit47 ]
-  %loop.cond = icmp slt i64 %loop.idx.981.0, %arr.cycle.len39
-  br i1 %loop.cond, label %loop.body.981, label %loop.exit.981
+  %loop.idx.1009.0 = phi i64 [ 0, %b.buf.len18 ], [ %loop.next, %choice.exit47 ]
+  %loop.cond = icmp slt i64 %loop.idx.1009.0, %arr.cycle.len39
+  br i1 %loop.cond, label %loop.body.1009, label %loop.exit.1009
 
-loop.body.981:                                    ; preds = %loop.header.981
-  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data40, i64 %loop.idx.981.0
+loop.body.1009:                                   ; preds = %loop.header.1009
+  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data40, i64 %loop.idx.1009.0
   %arr.elem.raw = load i64, ptr %arr.elem.gep, align 8
   %slot.i2p = inttoptr i64 %arr.elem.raw to ptr
-  %fld.gep44 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 8
+  %fld.gep44 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 8
   %fld.load45 = load i1, ptr %fld.gep44, align 1
   %nottmp = xor i1 %fld.load45, true
   br i1 %nottmp, label %choice.then46, label %choice.exit47
 
-loop.exit.981:                                    ; preds = %loop.header.981
+loop.exit.1009:                                   ; preds = %loop.header.1009
   %b.app.new.len593 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %builder.new.salloc.sroa.0.0, i64 1)
   %sum594 = extractvalue { i64, i1 } %b.app.new.len593, 0
   %ovf595 = extractvalue { i64, i1 } %b.app.new.len593, 1
   br i1 %ovf595, label %str_overflow_abort597, label %b.app.new.len596
 
-choice.then46:                                    ; preds = %loop.body.981
+choice.then46:                                    ; preds = %loop.body.1009
   %cmptmp = icmp sgt i64 %"var.emitted'.0", 0
   br i1 %cmptmp, label %choice.then49, label %choice.exit50
 
-choice.exit47:                                    ; preds = %b.grow_done560, %loop.body.981
-  %builder.new.salloc.sroa.0.1 = phi i64 [ %sum550, %b.grow_done560 ], [ %builder.new.salloc.sroa.0.0, %loop.body.981 ]
-  %builder.new.salloc.sroa.45.2 = phi ptr [ %builder.new.salloc.sroa.45.15, %b.grow_done560 ], [ %builder.new.salloc.sroa.45.1, %loop.body.981 ]
-  %builder.new.salloc.sroa.90.2 = phi i64 [ %builder.new.salloc.sroa.90.15, %b.grow_done560 ], [ %builder.new.salloc.sroa.90.1, %loop.body.981 ]
-  %"var.emitted'.1" = phi i64 [ %addtmp, %b.grow_done560 ], [ %"var.emitted'.0", %loop.body.981 ]
-  %loop.next = add i64 %loop.idx.981.0, 1
-  br label %loop.header.981
+choice.exit47:                                    ; preds = %b.grow_done560, %loop.body.1009
+  %builder.new.salloc.sroa.0.1 = phi i64 [ %sum550, %b.grow_done560 ], [ %builder.new.salloc.sroa.0.0, %loop.body.1009 ]
+  %builder.new.salloc.sroa.45.2 = phi ptr [ %builder.new.salloc.sroa.45.15, %b.grow_done560 ], [ %builder.new.salloc.sroa.45.1, %loop.body.1009 ]
+  %builder.new.salloc.sroa.90.2 = phi i64 [ %builder.new.salloc.sroa.90.15, %b.grow_done560 ], [ %builder.new.salloc.sroa.90.1, %loop.body.1009 ]
+  %"var.emitted'.1" = phi i64 [ %addtmp, %b.grow_done560 ], [ %"var.emitted'.0", %loop.body.1009 ]
+  %loop.next = add i64 %loop.idx.1009.0, 1
+  br label %loop.header.1009
 
 choice.then49:                                    ; preds = %choice.then46
   %b.app.new.len57 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %builder.new.salloc.sroa.0.0, i64 1)
@@ -13330,13 +13503,13 @@ choice.exit50:                                    ; preds = %b.grow_done68, %cho
   %builder.new.salloc.sroa.0.2 = phi i64 [ %sum58, %b.grow_done68 ], [ %builder.new.salloc.sroa.0.0, %choice.then46 ]
   %builder.new.salloc.sroa.45.3 = phi ptr [ %builder.new.salloc.sroa.45.4, %b.grow_done68 ], [ %builder.new.salloc.sroa.45.1, %choice.then46 ]
   %builder.new.salloc.sroa.90.3 = phi i64 [ %builder.new.salloc.sroa.90.4, %b.grow_done68 ], [ %builder.new.salloc.sroa.90.1, %choice.then46 ]
-  %fld.gep95 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 3
+  %fld.gep95 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 3
   %fld.load96 = load i64, ptr %fld.gep95, align 8
-  %fld.gep98 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 4
+  %fld.gep98 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 4
   %fld.load99 = load i64, ptr %fld.gep98, align 8
-  %fld.gep101 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 5
+  %fld.gep101 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 5
   %fld.load102 = load i64, ptr %fld.gep101, align 8
-  %fld.gep104 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 6
+  %fld.gep104 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 6
   %fld.load105 = load i64, ptr %fld.gep104, align 8
   %call.res106 = call { i64, ptr } @"lsp::lsp_range_json"(i64 %fld.load96, i64 %fld.load99, i64 %fld.load102, i64 %fld.load105)
   %call.res106.fca.0.extract = extractvalue { i64, ptr } %call.res106, 0
@@ -13419,7 +13592,7 @@ b.grow_done124:                                   ; preds = %b.app.new.len116, %
   store { i64, ptr } %call.res153, ptr %ret.ub.alloc, align 8
   %app.str.len156 = load i64, ptr %ret.ub.alloc, align 8
   %app.str.len157 = and i64 %app.str.len156, 281474976710655
-  %app.str.data158 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc, i32 0, i32 1
+  %app.str.data158 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc, i32 0, i32 1
   %app.str.data159 = load ptr, ptr %app.str.data158, align 8
   %b.app.new.len162 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum114, i64 %app.str.len157)
   %sum163 = extractvalue { i64, i1 } %b.app.new.len162, 0
@@ -13507,7 +13680,7 @@ b.grow_done215:                                   ; preds = %b.app.new.len207, %
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %b.app.dst238, ptr align 1 @str.260, i64 10, i1 false)
   %b.app.nul239 = getelementptr i8, ptr %builder.new.salloc.sroa.45.7, i64 %sum205
   store i8 0, ptr %b.app.nul239, align 1
-  %fld.gep242 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 1
+  %fld.gep242 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 1
   %fld.load243 = load ptr, ptr %fld.gep242, align 8
   %call.res244 = call { i64, ptr } @"json::escape_string"(ptr %fld.load243)
   %arena.cur245 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -13515,7 +13688,7 @@ b.grow_done215:                                   ; preds = %b.app.new.len207, %
   store { i64, ptr } %call.res244, ptr %ret.ub.alloc246, align 8
   %app.str.len248 = load i64, ptr %ret.ub.alloc246, align 8
   %app.str.len249 = and i64 %app.str.len248, 281474976710655
-  %app.str.data250 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc246, i32 0, i32 1
+  %app.str.data250 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc246, i32 0, i32 1
   %app.str.data251 = load ptr, ptr %app.str.data250, align 8
   %b.app.new.len254 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum205, i64 %app.str.len249)
   %sum255 = extractvalue { i64, i1 } %b.app.new.len254, 0
@@ -13603,7 +13776,7 @@ b.grow_done307:                                   ; preds = %b.app.new.len299, %
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %b.app.dst330, ptr align 1 @str.261, i64 8, i1 false)
   %b.app.nul331 = getelementptr i8, ptr %builder.new.salloc.sroa.45.9, i64 %sum297
   store i8 0, ptr %b.app.nul331, align 1
-  %fld.gep334 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 2
+  %fld.gep334 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 2
   %fld.load335 = load i64, ptr %fld.gep334, align 8
   %b.int.cap = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum297, i64 24)
   %sum337 = extractvalue { i64, i1 } %b.int.cap, 0
@@ -13878,11 +14051,11 @@ str_overflow_abort574:                            ; preds = %b.grow2558
   call void @dva_abort_str_overflow_msg()
   unreachable
 
-b.app.new.len596:                                 ; preds = %loop.exit.981
+b.app.new.len596:                                 ; preds = %loop.exit.1009
   %b.need.grow601 = icmp slt i64 %builder.new.salloc.sroa.90.1, %sum594
   br i1 %b.need.grow601, label %b.grow2602, label %b.grow_done604
 
-str_overflow_abort597:                            ; preds = %loop.exit.981
+str_overflow_abort597:                            ; preds = %loop.exit.1009
   call void @dva_abort_str_overflow_msg()
   unreachable
 
@@ -13904,7 +14077,7 @@ b.grow_done604:                                   ; preds = %b.app.new.len596, %
   %b.app.nul628 = getelementptr i8, ptr %builder.new.salloc.sroa.45.16, i64 %sum594
   store i8 0, ptr %b.app.nul628, align 1
   store i64 %sum594, ptr %builder.freeze, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %builder.freeze, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %builder.freeze, i32 0, i32 1
   store ptr %builder.new.salloc.sroa.45.16, ptr %str.build.data.gep, align 8
   call void @"lsp::send_result"(ptr %0, ptr %builder.freeze)
   br label %choice.exit16
@@ -13922,7 +14095,7 @@ str_overflow_abort618:                            ; preds = %b.grow2602
   unreachable
 }
 
-define void @"lsp::handle_formatting"(ptr %0, ptr %1) #3 {
+define void @"lsp::handle_formatting"(ptr %0, ptr %1) #0 {
 entry:
   %call.res = call { i1, i64 } @"json::get"(ptr %1, ptr @str.246.struct)
   %ram.tag = extractvalue { i1, i64 } %call.res, 0
@@ -13937,7 +14110,7 @@ choice.else:                                      ; preds = %entry
   %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
   %enum.alloc = call ptr @dva_arena_alloc(ptr %arena.cur, i64 16)
   store i64 3, ptr %enum.alloc, align 8
-  %pay.gep = getelementptr inbounds { i64, ptr }, ptr %enum.alloc, i32 0, i32 1
+  %pay.gep = getelementptr inbounds nuw { i64, ptr }, ptr %enum.alloc, i32 0, i32 1
   store ptr null, ptr %pay.gep, align 8
   br label %choice.exit
 
@@ -13963,9 +14136,9 @@ ret.niche.done:                                   ; preds = %ret.niche.alloc, %c
   br i1 %niche.ne.null14, label %choice.then15, label %choice.else16
 
 choice.then15:                                    ; preds = %ret.niche.done
-  %fld.gep = getelementptr inbounds { ptr, ptr, ptr, ptr }, ptr %call.res12, i32 0, i32 2
+  %fld.gep = getelementptr inbounds nuw { ptr, ptr, ptr, ptr }, ptr %call.res12, i32 0, i32 2
   %fld.load = load ptr, ptr %fld.gep, align 8
-  %fld.gep21 = getelementptr inbounds { ptr, ptr, ptr, ptr }, ptr %call.res12, i32 0, i32 1
+  %fld.gep21 = getelementptr inbounds nuw { ptr, ptr, ptr, ptr }, ptr %call.res12, i32 0, i32 1
   %fld.load22 = load ptr, ptr %fld.gep21, align 8
   %call.res23 = call { i1, i64 } @"formatter::format_source"(ptr %fld.load, ptr %fld.load22)
   %call.res23.fca.0.extract = extractvalue { i1, i64 } %call.res23, 0
@@ -14018,9 +14191,9 @@ tag.slow_check46:                                 ; preds = %str_ok
   br label %str_ok41
 
 str.eq.then:                                      ; preds = %str_ok41
-  %eq.lhs.data = getelementptr inbounds { i64, ptr }, ptr %pay.ptr30, i32 0, i32 1
+  %eq.lhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %pay.ptr30, i32 0, i32 1
   %eq.lhs.data47 = load ptr, ptr %eq.lhs.data, align 8
-  %eq.rhs.data = getelementptr inbounds { i64, ptr }, ptr %fld.load35, i32 0, i32 1
+  %eq.rhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load35, i32 0, i32 1
   %eq.rhs.data48 = load ptr, ptr %eq.rhs.data, align 8
   %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data47, ptr %eq.rhs.data48, i64 %eq.lhs.len37)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
@@ -14048,7 +14221,7 @@ choice.else50:                                    ; preds = %str_ok41, %str.eq.t
   br i1 %tag.fast.ok68, label %str_ok64, label %tag.slow_check69
 
 str_ok64:                                         ; preds = %tag.slow_check69, %choice.else50
-  %cat.seg70 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc, i32 0, i32 1
+  %cat.seg70 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc, i32 0, i32 1
   %cat.seg71 = load ptr, ptr %cat.seg70, align 8
   %call.res74 = call { i64, ptr } @"json::escape_string"(ptr %pay.ptr30)
   %arena.cur75 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -14068,7 +14241,7 @@ tag.slow_check69:                                 ; preds = %choice.else50
   br label %str_ok64
 
 str_ok81:                                         ; preds = %tag.slow_check86, %str_ok64
-  %cat.seg87 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc76, i32 0, i32 1
+  %cat.seg87 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc76, i32 0, i32 1
   %cat.seg88 = load ptr, ptr %cat.seg87, align 8
   %cat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 10, i64 %cat.seg62)
   %sum = extractvalue { i64, i1 } %cat.sum.len, 0
@@ -14102,7 +14275,7 @@ str_ok81:                                         ; preds = %tag.slow_check86, %
   %str.tag.shift = shl i64 %str.tag.gen, 48
   %str.tagged.len = or i64 %sum104, %str.tag.shift
   store i64 %str.tagged.len, ptr %concat.str, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   call void @"lsp::send_result"(ptr %0, ptr %concat.str)
   br label %choice.exit17
@@ -14112,9 +14285,9 @@ tag.slow_check86:                                 ; preds = %str_ok64
   br label %str_ok81
 }
 
-declare { i1, i64 } @"formatter::format_source"(ptr, ptr) #3
+declare { i1, i64 } @"formatter::format_source"(ptr, ptr) #0
 
-define void @"lsp::handle_completion"(ptr %0, ptr %1) #3 {
+define void @"lsp::handle_completion"(ptr %0, ptr %1) #0 {
 entry:
   %builder.freeze = alloca { i64, ptr }, align 8
   %ret.niche.salloc = alloca { i64, ptr }, align 8
@@ -14131,7 +14304,7 @@ choice.else:                                      ; preds = %entry
   %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
   %enum.alloc = call ptr @dva_arena_alloc(ptr %arena.cur, i64 16)
   store i64 3, ptr %enum.alloc, align 8
-  %pay.gep = getelementptr inbounds { i64, ptr }, ptr %enum.alloc, i32 0, i32 1
+  %pay.gep = getelementptr inbounds nuw { i64, ptr }, ptr %enum.alloc, i32 0, i32 1
   store ptr null, ptr %pay.gep, align 8
   br label %choice.exit
 
@@ -14142,7 +14315,7 @@ choice.exit:                                      ; preds = %choice.else, %choic
   %ret.niche.ok = icmp ne ptr %ret.niche.data, null
   %call.res3.fca.0.extract = extractvalue { i64, ptr } %call.res3, 0
   store i64 %call.res3.fca.0.extract, ptr %ret.niche.salloc, align 8
-  %call.res3.fca.1.gep = getelementptr inbounds { i64, ptr }, ptr %ret.niche.salloc, i32 0, i32 1
+  %call.res3.fca.1.gep = getelementptr inbounds nuw { i64, ptr }, ptr %ret.niche.salloc, i32 0, i32 1
   store ptr %ret.niche.data, ptr %call.res3.fca.1.gep, align 8
   %ret.niche.sel = select i1 %ret.niche.ok, ptr %ret.niche.salloc, ptr null
   %ret.niche.sel.str.0.struct = select i1 %ret.niche.ok, ptr %ret.niche.sel, ptr @str.0.struct
@@ -14157,51 +14330,51 @@ choice.exit:                                      ; preds = %choice.else, %choic
   br i1 %niche.ne.null33, label %choice.then34, label %choice.exit35
 
 choice.then34:                                    ; preds = %choice.exit
-  %fld.gep = getelementptr inbounds { ptr, ptr, ptr, ptr }, ptr %call.res31, i32 0, i32 3
+  %fld.gep = getelementptr inbounds nuw { ptr, ptr, ptr, ptr }, ptr %call.res31, i32 0, i32 3
   %fld.load = load ptr, ptr %fld.gep, align 8
   %arr.cycle.len38 = load i64, ptr %fld.load, align 8
-  %arr.cycle.data = getelementptr inbounds { i64, ptr, i64 }, ptr %fld.load, i32 0, i32 1
+  %arr.cycle.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %fld.load, i32 0, i32 1
   %arr.cycle.data39 = load ptr, ptr %arr.cycle.data, align 8
-  br label %loop.header.982
+  br label %loop.header.1010
 
-choice.exit35:                                    ; preds = %loop.header.982, %choice.exit
-  %builder.new.salloc.sroa.66.1 = phi i64 [ 512, %choice.exit ], [ %builder.new.salloc.sroa.66.2, %loop.header.982 ]
-  %builder.new.salloc.sroa.33.1 = phi ptr [ %b.buf, %choice.exit ], [ %builder.new.salloc.sroa.33.2, %loop.header.982 ]
-  %builder.new.salloc.sroa.0.0 = phi i64 [ 1, %choice.exit ], [ %builder.new.salloc.sroa.0.1, %loop.header.982 ]
+choice.exit35:                                    ; preds = %loop.header.1010, %choice.exit
+  %builder.new.salloc.sroa.66.1 = phi i64 [ 512, %choice.exit ], [ %builder.new.salloc.sroa.66.2, %loop.header.1010 ]
+  %builder.new.salloc.sroa.33.1 = phi ptr [ %b.buf, %choice.exit ], [ %builder.new.salloc.sroa.33.2, %loop.header.1010 ]
+  %builder.new.salloc.sroa.0.0 = phi i64 [ 1, %choice.exit ], [ %builder.new.salloc.sroa.0.1, %loop.header.1010 ]
   %b.app.new.len421 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %builder.new.salloc.sroa.0.0, i64 1)
   %sum422 = extractvalue { i64, i1 } %b.app.new.len421, 0
   %ovf423 = extractvalue { i64, i1 } %b.app.new.len421, 1
   br i1 %ovf423, label %str_overflow_abort425, label %b.app.new.len424
 
-loop.header.982:                                  ; preds = %choice.exit46, %choice.then34
+loop.header.1010:                                 ; preds = %choice.exit46, %choice.then34
   %builder.new.salloc.sroa.66.2 = phi i64 [ 512, %choice.then34 ], [ %builder.new.salloc.sroa.66.3, %choice.exit46 ]
   %builder.new.salloc.sroa.33.2 = phi ptr [ %b.buf, %choice.then34 ], [ %builder.new.salloc.sroa.33.3, %choice.exit46 ]
   %builder.new.salloc.sroa.0.1 = phi i64 [ 1, %choice.then34 ], [ %builder.new.salloc.sroa.0.2, %choice.exit46 ]
   %"var.count'.0" = phi i64 [ 0, %choice.then34 ], [ %"var.count'.1", %choice.exit46 ]
-  %loop.idx.982.0 = phi i64 [ 0, %choice.then34 ], [ %loop.next, %choice.exit46 ]
-  %loop.cond = icmp slt i64 %loop.idx.982.0, %arr.cycle.len38
-  br i1 %loop.cond, label %loop.body.982, label %choice.exit35
+  %loop.idx.1010.0 = phi i64 [ 0, %choice.then34 ], [ %loop.next, %choice.exit46 ]
+  %loop.cond = icmp slt i64 %loop.idx.1010.0, %arr.cycle.len38
+  br i1 %loop.cond, label %loop.body.1010, label %choice.exit35
 
-loop.body.982:                                    ; preds = %loop.header.982
-  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data39, i64 %loop.idx.982.0
+loop.body.1010:                                   ; preds = %loop.header.1010
+  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data39, i64 %loop.idx.1010.0
   %arr.elem.raw = load i64, ptr %arr.elem.gep, align 8
   %slot.i2p = inttoptr i64 %arr.elem.raw to ptr
-  %fld.gep43 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 8
+  %fld.gep43 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 8
   %fld.load44 = load i1, ptr %fld.gep43, align 1
   %nottmp = xor i1 %fld.load44, true
   br i1 %nottmp, label %choice.then45, label %choice.exit46
 
-choice.then45:                                    ; preds = %loop.body.982
+choice.then45:                                    ; preds = %loop.body.1010
   %cmptmp = icmp sgt i64 %"var.count'.0", 0
   br i1 %cmptmp, label %choice.then48, label %choice.exit49
 
-choice.exit46:                                    ; preds = %b.grow_done388, %loop.body.982
-  %builder.new.salloc.sroa.66.3 = phi i64 [ %builder.new.salloc.sroa.66.12, %b.grow_done388 ], [ %builder.new.salloc.sroa.66.2, %loop.body.982 ]
-  %builder.new.salloc.sroa.33.3 = phi ptr [ %builder.new.salloc.sroa.33.12, %b.grow_done388 ], [ %builder.new.salloc.sroa.33.2, %loop.body.982 ]
-  %builder.new.salloc.sroa.0.2 = phi i64 [ %sum378, %b.grow_done388 ], [ %builder.new.salloc.sroa.0.1, %loop.body.982 ]
-  %"var.count'.1" = phi i64 [ %addtmp, %b.grow_done388 ], [ %"var.count'.0", %loop.body.982 ]
-  %loop.next = add i64 %loop.idx.982.0, 1
-  br label %loop.header.982
+choice.exit46:                                    ; preds = %b.grow_done388, %loop.body.1010
+  %builder.new.salloc.sroa.66.3 = phi i64 [ %builder.new.salloc.sroa.66.12, %b.grow_done388 ], [ %builder.new.salloc.sroa.66.2, %loop.body.1010 ]
+  %builder.new.salloc.sroa.33.3 = phi ptr [ %builder.new.salloc.sroa.33.12, %b.grow_done388 ], [ %builder.new.salloc.sroa.33.2, %loop.body.1010 ]
+  %builder.new.salloc.sroa.0.2 = phi i64 [ %sum378, %b.grow_done388 ], [ %builder.new.salloc.sroa.0.1, %loop.body.1010 ]
+  %"var.count'.1" = phi i64 [ %addtmp, %b.grow_done388 ], [ %"var.count'.0", %loop.body.1010 ]
+  %loop.next = add i64 %loop.idx.1010.0, 1
+  br label %loop.header.1010
 
 choice.then48:                                    ; preds = %choice.then45
   %b.app.new.len56 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %builder.new.salloc.sroa.0.1, i64 1)
@@ -14213,7 +14386,7 @@ choice.exit49:                                    ; preds = %b.grow_done67, %cho
   %builder.new.salloc.sroa.66.4 = phi i64 [ %builder.new.salloc.sroa.66.5, %b.grow_done67 ], [ %builder.new.salloc.sroa.66.2, %choice.then45 ]
   %builder.new.salloc.sroa.33.4 = phi ptr [ %builder.new.salloc.sroa.33.5, %b.grow_done67 ], [ %builder.new.salloc.sroa.33.2, %choice.then45 ]
   %builder.new.salloc.sroa.0.3 = phi i64 [ %sum57, %b.grow_done67 ], [ %builder.new.salloc.sroa.0.1, %choice.then45 ]
-  %fld.gep94 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 2
+  %fld.gep94 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 2
   %fld.load95 = load i64, ptr %fld.gep94, align 8
   %var.load96 = load i64, ptr @"var.lsp::SYM_FUNCTION", align 8
   %cmptmp97 = icmp eq i64 %fld.load95, %var.load96
@@ -14299,7 +14472,7 @@ b.grow_done128:                                   ; preds = %b.app.new.len120, %
   store { i64, ptr } %call.res157, ptr %ret.ub.alloc, align 8
   %app.str.len160 = load i64, ptr %ret.ub.alloc, align 8
   %app.str.len161 = and i64 %app.str.len160, 281474976710655
-  %app.str.data162 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc, i32 0, i32 1
+  %app.str.data162 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc, i32 0, i32 1
   %app.str.data163 = load ptr, ptr %app.str.data162, align 8
   %b.app.new.len166 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum118, i64 %app.str.len161)
   %sum167 = extractvalue { i64, i1 } %b.app.new.len166, 0
@@ -14472,7 +14645,7 @@ b.grow_done296:                                   ; preds = %b.app.new.len288, %
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %b.app.dst319, ptr align 1 @str.260, i64 10, i1 false)
   %b.app.nul320 = getelementptr i8, ptr %builder.new.salloc.sroa.33.10, i64 %sum286
   store i8 0, ptr %b.app.nul320, align 1
-  %fld.gep323 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 1
+  %fld.gep323 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 1
   %fld.load324 = load ptr, ptr %fld.gep323, align 8
   %call.res325 = call { i64, ptr } @"json::escape_string"(ptr %fld.load324)
   %arena.cur326 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -14480,7 +14653,7 @@ b.grow_done296:                                   ; preds = %b.app.new.len288, %
   store { i64, ptr } %call.res325, ptr %ret.ub.alloc327, align 8
   %app.str.len329 = load i64, ptr %ret.ub.alloc327, align 8
   %app.str.len330 = and i64 %app.str.len329, 281474976710655
-  %app.str.data331 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc327, i32 0, i32 1
+  %app.str.data331 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc327, i32 0, i32 1
   %app.str.data332 = load ptr, ptr %app.str.data331, align 8
   %b.app.new.len335 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum286, i64 %app.str.len330)
   %sum336 = extractvalue { i64, i1 } %b.app.new.len335, 0
@@ -14609,7 +14782,7 @@ b.grow_done432:                                   ; preds = %b.app.new.len424, %
   %b.app.nul456 = getelementptr i8, ptr %builder.new.salloc.sroa.33.13, i64 %sum422
   store i8 0, ptr %b.app.nul456, align 1
   store i64 %sum422, ptr %builder.freeze, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %builder.freeze, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %builder.freeze, i32 0, i32 1
   store ptr %builder.new.salloc.sroa.33.13, ptr %str.build.data.gep, align 8
   call void @"lsp::send_result"(ptr %0, ptr %builder.freeze)
   ret void
@@ -14627,7 +14800,7 @@ str_overflow_abort446:                            ; preds = %b.grow2430
   unreachable
 }
 
-define void @"lsp::handle_inlay_hint"(ptr %0, ptr %1) #3 {
+define void @"lsp::handle_inlay_hint"(ptr %0, ptr %1) #0 {
 entry:
   %builder.freeze = alloca { i64, ptr }, align 8
   %ret.niche.salloc = alloca { i64, ptr }, align 8
@@ -14644,7 +14817,7 @@ choice.else:                                      ; preds = %entry
   %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
   %enum.alloc = call ptr @dva_arena_alloc(ptr %arena.cur, i64 16)
   store i64 3, ptr %enum.alloc, align 8
-  %pay.gep = getelementptr inbounds { i64, ptr }, ptr %enum.alloc, i32 0, i32 1
+  %pay.gep = getelementptr inbounds nuw { i64, ptr }, ptr %enum.alloc, i32 0, i32 1
   store ptr null, ptr %pay.gep, align 8
   br label %choice.exit
 
@@ -14655,7 +14828,7 @@ choice.exit:                                      ; preds = %choice.else, %choic
   %ret.niche.ok = icmp ne ptr %ret.niche.data, null
   %call.res3.fca.0.extract = extractvalue { i64, ptr } %call.res3, 0
   store i64 %call.res3.fca.0.extract, ptr %ret.niche.salloc, align 8
-  %call.res3.fca.1.gep = getelementptr inbounds { i64, ptr }, ptr %ret.niche.salloc, i32 0, i32 1
+  %call.res3.fca.1.gep = getelementptr inbounds nuw { i64, ptr }, ptr %ret.niche.salloc, i32 0, i32 1
   store ptr %ret.niche.data, ptr %call.res3.fca.1.gep, align 8
   %ret.niche.sel = select i1 %ret.niche.ok, ptr %ret.niche.salloc, ptr null
   %ret.niche.sel.str.0.struct = select i1 %ret.niche.ok, ptr %ret.niche.sel, ptr @str.0.struct
@@ -14672,7 +14845,7 @@ choice.else14:                                    ; preds = %choice.exit
   %arena.cur21 = load ptr, ptr @dva_active_arena_tls, align 8
   %enum.alloc22 = call ptr @dva_arena_alloc(ptr %arena.cur21, i64 16)
   store i64 3, ptr %enum.alloc22, align 8
-  %pay.gep24 = getelementptr inbounds { i64, ptr }, ptr %enum.alloc22, i32 0, i32 1
+  %pay.gep24 = getelementptr inbounds nuw { i64, ptr }, ptr %enum.alloc22, i32 0, i32 1
   store ptr null, ptr %pay.gep24, align 8
   br label %choice.exit15
 
@@ -14691,7 +14864,7 @@ choice.else30:                                    ; preds = %choice.exit15
   %arena.cur37 = load ptr, ptr @dva_active_arena_tls, align 8
   %enum.alloc38 = call ptr @dva_arena_alloc(ptr %arena.cur37, i64 16)
   store i64 3, ptr %enum.alloc38, align 8
-  %pay.gep40 = getelementptr inbounds { i64, ptr }, ptr %enum.alloc38, i32 0, i32 1
+  %pay.gep40 = getelementptr inbounds nuw { i64, ptr }, ptr %enum.alloc38, i32 0, i32 1
   store ptr null, ptr %pay.gep40, align 8
   br label %choice.exit31
 
@@ -14710,7 +14883,7 @@ choice.else46:                                    ; preds = %choice.exit31
   %arena.cur53 = load ptr, ptr @dva_active_arena_tls, align 8
   %enum.alloc54 = call ptr @dva_arena_alloc(ptr %arena.cur53, i64 16)
   store i64 3, ptr %enum.alloc54, align 8
-  %pay.gep56 = getelementptr inbounds { i64, ptr }, ptr %enum.alloc54, i32 0, i32 1
+  %pay.gep56 = getelementptr inbounds nuw { i64, ptr }, ptr %enum.alloc54, i32 0, i32 1
   store ptr null, ptr %pay.gep56, align 8
   br label %choice.exit47
 
@@ -14735,50 +14908,50 @@ choice.exit47:                                    ; preds = %choice.else46, %cho
   br i1 %niche.ne.null102, label %choice.then103, label %choice.exit104
 
 choice.then103:                                   ; preds = %choice.exit47
-  %fld.gep = getelementptr inbounds { ptr, ptr, ptr, ptr }, ptr %call.res100, i32 0, i32 3
+  %fld.gep = getelementptr inbounds nuw { ptr, ptr, ptr, ptr }, ptr %call.res100, i32 0, i32 3
   %fld.load = load ptr, ptr %fld.gep, align 8
   %arr.cycle.len107 = load i64, ptr %fld.load, align 8
-  %arr.cycle.data = getelementptr inbounds { i64, ptr, i64 }, ptr %fld.load, i32 0, i32 1
+  %arr.cycle.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %fld.load, i32 0, i32 1
   %arr.cycle.data108 = load ptr, ptr %arr.cycle.data, align 8
-  br label %loop.header.983
+  br label %loop.header.1011
 
-choice.exit104:                                   ; preds = %loop.header.983, %choice.exit47
-  %builder.new.salloc.sroa.0.0 = phi i64 [ 1, %choice.exit47 ], [ %builder.new.salloc.sroa.0.1, %loop.header.983 ]
-  %builder.new.salloc.sroa.36.1 = phi ptr [ %b.buf, %choice.exit47 ], [ %builder.new.salloc.sroa.36.2, %loop.header.983 ]
-  %builder.new.salloc.sroa.72.1 = phi i64 [ 512, %choice.exit47 ], [ %builder.new.salloc.sroa.72.2, %loop.header.983 ]
+choice.exit104:                                   ; preds = %loop.header.1011, %choice.exit47
+  %builder.new.salloc.sroa.0.0 = phi i64 [ 1, %choice.exit47 ], [ %builder.new.salloc.sroa.0.1, %loop.header.1011 ]
+  %builder.new.salloc.sroa.36.1 = phi ptr [ %b.buf, %choice.exit47 ], [ %builder.new.salloc.sroa.36.2, %loop.header.1011 ]
+  %builder.new.salloc.sroa.72.1 = phi i64 [ 512, %choice.exit47 ], [ %builder.new.salloc.sroa.72.2, %loop.header.1011 ]
   %b.app.new.len743 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %builder.new.salloc.sroa.0.0, i64 1)
   %sum744 = extractvalue { i64, i1 } %b.app.new.len743, 0
   %ovf745 = extractvalue { i64, i1 } %b.app.new.len743, 1
   br i1 %ovf745, label %str_overflow_abort747, label %b.app.new.len746
 
-loop.header.983:                                  ; preds = %choice.exit231, %choice.then103
+loop.header.1011:                                 ; preds = %choice.exit231, %choice.then103
   %builder.new.salloc.sroa.0.1 = phi i64 [ 1, %choice.then103 ], [ %builder.new.salloc.sroa.0.2, %choice.exit231 ]
   %builder.new.salloc.sroa.36.2 = phi ptr [ %b.buf, %choice.then103 ], [ %builder.new.salloc.sroa.36.3, %choice.exit231 ]
   %builder.new.salloc.sroa.72.2 = phi i64 [ 512, %choice.then103 ], [ %builder.new.salloc.sroa.72.3, %choice.exit231 ]
   %"var.emitted'.0" = phi i64 [ 0, %choice.then103 ], [ %"var.emitted'.1", %choice.exit231 ]
-  %loop.idx.983.0 = phi i64 [ 0, %choice.then103 ], [ %loop.next, %choice.exit231 ]
-  %loop.cond = icmp slt i64 %loop.idx.983.0, %arr.cycle.len107
-  br i1 %loop.cond, label %loop.body.983, label %choice.exit104
+  %loop.idx.1011.0 = phi i64 [ 0, %choice.then103 ], [ %loop.next, %choice.exit231 ]
+  %loop.cond = icmp slt i64 %loop.idx.1011.0, %arr.cycle.len107
+  br i1 %loop.cond, label %loop.body.1011, label %choice.exit104
 
-loop.body.983:                                    ; preds = %loop.header.983
-  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data108, i64 %loop.idx.983.0
+loop.body.1011:                                   ; preds = %loop.header.1011
+  %arr.elem.gep = getelementptr i64, ptr %arr.cycle.data108, i64 %loop.idx.1011.0
   %arr.elem.raw = load i64, ptr %arr.elem.gep, align 8
   %slot.i2p = inttoptr i64 %arr.elem.raw to ptr
-  %fld.gep112 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 3
+  %fld.gep112 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 3
   %fld.load113 = load i64, ptr %fld.gep112, align 8
   %subtmp = sub i64 %fld.load113, 1
-  %fld.gep115 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 6
+  %fld.gep115 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 6
   %fld.load116 = load i64, ptr %fld.gep115, align 8
   %subtmp117 = sub i64 %fld.load116, 1
   %cmptmp = icmp sgt i64 %fld.load113, 0
   %cmptmp123 = icmp sge i64 %subtmp, %choice.res67
-  %and.984.phi = select i1 %cmptmp, i1 %cmptmp123, i1 false
+  %and.1012.phi = select i1 %cmptmp, i1 %cmptmp123, i1 false
   %cmptmp126 = icmp sle i64 %subtmp, %choice.res78
-  %spec.select828 = select i1 %and.984.phi, i1 %cmptmp126, i1 %and.984.phi
+  %spec.select828 = select i1 %and.1012.phi, i1 %cmptmp126, i1 %and.1012.phi
   %fld.load129 = load ptr, ptr %slot.i2p, align 8
   %cat.seg130 = load i64, ptr %fld.load129, align 8
   %cat.seg131 = and i64 %cat.seg130, 281474976710655
-  %cat.seg132 = getelementptr inbounds { i64, ptr }, ptr %fld.load129, i32 0, i32 1
+  %cat.seg132 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load129, i32 0, i32 1
   %cat.seg133 = load ptr, ptr %cat.seg132, align 8
   %cat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %cat.seg131, i64 2)
   %sum134 = extractvalue { i64, i1 } %cat.sum.len, 0
@@ -14791,33 +14964,33 @@ loop.body.983:                                    ; preds = %loop.header.983
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst145, ptr align 1 @str.6, i64 2, i1 false)
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum134
   store i8 0, ptr %concat.nul, align 1
-  %fld.gep147 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 1
+  %fld.gep147 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 1
   %fld.load148 = load ptr, ptr %fld.gep147, align 8
   %str.len.query149 = load i64, ptr %fld.load148, align 8
   %str.len.query150 = and i64 %str.len.query149, 281474976710655
   %str.len.query154 = and i64 %sum134, 281474976710655
   %cmptmp155 = icmp sgt i64 %str.len.query150, %str.len.query154
-  br i1 %cmptmp155, label %and.986.then, label %and.986.exit
+  br i1 %cmptmp155, label %and.1014.then, label %and.1014.exit
 
-and.986.then:                                     ; preds = %loop.body.983
-  %s.read.data = getelementptr inbounds { i64, ptr }, ptr %fld.load148, i32 0, i32 1
+and.1014.then:                                    ; preds = %loop.body.1011
+  %s.read.data = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load148, i32 0, i32 1
   %s.read.data161 = load ptr, ptr %s.read.data, align 8
   %view.empty = icmp sle i64 %str.len.query154, 0
   %view.len = select i1 %view.empty, i64 0, i64 %str.len.query154
   %eq.memcmp = call i32 @memcmp(ptr %s.read.data161, ptr %concat.buf, i64 %view.len)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
-  br label %and.986.exit
+  br label %and.1014.exit
 
-and.986.exit:                                     ; preds = %loop.body.983, %and.986.then
-  %and.986.phi = phi i1 [ %eq.cmp.zero, %and.986.then ], [ false, %loop.body.983 ]
+and.1014.exit:                                    ; preds = %loop.body.1011, %and.1014.then
+  %and.1014.phi = phi i1 [ %eq.cmp.zero, %and.1014.then ], [ false, %loop.body.1011 ]
   %fld.load173 = load ptr, ptr %fld.gep147, align 8
   %str.len.query175 = load i64, ptr %fld.load173, align 8
   %str.len.query176 = and i64 %str.len.query175, 281474976710655
   %cmptmp177 = icmp slt i64 %str.len.query176, 3
-  br i1 %cmptmp177, label %or.987.exit, label %or.987.else
+  br i1 %cmptmp177, label %or.1015.exit, label %or.1015.else
 
-or.987.else:                                      ; preds = %and.986.exit
-  %s.read.data184 = getelementptr inbounds { i64, ptr }, ptr %fld.load173, i32 0, i32 1
+or.1015.else:                                     ; preds = %and.1014.exit
+  %s.read.data184 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load173, i32 0, i32 1
   %s.read.data185 = load ptr, ptr %s.read.data184, align 8
   %subtmp192 = sub nuw nsw i64 %str.len.query176, 3
   %rel.start193 = add nuw nsw i64 %str.len.query176, %subtmp192
@@ -14832,36 +15005,36 @@ or.987.else:                                      ; preds = %and.986.exit
   %eq.len213 = icmp eq i64 %view.len208, 3
   br i1 %eq.len213, label %str.eq.then214, label %str.eq.merge216
 
-or.987.exit:                                      ; preds = %and.986.exit, %str.eq.merge216
-  %or.987.phi = phi i1 [ %sl.neq, %str.eq.merge216 ], [ true, %and.986.exit ]
-  %fld.gep221 = getelementptr inbounds { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 7
+or.1015.exit:                                     ; preds = %and.1014.exit, %str.eq.merge216
+  %or.1015.phi = phi i1 [ %sl.neq, %str.eq.merge216 ], [ true, %and.1014.exit ]
+  %fld.gep221 = getelementptr inbounds nuw { ptr, ptr, i64, i64, i64, i64, i64, i1, i1 }, ptr %slot.i2p, i32 0, i32 7
   %fld.load222 = load i1, ptr %fld.gep221, align 1
   %nottmp = xor i1 %fld.load222, true
-  %and.985.phi. = select i1 %nottmp, i1 %spec.select828, i1 false
-  %spec.select = select i1 %and.985.phi., i1 %and.986.phi, i1 %and.985.phi.
-  %or.987.phi.and.989.phi = select i1 %spec.select, i1 %or.987.phi, i1 %spec.select
-  br i1 %or.987.phi.and.989.phi, label %and.991.then, label %choice.exit231
+  %and.1013.phi. = select i1 %nottmp, i1 %spec.select828, i1 false
+  %spec.select = select i1 %and.1013.phi., i1 %and.1014.phi, i1 %and.1013.phi.
+  %or.1015.phi.and.1017.phi = select i1 %spec.select, i1 %or.1015.phi, i1 %spec.select
+  br i1 %or.1015.phi.and.1017.phi, label %and.1019.then, label %choice.exit231
 
-str.eq.then214:                                   ; preds = %or.987.else
+str.eq.then214:                                   ; preds = %or.1015.else
   %eq.memcmp217 = call i32 @memcmp(ptr %view.data209, ptr @str.5, i64 3)
   %eq.cmp.zero218 = icmp eq i32 %eq.memcmp217, 0
   br label %str.eq.merge216
 
-str.eq.merge216:                                  ; preds = %or.987.else, %str.eq.then214
-  %str.eq.result219 = phi i1 [ %eq.cmp.zero218, %str.eq.then214 ], [ false, %or.987.else ]
+str.eq.merge216:                                  ; preds = %or.1015.else, %str.eq.then214
+  %str.eq.result219 = phi i1 [ %eq.cmp.zero218, %str.eq.then214 ], [ false, %or.1015.else ]
   %sl.neq = xor i1 %str.eq.result219, true
-  br label %or.987.exit
+  br label %or.1015.exit
 
-and.991.then:                                     ; preds = %or.987.exit
+and.1019.then:                                    ; preds = %or.1015.exit
   %fld.load228 = load i64, ptr %fld.gep115, align 8
   %cmptmp229 = icmp sgt i64 %fld.load228, 0
   br i1 %cmptmp229, label %choice.then230, label %choice.exit231
 
-choice.then230:                                   ; preds = %and.991.then
+choice.then230:                                   ; preds = %and.1019.then
   %fld.load234 = load ptr, ptr %fld.gep147, align 8
   %s.read.len236 = load i64, ptr %fld.load234, align 8
   %s.read.len237 = and i64 %s.read.len236, 281474976710655
-  %s.read.data238 = getelementptr inbounds { i64, ptr }, ptr %fld.load234, i32 0, i32 1
+  %s.read.data238 = getelementptr inbounds nuw { i64, ptr }, ptr %fld.load234, i32 0, i32 1
   %s.read.data239 = load ptr, ptr %s.read.data238, align 8
   %start.gt.len249 = icmp sgt i64 %str.len.query154, %s.read.len237
   %final.start250 = select i1 %start.gt.len249, i64 %s.read.len237, i64 %str.len.query154
@@ -14873,13 +15046,13 @@ choice.then230:                                   ; preds = %and.991.then
   %eq.len268 = icmp eq i64 %eq.lhs.len266, 0
   br i1 %eq.len268, label %str.eq.then269, label %str.eq.merge271
 
-choice.exit231:                                   ; preds = %str.eq.merge302, %str.eq.merge271, %str.eq.merge285, %or.987.exit, %str.eq.merge319, %b.grow_done710, %and.991.then
-  %builder.new.salloc.sroa.0.2 = phi i64 [ %builder.new.salloc.sroa.0.1, %and.991.then ], [ %sum700, %b.grow_done710 ], [ %builder.new.salloc.sroa.0.1, %str.eq.merge319 ], [ %builder.new.salloc.sroa.0.1, %or.987.exit ], [ %builder.new.salloc.sroa.0.1, %str.eq.merge285 ], [ %builder.new.salloc.sroa.0.1, %str.eq.merge271 ], [ %builder.new.salloc.sroa.0.1, %str.eq.merge302 ]
-  %builder.new.salloc.sroa.36.3 = phi ptr [ %builder.new.salloc.sroa.36.2, %and.991.then ], [ %builder.new.salloc.sroa.36.14, %b.grow_done710 ], [ %builder.new.salloc.sroa.36.2, %str.eq.merge319 ], [ %builder.new.salloc.sroa.36.2, %or.987.exit ], [ %builder.new.salloc.sroa.36.2, %str.eq.merge285 ], [ %builder.new.salloc.sroa.36.2, %str.eq.merge271 ], [ %builder.new.salloc.sroa.36.2, %str.eq.merge302 ]
-  %builder.new.salloc.sroa.72.3 = phi i64 [ %builder.new.salloc.sroa.72.2, %and.991.then ], [ %builder.new.salloc.sroa.72.14, %b.grow_done710 ], [ %builder.new.salloc.sroa.72.2, %str.eq.merge319 ], [ %builder.new.salloc.sroa.72.2, %or.987.exit ], [ %builder.new.salloc.sroa.72.2, %str.eq.merge285 ], [ %builder.new.salloc.sroa.72.2, %str.eq.merge271 ], [ %builder.new.salloc.sroa.72.2, %str.eq.merge302 ]
-  %"var.emitted'.1" = phi i64 [ %"var.emitted'.0", %and.991.then ], [ %addtmp, %b.grow_done710 ], [ %"var.emitted'.0", %str.eq.merge319 ], [ %"var.emitted'.0", %or.987.exit ], [ %"var.emitted'.0", %str.eq.merge285 ], [ %"var.emitted'.0", %str.eq.merge271 ], [ %"var.emitted'.0", %str.eq.merge302 ]
-  %loop.next = add i64 %loop.idx.983.0, 1
-  br label %loop.header.983
+choice.exit231:                                   ; preds = %str.eq.merge302, %str.eq.merge271, %str.eq.merge285, %or.1015.exit, %str.eq.merge319, %b.grow_done710, %and.1019.then
+  %builder.new.salloc.sroa.0.2 = phi i64 [ %builder.new.salloc.sroa.0.1, %and.1019.then ], [ %sum700, %b.grow_done710 ], [ %builder.new.salloc.sroa.0.1, %str.eq.merge319 ], [ %builder.new.salloc.sroa.0.1, %or.1015.exit ], [ %builder.new.salloc.sroa.0.1, %str.eq.merge285 ], [ %builder.new.salloc.sroa.0.1, %str.eq.merge271 ], [ %builder.new.salloc.sroa.0.1, %str.eq.merge302 ]
+  %builder.new.salloc.sroa.36.3 = phi ptr [ %builder.new.salloc.sroa.36.2, %and.1019.then ], [ %builder.new.salloc.sroa.36.14, %b.grow_done710 ], [ %builder.new.salloc.sroa.36.2, %str.eq.merge319 ], [ %builder.new.salloc.sroa.36.2, %or.1015.exit ], [ %builder.new.salloc.sroa.36.2, %str.eq.merge285 ], [ %builder.new.salloc.sroa.36.2, %str.eq.merge271 ], [ %builder.new.salloc.sroa.36.2, %str.eq.merge302 ]
+  %builder.new.salloc.sroa.72.3 = phi i64 [ %builder.new.salloc.sroa.72.2, %and.1019.then ], [ %builder.new.salloc.sroa.72.14, %b.grow_done710 ], [ %builder.new.salloc.sroa.72.2, %str.eq.merge319 ], [ %builder.new.salloc.sroa.72.2, %or.1015.exit ], [ %builder.new.salloc.sroa.72.2, %str.eq.merge285 ], [ %builder.new.salloc.sroa.72.2, %str.eq.merge271 ], [ %builder.new.salloc.sroa.72.2, %str.eq.merge302 ]
+  %"var.emitted'.1" = phi i64 [ %"var.emitted'.0", %and.1019.then ], [ %addtmp, %b.grow_done710 ], [ %"var.emitted'.0", %str.eq.merge319 ], [ %"var.emitted'.0", %or.1015.exit ], [ %"var.emitted'.0", %str.eq.merge285 ], [ %"var.emitted'.0", %str.eq.merge271 ], [ %"var.emitted'.0", %str.eq.merge302 ]
+  %loop.next = add i64 %loop.idx.1011.0, 1
+  br label %loop.header.1011
 
 str.eq.then269:                                   ; preds = %choice.then230
   %eq.memcmp273 = call i32 @memcmp(ptr %view.data261, ptr @str.0, i64 0)
@@ -14889,47 +15062,47 @@ str.eq.then269:                                   ; preds = %choice.then230
 str.eq.merge271:                                  ; preds = %choice.then230, %str.eq.then269
   %str.eq.result275 = phi i1 [ %eq.cmp.zero274, %str.eq.then269 ], [ false, %choice.then230 ]
   %str.neq = xor i1 %str.eq.result275, true
-  br i1 %str.neq, label %and.992.then, label %choice.exit231
+  br i1 %str.neq, label %and.1020.then, label %choice.exit231
 
-and.992.then:                                     ; preds = %str.eq.merge271
+and.1020.then:                                    ; preds = %str.eq.merge271
   %eq.len282 = icmp eq i64 %eq.lhs.len266, 1
   br i1 %eq.len282, label %str.eq.then283, label %str.eq.merge285
 
-str.eq.then283:                                   ; preds = %and.992.then
+str.eq.then283:                                   ; preds = %and.1020.then
   %eq.memcmp289 = call i32 @memcmp(ptr %view.data261, ptr @str.7, i64 1)
   %eq.cmp.zero290 = icmp eq i32 %eq.memcmp289, 0
   br label %str.eq.merge285
 
-str.eq.merge285:                                  ; preds = %and.992.then, %str.eq.then283
-  %str.eq.result291 = phi i1 [ %eq.cmp.zero290, %str.eq.then283 ], [ false, %and.992.then ]
+str.eq.merge285:                                  ; preds = %and.1020.then, %str.eq.then283
+  %str.eq.result291 = phi i1 [ %eq.cmp.zero290, %str.eq.then283 ], [ false, %and.1020.then ]
   %str.neq292 = xor i1 %str.eq.result291, true
-  br i1 %str.neq292, label %and.993.then, label %choice.exit231
+  br i1 %str.neq292, label %and.1021.then, label %choice.exit231
 
-and.993.then:                                     ; preds = %str.eq.merge285
+and.1021.then:                                    ; preds = %str.eq.merge285
   %eq.len299 = icmp eq i64 %eq.lhs.len266, 1
   br i1 %eq.len299, label %str.eq.then300, label %str.eq.merge302
 
-str.eq.then300:                                   ; preds = %and.993.then
+str.eq.then300:                                   ; preds = %and.1021.then
   %eq.memcmp306 = call i32 @memcmp(ptr %view.data261, ptr @str.1, i64 1)
   %eq.cmp.zero307 = icmp eq i32 %eq.memcmp306, 0
   br label %str.eq.merge302
 
-str.eq.merge302:                                  ; preds = %and.993.then, %str.eq.then300
-  %str.eq.result308 = phi i1 [ %eq.cmp.zero307, %str.eq.then300 ], [ false, %and.993.then ]
+str.eq.merge302:                                  ; preds = %and.1021.then, %str.eq.then300
+  %str.eq.result308 = phi i1 [ %eq.cmp.zero307, %str.eq.then300 ], [ false, %and.1021.then ]
   %str.neq309 = xor i1 %str.eq.result308, true
-  br i1 %str.neq309, label %and.994.then, label %choice.exit231
+  br i1 %str.neq309, label %and.1022.then, label %choice.exit231
 
-and.994.then:                                     ; preds = %str.eq.merge302
+and.1022.then:                                    ; preds = %str.eq.merge302
   %eq.len316 = icmp eq i64 %eq.lhs.len266, 2
   br i1 %eq.len316, label %str.eq.then317, label %str.eq.merge319
 
-str.eq.then317:                                   ; preds = %and.994.then
+str.eq.then317:                                   ; preds = %and.1022.then
   %eq.memcmp323 = call i32 @memcmp(ptr %view.data261, ptr @str.9, i64 2)
   %eq.cmp.zero324 = icmp eq i32 %eq.memcmp323, 0
   br label %str.eq.merge319
 
-str.eq.merge319:                                  ; preds = %and.994.then, %str.eq.then317
-  %str.eq.result325 = phi i1 [ %eq.cmp.zero324, %str.eq.then317 ], [ false, %and.994.then ]
+str.eq.merge319:                                  ; preds = %and.1022.then, %str.eq.then317
+  %str.eq.result325 = phi i1 [ %eq.cmp.zero324, %str.eq.then317 ], [ false, %and.1022.then ]
   %str.neq326 = xor i1 %str.eq.result325, true
   br i1 %str.neq326, label %choice.then327, label %choice.exit231
 
@@ -15245,7 +15418,7 @@ b.grow_done596:                                   ; preds = %b.app.new.len588, %
   %arena.cur643 = load ptr, ptr @dva_active_arena_tls, align 8
   %concat.str644 = call ptr @dva_arena_alloc(ptr %arena.cur643, i64 16)
   store i64 %sum629, ptr %concat.str644, align 8
-  %str.build.data.gep646 = getelementptr inbounds { i64, ptr }, ptr %concat.str644, i32 0, i32 1
+  %str.build.data.gep646 = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str644, i32 0, i32 1
   store ptr %concat.buf641, ptr %str.build.data.gep646, align 8
   %call.res647 = call { i64, ptr } @"json::escape_string"(ptr %concat.str644)
   %arena.cur648 = load ptr, ptr @dva_active_arena_tls, align 8
@@ -15253,7 +15426,7 @@ b.grow_done596:                                   ; preds = %b.app.new.len588, %
   store { i64, ptr } %call.res647, ptr %ret.ub.alloc, align 8
   %app.str.len650 = load i64, ptr %ret.ub.alloc, align 8
   %app.str.len651 = and i64 %app.str.len650, 281474976710655
-  %app.str.data652 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc, i32 0, i32 1
+  %app.str.data652 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc, i32 0, i32 1
   %app.str.data653 = load ptr, ptr %app.str.data652, align 8
   %b.app.new.len656 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum586, i64 %app.str.len651)
   %sum657 = extractvalue { i64, i1 } %b.app.new.len656, 0
@@ -15382,7 +15555,7 @@ b.grow_done754:                                   ; preds = %b.app.new.len746, %
   %b.app.nul778 = getelementptr i8, ptr %builder.new.salloc.sroa.36.15, i64 %sum744
   store i8 0, ptr %b.app.nul778, align 1
   store i64 %sum744, ptr %builder.freeze, align 8
-  %str.build.data.gep785 = getelementptr inbounds { i64, ptr }, ptr %builder.freeze, i32 0, i32 1
+  %str.build.data.gep785 = getelementptr inbounds nuw { i64, ptr }, ptr %builder.freeze, i32 0, i32 1
   store ptr %builder.new.salloc.sroa.36.15, ptr %str.build.data.gep785, align 8
   call void @"lsp::send_result"(ptr %0, ptr %builder.freeze)
   ret void
@@ -15400,7 +15573,7 @@ str_overflow_abort768:                            ; preds = %b.grow2752
   unreachable
 }
 
-define void @"lsp::handle_did_open"(ptr %0, ptr %1) #3 {
+define void @"lsp::handle_did_open"(ptr %0, ptr %1) #0 {
 entry:
   %call.res = call { i1, i64 } @"json::get"(ptr %0, ptr @str.246.struct)
   %ram.tag = extractvalue { i1, i64 } %call.res, 0
@@ -15415,7 +15588,7 @@ choice.else:                                      ; preds = %entry
   %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
   %enum.alloc = call ptr @dva_arena_alloc(ptr %arena.cur, i64 16)
   store i64 3, ptr %enum.alloc, align 8
-  %pay.gep = getelementptr inbounds { i64, ptr }, ptr %enum.alloc, i32 0, i32 1
+  %pay.gep = getelementptr inbounds nuw { i64, ptr }, ptr %enum.alloc, i32 0, i32 1
   store ptr null, ptr %pay.gep, align 8
   br label %choice.exit
 
@@ -15469,7 +15642,7 @@ tag.slow_check:                                   ; preds = %ret.niche.done16
   br label %str_ok
 
 str.eq.then:                                      ; preds = %str_ok
-  %eq.lhs.data = getelementptr inbounds { i64, ptr }, ptr %ret.niche.ptr.str.0.struct, i32 0, i32 1
+  %eq.lhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %ret.niche.ptr.str.0.struct, i32 0, i32 1
   %eq.lhs.data32 = load ptr, ptr %eq.lhs.data, align 8
   %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data32, ptr @str.0, i64 0)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
@@ -15488,7 +15661,7 @@ choice.exit34:                                    ; preds = %choice.then33, %str
   ret void
 }
 
-define void @"lsp::handle_did_change"(ptr %0, ptr %1) #3 {
+define void @"lsp::handle_did_change"(ptr %0, ptr %1) #0 {
 entry:
   %call.res = call { i1, i64 } @"json::get"(ptr %0, ptr @str.246.struct)
   %ram.tag = extractvalue { i1, i64 } %call.res, 0
@@ -15503,7 +15676,7 @@ choice.else:                                      ; preds = %entry
   %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
   %enum.alloc = call ptr @dva_arena_alloc(ptr %arena.cur, i64 16)
   store i64 3, ptr %enum.alloc, align 8
-  %pay.gep = getelementptr inbounds { i64, ptr }, ptr %enum.alloc, i32 0, i32 1
+  %pay.gep = getelementptr inbounds nuw { i64, ptr }, ptr %enum.alloc, i32 0, i32 1
   store ptr null, ptr %pay.gep, align 8
   br label %choice.exit
 
@@ -15537,7 +15710,7 @@ choice.else15:                                    ; preds = %ret.niche.done
   %arena.cur22 = load ptr, ptr @dva_active_arena_tls, align 8
   %enum.alloc23 = call ptr @dva_arena_alloc(ptr %arena.cur22, i64 16)
   store i64 3, ptr %enum.alloc23, align 8
-  %pay.gep25 = getelementptr inbounds { i64, ptr }, ptr %enum.alloc23, i32 0, i32 1
+  %pay.gep25 = getelementptr inbounds nuw { i64, ptr }, ptr %enum.alloc23, i32 0, i32 1
   store ptr null, ptr %pay.gep25, align 8
   br label %choice.exit16
 
@@ -15562,7 +15735,7 @@ tag.slow_check:                                   ; preds = %choice.exit16
   br label %str_ok
 
 str.eq.then:                                      ; preds = %str_ok
-  %eq.lhs.data = getelementptr inbounds { i64, ptr }, ptr %ret.niche.ptr.str.0.struct, i32 0, i32 1
+  %eq.lhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %ret.niche.ptr.str.0.struct, i32 0, i32 1
   %eq.lhs.data33 = load ptr, ptr %eq.lhs.data, align 8
   %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data33, ptr @str.0, i64 0)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
@@ -15600,11 +15773,11 @@ ret.niche.done45:                                 ; preds = %ret.niche.alloc44, 
   br label %choice.exit36
 }
 
-declare i64 @"json::array_len"(ptr) #3
+declare i64 @"json::array_len"(ptr) #0
 
-declare ptr @"json::array_at"(ptr, i64) #3
+declare ptr @"json::array_at"(ptr, i64) #0
 
-define void @"lsp::handle_did_save"(ptr %0, ptr %1) #3 {
+define void @"lsp::handle_did_save"(ptr %0, ptr %1) #0 {
 entry:
   %call.res = call { i1, i64 } @"json::get"(ptr %0, ptr @str.246.struct)
   %ram.tag = extractvalue { i1, i64 } %call.res, 0
@@ -15619,7 +15792,7 @@ choice.else:                                      ; preds = %entry
   %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
   %enum.alloc = call ptr @dva_arena_alloc(ptr %arena.cur, i64 16)
   store i64 3, ptr %enum.alloc, align 8
-  %pay.gep = getelementptr inbounds { i64, ptr }, ptr %enum.alloc, i32 0, i32 1
+  %pay.gep = getelementptr inbounds nuw { i64, ptr }, ptr %enum.alloc, i32 0, i32 1
   store ptr null, ptr %pay.gep, align 8
   br label %choice.exit
 
@@ -15688,7 +15861,7 @@ tag.slow_check:                                   ; preds = %choice.then22
   br label %str_ok
 
 str.eq.then:                                      ; preds = %str_ok
-  %eq.lhs.data = getelementptr inbounds { i64, ptr }, ptr %ret.niche.ptr.str.0.struct, i32 0, i32 1
+  %eq.lhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %ret.niche.ptr.str.0.struct, i32 0, i32 1
   %eq.lhs.data30 = load ptr, ptr %eq.lhs.data, align 8
   %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data30, ptr @str.0, i64 0)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
@@ -15719,7 +15892,7 @@ choice.then49:                                    ; preds = %ret.niche.done44
   br label %choice.exit24
 }
 
-define void @"lsp::handle_did_close"(ptr %0) #3 {
+define void @"lsp::handle_did_close"(ptr %0) #0 {
 entry:
   %call.res = call { i1, i64 } @"json::get"(ptr %0, ptr @str.246.struct)
   %ram.tag = extractvalue { i1, i64 } %call.res, 0
@@ -15734,7 +15907,7 @@ choice.else:                                      ; preds = %entry
   %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
   %enum.alloc = call ptr @dva_arena_alloc(ptr %arena.cur, i64 16)
   store i64 3, ptr %enum.alloc, align 8
-  %pay.gep = getelementptr inbounds { i64, ptr }, ptr %enum.alloc, i32 0, i32 1
+  %pay.gep = getelementptr inbounds nuw { i64, ptr }, ptr %enum.alloc, i32 0, i32 1
   store ptr null, ptr %pay.gep, align 8
   br label %choice.exit
 
@@ -15773,7 +15946,7 @@ tag.slow_check:                                   ; preds = %ret.niche.done
   br label %str_ok
 
 str.eq.then:                                      ; preds = %str_ok
-  %eq.lhs.data = getelementptr inbounds { i64, ptr }, ptr %ret.niche.ptr.str.0.struct, i32 0, i32 1
+  %eq.lhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %ret.niche.ptr.str.0.struct, i32 0, i32 1
   %eq.lhs.data15 = load ptr, ptr %eq.lhs.data, align 8
   %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data15, ptr @str.0, i64 0)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
@@ -15791,9 +15964,9 @@ choice.then16:                                    ; preds = %str.eq.merge
   %arena.cur21 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur21, i64 128)
   store i64 0, ptr %a.new, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.new, i32 0, i32 1
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.new, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.new, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.new, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
   call void @"lsp::publish_diagnostics"(ptr %ret.niche.ptr.str.0.struct, ptr %a.new)
   br label %choice.exit17
@@ -15802,10 +15975,8 @@ choice.exit17:                                    ; preds = %choice.then16, %str
   ret void
 }
 
-define i64 @"lsp::main"(ptr %0, ptr %1) #3 {
+define i64 @"lsp::main"(ptr %0, ptr %1) #0 {
 entry:
-  %clo.salloc = alloca { ptr, ptr }, align 8
-  %env.salloc = alloca { ptr }, align 8
   call void @"log::set_fd"(i64 2)
   call void @"log::set_timestamps"(i1 false)
   call void @"lsp::set_stdlib_dir"(ptr %0)
@@ -15813,124 +15984,102 @@ entry:
   %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
   %ret.ub.alloc = call ptr @dva_arena_alloc(ptr %arena.cur, i64 ptrtoint (ptr getelementptr ({ ptr, i64 }, ptr null, i32 1) to i64))
   store { ptr, i64 } %call.res, ptr %ret.ub.alloc, align 8
-  br label %loop.header.996
+  br label %loop.header.1024
 
-loop.header.996:                                  ; preds = %choice.exit8, %entry
-  %"var.shutdown_requested'.0" = phi i1 [ false, %entry ], [ %"var.shutdown_requested'.1", %choice.exit8 ]
-  %loop.idx.996.0 = phi i64 [ 0, %entry ], [ %loop.next, %choice.exit8 ]
-  store ptr %1, ptr %env.salloc, align 8
-  store ptr @"$anon_fn.183", ptr %clo.salloc, align 8
-  %clo.env.gep = getelementptr inbounds { ptr, ptr }, ptr %clo.salloc, i32 0, i32 1
-  store ptr %env.salloc, ptr %clo.env.gep, align 8
-  %ret.ub.alloc.val = load ptr, ptr %ret.ub.alloc, align 8
-  %call.res2 = call i64 @"mem::with_value$Int"(ptr %ret.ub.alloc.val, ptr %clo.salloc)
-  call void @"mem::reset"(ptr %ret.ub.alloc)
-  %cmptmp = icmp eq i64 %call.res2, 1
-  %"var.shutdown_requested'.1" = select i1 %cmptmp, i1 true, i1 %"var.shutdown_requested'.0"
-  %cmptmp6 = icmp eq i64 %call.res2, 2
-  br i1 %cmptmp6, label %choice.then7, label %choice.exit8
-
-choice.then7:                                     ; preds = %loop.header.996
-  call void @"mem::destroy"(ptr %ret.ub.alloc)
-  ret i64 0
-
-choice.exit8:                                     ; preds = %loop.header.996
-  %loop.next = add i64 %loop.idx.996.0, 1
-  br label %loop.header.996
-}
-
-declare void @"log::set_fd"(i64) #3
-
-declare void @"log::set_timestamps"(i1) #3
-
-declare { ptr, i64 } @"mem::arena"(i64) #3
-
-define internal i64 @"$anon_fn.183"(ptr %0) #3 {
-entry:
-  %call.res = call { i64, ptr } @"lsp::read_rpc_message"()
-  %ret.niche.data = extractvalue { i64, ptr } %call.res, 1
+loop.header.1024:                                 ; preds = %choice.exit354, %entry
+  %"var.shutdown_requested'.0" = phi i1 [ false, %entry ], [ %spec.select, %choice.exit354 ]
+  %loop.idx.1024.0 = phi i64 [ 0, %entry ], [ %loop.next, %choice.exit354 ]
+  %with.arena.raw = load ptr, ptr %ret.ub.alloc, align 8
+  %with.prev.arena = call ptr @dva_arena_set_current(ptr %with.arena.raw)
+  %call.res2 = call { i64, ptr } @"lsp::read_rpc_message"()
+  %ret.niche.data = extractvalue { i64, ptr } %call.res2, 1
   %ret.niche.ok = icmp ne ptr %ret.niche.data, null
   br i1 %ret.niche.ok, label %ret.niche.alloc, label %ret.niche.done
 
-ret.niche.alloc:                                  ; preds = %entry
-  %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
-  %ret.niche.buf = call ptr @dva_arena_alloc(ptr %arena.cur, i64 16)
-  store { i64, ptr } %call.res, ptr %ret.niche.buf, align 8
+ret.niche.alloc:                                  ; preds = %loop.header.1024
+  %arena.cur3 = load ptr, ptr @dva_active_arena_tls, align 8
+  %ret.niche.buf = call ptr @dva_arena_alloc(ptr %arena.cur3, i64 16)
+  store { i64, ptr } %call.res2, ptr %ret.niche.buf, align 8
   br label %ret.niche.done
 
-ret.niche.done:                                   ; preds = %ret.niche.alloc, %entry
-  %ret.niche.ptr = phi ptr [ %ret.niche.buf, %ret.niche.alloc ], [ null, %entry ]
+ret.niche.done:                                   ; preds = %ret.niche.alloc, %loop.header.1024
+  %ret.niche.ptr = phi ptr [ %ret.niche.buf, %ret.niche.alloc ], [ null, %loop.header.1024 ]
   %niche.ne.null = icmp ne ptr %ret.niche.ptr, null
   br i1 %niche.ne.null, label %choice.then, label %choice.exit
 
 choice.then:                                      ; preds = %ret.niche.done
-  %call.res2 = call { i1, i64 } @"json::parse"(ptr %ret.niche.ptr)
-  %call.res2.fca.0.extract = extractvalue { i1, i64 } %call.res2, 0
-  %call.res2.fca.1.extract = extractvalue { i1, i64 } %call.res2, 1
-  br i1 %call.res2.fca.0.extract, label %choice.then4, label %choice.exit
+  %call.res7 = call { i1, i64 } @"json::parse"(ptr %ret.niche.ptr)
+  %call.res7.fca.0.extract = extractvalue { i1, i64 } %call.res7, 0
+  %call.res7.fca.1.extract = extractvalue { i1, i64 } %call.res7, 1
+  br i1 %call.res7.fca.0.extract, label %choice.then9, label %choice.exit
 
-choice.exit:                                      ; preds = %choice.next281, %str_ok309, %str.eq.then101, %str.eq.then66, %choice.case, %choice.case75, %choice.case110, %choice.case129, %choice.case148, %choice.case167, %choice.case185, %choice.case204, %choice.case223, %choice.case242, %choice.case261, %choice.case280, %choice.then, %ret.niche.done
-  %choice.res340 = phi i64 [ 2, %ret.niche.done ], [ 0, %choice.then ], [ 0, %choice.case ], [ 1, %choice.case75 ], [ 0, %choice.case110 ], [ 0, %choice.case129 ], [ 0, %choice.case148 ], [ 0, %choice.case167 ], [ 0, %choice.case185 ], [ 0, %choice.case204 ], [ 0, %choice.case223 ], [ 0, %choice.case242 ], [ 0, %choice.case261 ], [ 0, %choice.case280 ], [ 0, %str.eq.then66 ], [ 2, %str.eq.then101 ], [ 0, %str_ok309 ], [ 0, %choice.next281 ]
-  ret i64 %choice.res340
+choice.exit:                                      ; preds = %choice.next286, %str_ok315, %str.eq.then106, %str.eq.then71, %choice.case, %choice.case80, %choice.case115, %choice.case134, %choice.case153, %choice.case172, %choice.case190, %choice.case209, %choice.case228, %choice.case247, %choice.case266, %choice.case285, %choice.then, %ret.niche.done
+  %choice.res346 = phi i64 [ 2, %ret.niche.done ], [ 0, %choice.then ], [ 0, %choice.case ], [ 1, %choice.case80 ], [ 0, %choice.case115 ], [ 0, %choice.case134 ], [ 0, %choice.case153 ], [ 0, %choice.case172 ], [ 0, %choice.case190 ], [ 0, %choice.case209 ], [ 0, %choice.case228 ], [ 0, %choice.case247 ], [ 0, %choice.case266 ], [ 0, %choice.case285 ], [ 0, %str.eq.then71 ], [ 2, %str.eq.then106 ], [ 0, %str_ok315 ], [ 0, %choice.next286 ]
+  %2 = call ptr @dva_arena_set_current(ptr %with.prev.arena)
+  call void @"mem::reset"(ptr %ret.ub.alloc)
+  %cmptmp = icmp eq i64 %choice.res346, 1
+  %spec.select = select i1 %cmptmp, i1 true, i1 %"var.shutdown_requested'.0"
+  %cmptmp352 = icmp eq i64 %choice.res346, 2
+  br i1 %cmptmp352, label %choice.then353, label %choice.exit354
 
-choice.then4:                                     ; preds = %choice.then
-  %pay.ptr = inttoptr i64 %call.res2.fca.1.extract to ptr
-  %call.res9 = call { i64, ptr } @"json::get_str"(ptr %pay.ptr, ptr @str.276.struct)
-  %ret.niche.data10 = extractvalue { i64, ptr } %call.res9, 1
-  %ret.niche.ok11 = icmp ne ptr %ret.niche.data10, null
-  br i1 %ret.niche.ok11, label %ret.niche.alloc12, label %ret.niche.done13
+choice.then9:                                     ; preds = %choice.then
+  %pay.ptr = inttoptr i64 %call.res7.fca.1.extract to ptr
+  %call.res14 = call { i64, ptr } @"json::get_str"(ptr %pay.ptr, ptr @str.276.struct)
+  %ret.niche.data15 = extractvalue { i64, ptr } %call.res14, 1
+  %ret.niche.ok16 = icmp ne ptr %ret.niche.data15, null
+  br i1 %ret.niche.ok16, label %ret.niche.alloc17, label %ret.niche.done18
 
-ret.niche.alloc12:                                ; preds = %choice.then4
-  %arena.cur14 = load ptr, ptr @dva_active_arena_tls, align 8
-  %ret.niche.buf15 = call ptr @dva_arena_alloc(ptr %arena.cur14, i64 16)
-  store { i64, ptr } %call.res9, ptr %ret.niche.buf15, align 8
-  br label %ret.niche.done13
+ret.niche.alloc17:                                ; preds = %choice.then9
+  %arena.cur19 = load ptr, ptr @dva_active_arena_tls, align 8
+  %ret.niche.buf20 = call ptr @dva_arena_alloc(ptr %arena.cur19, i64 16)
+  store { i64, ptr } %call.res14, ptr %ret.niche.buf20, align 8
+  br label %ret.niche.done18
 
-ret.niche.done13:                                 ; preds = %ret.niche.alloc12, %choice.then4
-  %ret.niche.ptr16 = phi ptr [ %ret.niche.buf15, %ret.niche.alloc12 ], [ null, %choice.then4 ]
-  %niche.ne.null17 = icmp ne ptr %ret.niche.ptr16, null
-  %ret.niche.ptr16.str.0.struct = select i1 %niche.ne.null17, ptr %ret.niche.ptr16, ptr @str.0.struct
-  %call.res24 = call { i1, i64 } @"json::get"(ptr %pay.ptr, ptr @str.277.struct)
-  %ram.tag25 = extractvalue { i1, i64 } %call.res24, 0
-  br i1 %ram.tag25, label %choice.then26, label %choice.else27
+ret.niche.done18:                                 ; preds = %ret.niche.alloc17, %choice.then9
+  %ret.niche.ptr21 = phi ptr [ %ret.niche.buf20, %ret.niche.alloc17 ], [ null, %choice.then9 ]
+  %niche.ne.null22 = icmp ne ptr %ret.niche.ptr21, null
+  %ret.niche.ptr21.str.0.struct = select i1 %niche.ne.null22, ptr %ret.niche.ptr21, ptr @str.0.struct
+  %call.res29 = call { i1, i64 } @"json::get"(ptr %pay.ptr, ptr @str.277.struct)
+  %ram.tag30 = extractvalue { i1, i64 } %call.res29, 0
+  br i1 %ram.tag30, label %choice.then31, label %choice.else32
 
-choice.then26:                                    ; preds = %ret.niche.done13
-  %ram.pay29 = extractvalue { i1, i64 } %call.res24, 1
-  %pay.ptr30 = inttoptr i64 %ram.pay29 to ptr
-  br label %choice.exit28
+choice.then31:                                    ; preds = %ret.niche.done18
+  %ram.pay34 = extractvalue { i1, i64 } %call.res29, 1
+  %pay.ptr35 = inttoptr i64 %ram.pay34 to ptr
+  br label %choice.exit33
 
-choice.else27:                                    ; preds = %ret.niche.done13
-  %arena.cur33 = load ptr, ptr @dva_active_arena_tls, align 8
-  %enum.alloc = call ptr @dva_arena_alloc(ptr %arena.cur33, i64 16)
+choice.else32:                                    ; preds = %ret.niche.done18
+  %arena.cur38 = load ptr, ptr @dva_active_arena_tls, align 8
+  %enum.alloc = call ptr @dva_arena_alloc(ptr %arena.cur38, i64 16)
   store i64 3, ptr %enum.alloc, align 8
-  %pay.gep = getelementptr inbounds { i64, ptr }, ptr %enum.alloc, i32 0, i32 1
+  %pay.gep = getelementptr inbounds nuw { i64, ptr }, ptr %enum.alloc, i32 0, i32 1
   store ptr null, ptr %pay.gep, align 8
-  br label %choice.exit28
+  br label %choice.exit33
 
-choice.exit28:                                    ; preds = %choice.else27, %choice.then26
-  %choice.res34 = phi ptr [ %pay.ptr30, %choice.then26 ], [ %enum.alloc, %choice.else27 ]
-  %call.res36 = call { i1, i64 } @"json::get"(ptr %pay.ptr, ptr @str.278.struct)
-  %ram.tag37 = extractvalue { i1, i64 } %call.res36, 0
-  br i1 %ram.tag37, label %choice.then38, label %choice.else39
+choice.exit33:                                    ; preds = %choice.else32, %choice.then31
+  %choice.res39 = phi ptr [ %pay.ptr35, %choice.then31 ], [ %enum.alloc, %choice.else32 ]
+  %call.res41 = call { i1, i64 } @"json::get"(ptr %pay.ptr, ptr @str.278.struct)
+  %ram.tag42 = extractvalue { i1, i64 } %call.res41, 0
+  br i1 %ram.tag42, label %choice.then43, label %choice.else44
 
-choice.then38:                                    ; preds = %choice.exit28
-  %ram.pay41 = extractvalue { i1, i64 } %call.res36, 1
-  %pay.ptr42 = inttoptr i64 %ram.pay41 to ptr
-  br label %choice.exit40
+choice.then43:                                    ; preds = %choice.exit33
+  %ram.pay46 = extractvalue { i1, i64 } %call.res41, 1
+  %pay.ptr47 = inttoptr i64 %ram.pay46 to ptr
+  br label %choice.exit45
 
-choice.else39:                                    ; preds = %choice.exit28
-  %arena.cur46 = load ptr, ptr @dva_active_arena_tls, align 8
-  %enum.alloc47 = call ptr @dva_arena_alloc(ptr %arena.cur46, i64 16)
-  store i64 3, ptr %enum.alloc47, align 8
-  %pay.gep49 = getelementptr inbounds { i64, ptr }, ptr %enum.alloc47, i32 0, i32 1
-  store ptr null, ptr %pay.gep49, align 8
-  br label %choice.exit40
+choice.else44:                                    ; preds = %choice.exit33
+  %arena.cur51 = load ptr, ptr @dva_active_arena_tls, align 8
+  %enum.alloc52 = call ptr @dva_arena_alloc(ptr %arena.cur51, i64 16)
+  store i64 3, ptr %enum.alloc52, align 8
+  %pay.gep54 = getelementptr inbounds nuw { i64, ptr }, ptr %enum.alloc52, i32 0, i32 1
+  store ptr null, ptr %pay.gep54, align 8
+  br label %choice.exit45
 
-choice.exit40:                                    ; preds = %choice.else39, %choice.then38
-  %choice.res50 = phi ptr [ %pay.ptr42, %choice.then38 ], [ %enum.alloc47, %choice.else39 ]
-  %eq.lhs.len53 = load i64, ptr %ret.niche.ptr16.str.0.struct, align 8
-  %eq.lhs.len54 = and i64 %eq.lhs.len53, 281474976710655
-  %str.tag = lshr i64 %eq.lhs.len53, 48
+choice.exit45:                                    ; preds = %choice.else44, %choice.then43
+  %choice.res55 = phi ptr [ %pay.ptr47, %choice.then43 ], [ %enum.alloc52, %choice.else44 ]
+  %eq.lhs.len58 = load i64, ptr %ret.niche.ptr21.str.0.struct, align 8
+  %eq.lhs.len59 = and i64 %eq.lhs.len58, 281474976710655
+  %str.tag = lshr i64 %eq.lhs.len58, 48
   %tag.immortal = icmp eq i64 %str.tag, 0
   %active.gen = load i64, ptr @dva_active_gen_tls, align 8
   %tag.current = icmp eq i64 %str.tag, %active.gen
@@ -15938,333 +16087,317 @@ choice.exit40:                                    ; preds = %choice.else39, %cho
   br i1 %tag.fast.ok, label %str_ok, label %tag.slow_check
 
 choice.case:                                      ; preds = %str.eq.then
-  call void @"lsp::handle_initialize"(ptr %choice.res34)
+  call void @"lsp::handle_initialize"(ptr %choice.res39)
   br label %choice.exit
 
 choice.next:                                      ; preds = %str_ok, %str.eq.then
-  %eq.lhs.len61 = load i64, ptr %ret.niche.ptr16.str.0.struct, align 8
-  %eq.lhs.len62 = and i64 %eq.lhs.len61, 281474976710655
-  %eq.len65 = icmp eq i64 %eq.lhs.len62, 11
-  br i1 %eq.len65, label %str.eq.then66, label %choice.next59
+  %eq.lhs.len66 = load i64, ptr %ret.niche.ptr21.str.0.struct, align 8
+  %eq.lhs.len67 = and i64 %eq.lhs.len66, 281474976710655
+  %eq.len70 = icmp eq i64 %eq.lhs.len67, 11
+  br i1 %eq.len70, label %str.eq.then71, label %choice.next64
 
-str_ok:                                           ; preds = %tag.slow_check, %choice.exit40
-  %eq.len = icmp eq i64 %eq.lhs.len54, 10
+str_ok:                                           ; preds = %tag.slow_check, %choice.exit45
+  %eq.len = icmp eq i64 %eq.lhs.len59, 10
   br i1 %eq.len, label %str.eq.then, label %choice.next
 
-tag.slow_check:                                   ; preds = %choice.exit40
+tag.slow_check:                                   ; preds = %choice.exit45
   call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag)
   br label %str_ok
 
 str.eq.then:                                      ; preds = %str_ok
-  %eq.lhs.data = getelementptr inbounds { i64, ptr }, ptr %ret.niche.ptr16.str.0.struct, i32 0, i32 1
-  %eq.lhs.data56 = load ptr, ptr %eq.lhs.data, align 8
-  %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data56, ptr @str.279, i64 10)
+  %eq.lhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %ret.niche.ptr21.str.0.struct, i32 0, i32 1
+  %eq.lhs.data61 = load ptr, ptr %eq.lhs.data, align 8
+  %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data61, ptr @str.279, i64 10)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
   br i1 %eq.cmp.zero, label %choice.case, label %choice.next
 
-choice.next59:                                    ; preds = %choice.next, %str.eq.then66
-  %eq.lhs.len78 = load i64, ptr %ret.niche.ptr16.str.0.struct, align 8
-  %eq.lhs.len79 = and i64 %eq.lhs.len78, 281474976710655
-  %eq.len82 = icmp eq i64 %eq.lhs.len79, 8
-  br i1 %eq.len82, label %str.eq.then83, label %choice.next76
+choice.next64:                                    ; preds = %choice.next, %str.eq.then71
+  %eq.lhs.len83 = load i64, ptr %ret.niche.ptr21.str.0.struct, align 8
+  %eq.lhs.len84 = and i64 %eq.lhs.len83, 281474976710655
+  %eq.len87 = icmp eq i64 %eq.lhs.len84, 8
+  br i1 %eq.len87, label %str.eq.then88, label %choice.next81
 
-str.eq.then66:                                    ; preds = %choice.next
-  %eq.lhs.data69 = getelementptr inbounds { i64, ptr }, ptr %ret.niche.ptr16.str.0.struct, i32 0, i32 1
-  %eq.lhs.data70 = load ptr, ptr %eq.lhs.data69, align 8
-  %eq.memcmp72 = call i32 @memcmp(ptr %eq.lhs.data70, ptr @str.280, i64 11)
-  %eq.cmp.zero73 = icmp eq i32 %eq.memcmp72, 0
-  br i1 %eq.cmp.zero73, label %choice.exit, label %choice.next59
+str.eq.then71:                                    ; preds = %choice.next
+  %eq.lhs.data74 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.niche.ptr21.str.0.struct, i32 0, i32 1
+  %eq.lhs.data75 = load ptr, ptr %eq.lhs.data74, align 8
+  %eq.memcmp77 = call i32 @memcmp(ptr %eq.lhs.data75, ptr @str.280, i64 11)
+  %eq.cmp.zero78 = icmp eq i32 %eq.memcmp77, 0
+  br i1 %eq.cmp.zero78, label %choice.exit, label %choice.next64
 
-choice.case75:                                    ; preds = %str.eq.then83
-  call void @"lsp::send_result"(ptr %choice.res34, ptr @str.234.struct)
+choice.case80:                                    ; preds = %str.eq.then88
+  call void @"lsp::send_result"(ptr %choice.res39, ptr @str.234.struct)
   br label %choice.exit
 
-choice.next76:                                    ; preds = %choice.next59, %str.eq.then83
-  %eq.lhs.len96 = load i64, ptr %ret.niche.ptr16.str.0.struct, align 8
-  %eq.lhs.len97 = and i64 %eq.lhs.len96, 281474976710655
-  %eq.len100 = icmp eq i64 %eq.lhs.len97, 4
-  br i1 %eq.len100, label %str.eq.then101, label %choice.next94
+choice.next81:                                    ; preds = %choice.next64, %str.eq.then88
+  %eq.lhs.len101 = load i64, ptr %ret.niche.ptr21.str.0.struct, align 8
+  %eq.lhs.len102 = and i64 %eq.lhs.len101, 281474976710655
+  %eq.len105 = icmp eq i64 %eq.lhs.len102, 4
+  br i1 %eq.len105, label %str.eq.then106, label %choice.next99
 
-str.eq.then83:                                    ; preds = %choice.next59
-  %eq.lhs.data86 = getelementptr inbounds { i64, ptr }, ptr %ret.niche.ptr16.str.0.struct, i32 0, i32 1
-  %eq.lhs.data87 = load ptr, ptr %eq.lhs.data86, align 8
-  %eq.memcmp89 = call i32 @memcmp(ptr %eq.lhs.data87, ptr @str.281, i64 8)
-  %eq.cmp.zero90 = icmp eq i32 %eq.memcmp89, 0
-  br i1 %eq.cmp.zero90, label %choice.case75, label %choice.next76
+str.eq.then88:                                    ; preds = %choice.next64
+  %eq.lhs.data91 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.niche.ptr21.str.0.struct, i32 0, i32 1
+  %eq.lhs.data92 = load ptr, ptr %eq.lhs.data91, align 8
+  %eq.memcmp94 = call i32 @memcmp(ptr %eq.lhs.data92, ptr @str.281, i64 8)
+  %eq.cmp.zero95 = icmp eq i32 %eq.memcmp94, 0
+  br i1 %eq.cmp.zero95, label %choice.case80, label %choice.next81
 
-choice.next94:                                    ; preds = %choice.next76, %str.eq.then101
-  %eq.lhs.len113 = load i64, ptr %ret.niche.ptr16.str.0.struct, align 8
-  %eq.lhs.len114 = and i64 %eq.lhs.len113, 281474976710655
-  %eq.len117 = icmp eq i64 %eq.lhs.len114, 20
-  br i1 %eq.len117, label %str.eq.then118, label %choice.next111
+choice.next99:                                    ; preds = %choice.next81, %str.eq.then106
+  %eq.lhs.len118 = load i64, ptr %ret.niche.ptr21.str.0.struct, align 8
+  %eq.lhs.len119 = and i64 %eq.lhs.len118, 281474976710655
+  %eq.len122 = icmp eq i64 %eq.lhs.len119, 20
+  br i1 %eq.len122, label %str.eq.then123, label %choice.next116
 
-str.eq.then101:                                   ; preds = %choice.next76
-  %eq.lhs.data104 = getelementptr inbounds { i64, ptr }, ptr %ret.niche.ptr16.str.0.struct, i32 0, i32 1
-  %eq.lhs.data105 = load ptr, ptr %eq.lhs.data104, align 8
-  %eq.memcmp107 = call i32 @memcmp(ptr %eq.lhs.data105, ptr @str.282, i64 4)
-  %eq.cmp.zero108 = icmp eq i32 %eq.memcmp107, 0
-  br i1 %eq.cmp.zero108, label %choice.exit, label %choice.next94
+str.eq.then106:                                   ; preds = %choice.next81
+  %eq.lhs.data109 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.niche.ptr21.str.0.struct, i32 0, i32 1
+  %eq.lhs.data110 = load ptr, ptr %eq.lhs.data109, align 8
+  %eq.memcmp112 = call i32 @memcmp(ptr %eq.lhs.data110, ptr @str.282, i64 4)
+  %eq.cmp.zero113 = icmp eq i32 %eq.memcmp112, 0
+  br i1 %eq.cmp.zero113, label %choice.exit, label %choice.next99
 
-choice.case110:                                   ; preds = %str.eq.then118
-  %var.load128 = load ptr, ptr %0, align 8
-  call void @"lsp::handle_did_open"(ptr %choice.res50, ptr %var.load128)
+choice.case115:                                   ; preds = %str.eq.then123
+  call void @"lsp::handle_did_open"(ptr %choice.res55, ptr %1)
   br label %choice.exit
 
-choice.next111:                                   ; preds = %choice.next94, %str.eq.then118
-  %eq.lhs.len132 = load i64, ptr %ret.niche.ptr16.str.0.struct, align 8
-  %eq.lhs.len133 = and i64 %eq.lhs.len132, 281474976710655
-  %eq.len136 = icmp eq i64 %eq.lhs.len133, 22
-  br i1 %eq.len136, label %str.eq.then137, label %choice.next130
+choice.next116:                                   ; preds = %choice.next99, %str.eq.then123
+  %eq.lhs.len137 = load i64, ptr %ret.niche.ptr21.str.0.struct, align 8
+  %eq.lhs.len138 = and i64 %eq.lhs.len137, 281474976710655
+  %eq.len141 = icmp eq i64 %eq.lhs.len138, 22
+  br i1 %eq.len141, label %str.eq.then142, label %choice.next135
 
-str.eq.then118:                                   ; preds = %choice.next94
-  %eq.lhs.data121 = getelementptr inbounds { i64, ptr }, ptr %ret.niche.ptr16.str.0.struct, i32 0, i32 1
-  %eq.lhs.data122 = load ptr, ptr %eq.lhs.data121, align 8
-  %eq.memcmp124 = call i32 @memcmp(ptr %eq.lhs.data122, ptr @str.283, i64 20)
-  %eq.cmp.zero125 = icmp eq i32 %eq.memcmp124, 0
-  br i1 %eq.cmp.zero125, label %choice.case110, label %choice.next111
+str.eq.then123:                                   ; preds = %choice.next99
+  %eq.lhs.data126 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.niche.ptr21.str.0.struct, i32 0, i32 1
+  %eq.lhs.data127 = load ptr, ptr %eq.lhs.data126, align 8
+  %eq.memcmp129 = call i32 @memcmp(ptr %eq.lhs.data127, ptr @str.283, i64 20)
+  %eq.cmp.zero130 = icmp eq i32 %eq.memcmp129, 0
+  br i1 %eq.cmp.zero130, label %choice.case115, label %choice.next116
 
-choice.case129:                                   ; preds = %str.eq.then137
-  %var.load147 = load ptr, ptr %0, align 8
-  call void @"lsp::handle_did_change"(ptr %choice.res50, ptr %var.load147)
+choice.case134:                                   ; preds = %str.eq.then142
+  call void @"lsp::handle_did_change"(ptr %choice.res55, ptr %1)
   br label %choice.exit
 
-choice.next130:                                   ; preds = %choice.next111, %str.eq.then137
-  %eq.lhs.len151 = load i64, ptr %ret.niche.ptr16.str.0.struct, align 8
-  %eq.lhs.len152 = and i64 %eq.lhs.len151, 281474976710655
-  %eq.len155 = icmp eq i64 %eq.lhs.len152, 20
-  br i1 %eq.len155, label %str.eq.then156, label %choice.next149
+choice.next135:                                   ; preds = %choice.next116, %str.eq.then142
+  %eq.lhs.len156 = load i64, ptr %ret.niche.ptr21.str.0.struct, align 8
+  %eq.lhs.len157 = and i64 %eq.lhs.len156, 281474976710655
+  %eq.len160 = icmp eq i64 %eq.lhs.len157, 20
+  br i1 %eq.len160, label %str.eq.then161, label %choice.next154
 
-str.eq.then137:                                   ; preds = %choice.next111
-  %eq.lhs.data140 = getelementptr inbounds { i64, ptr }, ptr %ret.niche.ptr16.str.0.struct, i32 0, i32 1
-  %eq.lhs.data141 = load ptr, ptr %eq.lhs.data140, align 8
-  %eq.memcmp143 = call i32 @memcmp(ptr %eq.lhs.data141, ptr @str.284, i64 22)
-  %eq.cmp.zero144 = icmp eq i32 %eq.memcmp143, 0
-  br i1 %eq.cmp.zero144, label %choice.case129, label %choice.next130
+str.eq.then142:                                   ; preds = %choice.next116
+  %eq.lhs.data145 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.niche.ptr21.str.0.struct, i32 0, i32 1
+  %eq.lhs.data146 = load ptr, ptr %eq.lhs.data145, align 8
+  %eq.memcmp148 = call i32 @memcmp(ptr %eq.lhs.data146, ptr @str.284, i64 22)
+  %eq.cmp.zero149 = icmp eq i32 %eq.memcmp148, 0
+  br i1 %eq.cmp.zero149, label %choice.case134, label %choice.next135
 
-choice.case148:                                   ; preds = %str.eq.then156
-  %var.load166 = load ptr, ptr %0, align 8
-  call void @"lsp::handle_did_save"(ptr %choice.res50, ptr %var.load166)
+choice.case153:                                   ; preds = %str.eq.then161
+  call void @"lsp::handle_did_save"(ptr %choice.res55, ptr %1)
   br label %choice.exit
 
-choice.next149:                                   ; preds = %choice.next130, %str.eq.then156
-  %eq.lhs.len170 = load i64, ptr %ret.niche.ptr16.str.0.struct, align 8
-  %eq.lhs.len171 = and i64 %eq.lhs.len170, 281474976710655
-  %eq.len174 = icmp eq i64 %eq.lhs.len171, 21
-  br i1 %eq.len174, label %str.eq.then175, label %choice.next168
+choice.next154:                                   ; preds = %choice.next135, %str.eq.then161
+  %eq.lhs.len175 = load i64, ptr %ret.niche.ptr21.str.0.struct, align 8
+  %eq.lhs.len176 = and i64 %eq.lhs.len175, 281474976710655
+  %eq.len179 = icmp eq i64 %eq.lhs.len176, 21
+  br i1 %eq.len179, label %str.eq.then180, label %choice.next173
 
-str.eq.then156:                                   ; preds = %choice.next130
-  %eq.lhs.data159 = getelementptr inbounds { i64, ptr }, ptr %ret.niche.ptr16.str.0.struct, i32 0, i32 1
-  %eq.lhs.data160 = load ptr, ptr %eq.lhs.data159, align 8
-  %eq.memcmp162 = call i32 @memcmp(ptr %eq.lhs.data160, ptr @str.285, i64 20)
-  %eq.cmp.zero163 = icmp eq i32 %eq.memcmp162, 0
-  br i1 %eq.cmp.zero163, label %choice.case148, label %choice.next149
+str.eq.then161:                                   ; preds = %choice.next135
+  %eq.lhs.data164 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.niche.ptr21.str.0.struct, i32 0, i32 1
+  %eq.lhs.data165 = load ptr, ptr %eq.lhs.data164, align 8
+  %eq.memcmp167 = call i32 @memcmp(ptr %eq.lhs.data165, ptr @str.285, i64 20)
+  %eq.cmp.zero168 = icmp eq i32 %eq.memcmp167, 0
+  br i1 %eq.cmp.zero168, label %choice.case153, label %choice.next154
 
-choice.case167:                                   ; preds = %str.eq.then175
-  call void @"lsp::handle_did_close"(ptr %choice.res50)
+choice.case172:                                   ; preds = %str.eq.then180
+  call void @"lsp::handle_did_close"(ptr %choice.res55)
   br label %choice.exit
 
-choice.next168:                                   ; preds = %choice.next149, %str.eq.then175
-  %eq.lhs.len188 = load i64, ptr %ret.niche.ptr16.str.0.struct, align 8
-  %eq.lhs.len189 = and i64 %eq.lhs.len188, 281474976710655
-  %eq.len192 = icmp eq i64 %eq.lhs.len189, 18
-  br i1 %eq.len192, label %str.eq.then193, label %choice.next186
+choice.next173:                                   ; preds = %choice.next154, %str.eq.then180
+  %eq.lhs.len193 = load i64, ptr %ret.niche.ptr21.str.0.struct, align 8
+  %eq.lhs.len194 = and i64 %eq.lhs.len193, 281474976710655
+  %eq.len197 = icmp eq i64 %eq.lhs.len194, 18
+  br i1 %eq.len197, label %str.eq.then198, label %choice.next191
 
-str.eq.then175:                                   ; preds = %choice.next149
-  %eq.lhs.data178 = getelementptr inbounds { i64, ptr }, ptr %ret.niche.ptr16.str.0.struct, i32 0, i32 1
-  %eq.lhs.data179 = load ptr, ptr %eq.lhs.data178, align 8
-  %eq.memcmp181 = call i32 @memcmp(ptr %eq.lhs.data179, ptr @str.286, i64 21)
-  %eq.cmp.zero182 = icmp eq i32 %eq.memcmp181, 0
-  br i1 %eq.cmp.zero182, label %choice.case167, label %choice.next168
+str.eq.then180:                                   ; preds = %choice.next154
+  %eq.lhs.data183 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.niche.ptr21.str.0.struct, i32 0, i32 1
+  %eq.lhs.data184 = load ptr, ptr %eq.lhs.data183, align 8
+  %eq.memcmp186 = call i32 @memcmp(ptr %eq.lhs.data184, ptr @str.286, i64 21)
+  %eq.cmp.zero187 = icmp eq i32 %eq.memcmp186, 0
+  br i1 %eq.cmp.zero187, label %choice.case172, label %choice.next173
 
-choice.case185:                                   ; preds = %str.eq.then193
-  call void @"lsp::handle_hover"(ptr %choice.res34, ptr %choice.res50)
+choice.case190:                                   ; preds = %str.eq.then198
+  call void @"lsp::handle_hover"(ptr %choice.res39, ptr %choice.res55)
   br label %choice.exit
 
-choice.next186:                                   ; preds = %choice.next168, %str.eq.then193
-  %eq.lhs.len207 = load i64, ptr %ret.niche.ptr16.str.0.struct, align 8
-  %eq.lhs.len208 = and i64 %eq.lhs.len207, 281474976710655
-  %eq.len211 = icmp eq i64 %eq.lhs.len208, 23
-  br i1 %eq.len211, label %str.eq.then212, label %choice.next205
+choice.next191:                                   ; preds = %choice.next173, %str.eq.then198
+  %eq.lhs.len212 = load i64, ptr %ret.niche.ptr21.str.0.struct, align 8
+  %eq.lhs.len213 = and i64 %eq.lhs.len212, 281474976710655
+  %eq.len216 = icmp eq i64 %eq.lhs.len213, 23
+  br i1 %eq.len216, label %str.eq.then217, label %choice.next210
 
-str.eq.then193:                                   ; preds = %choice.next168
-  %eq.lhs.data196 = getelementptr inbounds { i64, ptr }, ptr %ret.niche.ptr16.str.0.struct, i32 0, i32 1
-  %eq.lhs.data197 = load ptr, ptr %eq.lhs.data196, align 8
-  %eq.memcmp199 = call i32 @memcmp(ptr %eq.lhs.data197, ptr @str.287, i64 18)
-  %eq.cmp.zero200 = icmp eq i32 %eq.memcmp199, 0
-  br i1 %eq.cmp.zero200, label %choice.case185, label %choice.next186
+str.eq.then198:                                   ; preds = %choice.next173
+  %eq.lhs.data201 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.niche.ptr21.str.0.struct, i32 0, i32 1
+  %eq.lhs.data202 = load ptr, ptr %eq.lhs.data201, align 8
+  %eq.memcmp204 = call i32 @memcmp(ptr %eq.lhs.data202, ptr @str.287, i64 18)
+  %eq.cmp.zero205 = icmp eq i32 %eq.memcmp204, 0
+  br i1 %eq.cmp.zero205, label %choice.case190, label %choice.next191
 
-choice.case204:                                   ; preds = %str.eq.then212
-  call void @"lsp::handle_definition"(ptr %choice.res34, ptr %choice.res50)
+choice.case209:                                   ; preds = %str.eq.then217
+  call void @"lsp::handle_definition"(ptr %choice.res39, ptr %choice.res55)
   br label %choice.exit
 
-choice.next205:                                   ; preds = %choice.next186, %str.eq.then212
-  %eq.lhs.len226 = load i64, ptr %ret.niche.ptr16.str.0.struct, align 8
-  %eq.lhs.len227 = and i64 %eq.lhs.len226, 281474976710655
-  %eq.len230 = icmp eq i64 %eq.lhs.len227, 27
-  br i1 %eq.len230, label %str.eq.then231, label %choice.next224
+choice.next210:                                   ; preds = %choice.next191, %str.eq.then217
+  %eq.lhs.len231 = load i64, ptr %ret.niche.ptr21.str.0.struct, align 8
+  %eq.lhs.len232 = and i64 %eq.lhs.len231, 281474976710655
+  %eq.len235 = icmp eq i64 %eq.lhs.len232, 27
+  br i1 %eq.len235, label %str.eq.then236, label %choice.next229
 
-str.eq.then212:                                   ; preds = %choice.next186
-  %eq.lhs.data215 = getelementptr inbounds { i64, ptr }, ptr %ret.niche.ptr16.str.0.struct, i32 0, i32 1
-  %eq.lhs.data216 = load ptr, ptr %eq.lhs.data215, align 8
-  %eq.memcmp218 = call i32 @memcmp(ptr %eq.lhs.data216, ptr @str.288, i64 23)
-  %eq.cmp.zero219 = icmp eq i32 %eq.memcmp218, 0
-  br i1 %eq.cmp.zero219, label %choice.case204, label %choice.next205
+str.eq.then217:                                   ; preds = %choice.next191
+  %eq.lhs.data220 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.niche.ptr21.str.0.struct, i32 0, i32 1
+  %eq.lhs.data221 = load ptr, ptr %eq.lhs.data220, align 8
+  %eq.memcmp223 = call i32 @memcmp(ptr %eq.lhs.data221, ptr @str.288, i64 23)
+  %eq.cmp.zero224 = icmp eq i32 %eq.memcmp223, 0
+  br i1 %eq.cmp.zero224, label %choice.case209, label %choice.next210
 
-choice.case223:                                   ; preds = %str.eq.then231
-  call void @"lsp::handle_document_symbol"(ptr %choice.res34, ptr %choice.res50)
+choice.case228:                                   ; preds = %str.eq.then236
+  call void @"lsp::handle_document_symbol"(ptr %choice.res39, ptr %choice.res55)
   br label %choice.exit
 
-choice.next224:                                   ; preds = %choice.next205, %str.eq.then231
-  %eq.lhs.len245 = load i64, ptr %ret.niche.ptr16.str.0.struct, align 8
-  %eq.lhs.len246 = and i64 %eq.lhs.len245, 281474976710655
-  %eq.len249 = icmp eq i64 %eq.lhs.len246, 23
-  br i1 %eq.len249, label %str.eq.then250, label %choice.next243
+choice.next229:                                   ; preds = %choice.next210, %str.eq.then236
+  %eq.lhs.len250 = load i64, ptr %ret.niche.ptr21.str.0.struct, align 8
+  %eq.lhs.len251 = and i64 %eq.lhs.len250, 281474976710655
+  %eq.len254 = icmp eq i64 %eq.lhs.len251, 23
+  br i1 %eq.len254, label %str.eq.then255, label %choice.next248
 
-str.eq.then231:                                   ; preds = %choice.next205
-  %eq.lhs.data234 = getelementptr inbounds { i64, ptr }, ptr %ret.niche.ptr16.str.0.struct, i32 0, i32 1
-  %eq.lhs.data235 = load ptr, ptr %eq.lhs.data234, align 8
-  %eq.memcmp237 = call i32 @memcmp(ptr %eq.lhs.data235, ptr @str.289, i64 27)
-  %eq.cmp.zero238 = icmp eq i32 %eq.memcmp237, 0
-  br i1 %eq.cmp.zero238, label %choice.case223, label %choice.next224
+str.eq.then236:                                   ; preds = %choice.next210
+  %eq.lhs.data239 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.niche.ptr21.str.0.struct, i32 0, i32 1
+  %eq.lhs.data240 = load ptr, ptr %eq.lhs.data239, align 8
+  %eq.memcmp242 = call i32 @memcmp(ptr %eq.lhs.data240, ptr @str.289, i64 27)
+  %eq.cmp.zero243 = icmp eq i32 %eq.memcmp242, 0
+  br i1 %eq.cmp.zero243, label %choice.case228, label %choice.next229
 
-choice.case242:                                   ; preds = %str.eq.then250
-  call void @"lsp::handle_formatting"(ptr %choice.res34, ptr %choice.res50)
+choice.case247:                                   ; preds = %str.eq.then255
+  call void @"lsp::handle_formatting"(ptr %choice.res39, ptr %choice.res55)
   br label %choice.exit
 
-choice.next243:                                   ; preds = %choice.next224, %str.eq.then250
-  %eq.lhs.len264 = load i64, ptr %ret.niche.ptr16.str.0.struct, align 8
-  %eq.lhs.len265 = and i64 %eq.lhs.len264, 281474976710655
-  %eq.len268 = icmp eq i64 %eq.lhs.len265, 23
-  br i1 %eq.len268, label %str.eq.then269, label %choice.next262
+choice.next248:                                   ; preds = %choice.next229, %str.eq.then255
+  %eq.lhs.len269 = load i64, ptr %ret.niche.ptr21.str.0.struct, align 8
+  %eq.lhs.len270 = and i64 %eq.lhs.len269, 281474976710655
+  %eq.len273 = icmp eq i64 %eq.lhs.len270, 23
+  br i1 %eq.len273, label %str.eq.then274, label %choice.next267
 
-str.eq.then250:                                   ; preds = %choice.next224
-  %eq.lhs.data253 = getelementptr inbounds { i64, ptr }, ptr %ret.niche.ptr16.str.0.struct, i32 0, i32 1
-  %eq.lhs.data254 = load ptr, ptr %eq.lhs.data253, align 8
-  %eq.memcmp256 = call i32 @memcmp(ptr %eq.lhs.data254, ptr @str.290, i64 23)
-  %eq.cmp.zero257 = icmp eq i32 %eq.memcmp256, 0
-  br i1 %eq.cmp.zero257, label %choice.case242, label %choice.next243
+str.eq.then255:                                   ; preds = %choice.next229
+  %eq.lhs.data258 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.niche.ptr21.str.0.struct, i32 0, i32 1
+  %eq.lhs.data259 = load ptr, ptr %eq.lhs.data258, align 8
+  %eq.memcmp261 = call i32 @memcmp(ptr %eq.lhs.data259, ptr @str.290, i64 23)
+  %eq.cmp.zero262 = icmp eq i32 %eq.memcmp261, 0
+  br i1 %eq.cmp.zero262, label %choice.case247, label %choice.next248
 
-choice.case261:                                   ; preds = %str.eq.then269
-  call void @"lsp::handle_completion"(ptr %choice.res34, ptr %choice.res50)
+choice.case266:                                   ; preds = %str.eq.then274
+  call void @"lsp::handle_completion"(ptr %choice.res39, ptr %choice.res55)
   br label %choice.exit
 
-choice.next262:                                   ; preds = %choice.next243, %str.eq.then269
-  %eq.lhs.len283 = load i64, ptr %ret.niche.ptr16.str.0.struct, align 8
-  %eq.lhs.len284 = and i64 %eq.lhs.len283, 281474976710655
-  %eq.len287 = icmp eq i64 %eq.lhs.len284, 22
-  br i1 %eq.len287, label %str.eq.then288, label %choice.next281
+choice.next267:                                   ; preds = %choice.next248, %str.eq.then274
+  %eq.lhs.len288 = load i64, ptr %ret.niche.ptr21.str.0.struct, align 8
+  %eq.lhs.len289 = and i64 %eq.lhs.len288, 281474976710655
+  %eq.len292 = icmp eq i64 %eq.lhs.len289, 22
+  br i1 %eq.len292, label %str.eq.then293, label %choice.next286
 
-str.eq.then269:                                   ; preds = %choice.next243
-  %eq.lhs.data272 = getelementptr inbounds { i64, ptr }, ptr %ret.niche.ptr16.str.0.struct, i32 0, i32 1
-  %eq.lhs.data273 = load ptr, ptr %eq.lhs.data272, align 8
-  %eq.memcmp275 = call i32 @memcmp(ptr %eq.lhs.data273, ptr @str.291, i64 23)
-  %eq.cmp.zero276 = icmp eq i32 %eq.memcmp275, 0
-  br i1 %eq.cmp.zero276, label %choice.case261, label %choice.next262
+str.eq.then274:                                   ; preds = %choice.next248
+  %eq.lhs.data277 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.niche.ptr21.str.0.struct, i32 0, i32 1
+  %eq.lhs.data278 = load ptr, ptr %eq.lhs.data277, align 8
+  %eq.memcmp280 = call i32 @memcmp(ptr %eq.lhs.data278, ptr @str.291, i64 23)
+  %eq.cmp.zero281 = icmp eq i32 %eq.memcmp280, 0
+  br i1 %eq.cmp.zero281, label %choice.case266, label %choice.next267
 
-choice.case280:                                   ; preds = %str.eq.then288
-  call void @"lsp::handle_inlay_hint"(ptr %choice.res34, ptr %choice.res50)
+choice.case285:                                   ; preds = %str.eq.then293
+  call void @"lsp::handle_inlay_hint"(ptr %choice.res39, ptr %choice.res55)
   br label %choice.exit
 
-choice.next281:                                   ; preds = %choice.next262, %str.eq.then288
-  %call.res300 = call i1 @"json::has"(ptr %pay.ptr, ptr @str.277.struct)
-  br i1 %call.res300, label %choice.then301, label %choice.exit
+choice.next286:                                   ; preds = %choice.next267, %str.eq.then293
+  %call.res305 = call i1 @"json::has"(ptr %pay.ptr, ptr @str.277.struct)
+  br i1 %call.res305, label %choice.then306, label %choice.exit
 
-str.eq.then288:                                   ; preds = %choice.next262
-  %eq.lhs.data291 = getelementptr inbounds { i64, ptr }, ptr %ret.niche.ptr16.str.0.struct, i32 0, i32 1
-  %eq.lhs.data292 = load ptr, ptr %eq.lhs.data291, align 8
-  %eq.memcmp294 = call i32 @memcmp(ptr %eq.lhs.data292, ptr @str.292, i64 22)
-  %eq.cmp.zero295 = icmp eq i32 %eq.memcmp294, 0
-  br i1 %eq.cmp.zero295, label %choice.case280, label %choice.next281
+str.eq.then293:                                   ; preds = %choice.next267
+  %eq.lhs.data296 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.niche.ptr21.str.0.struct, i32 0, i32 1
+  %eq.lhs.data297 = load ptr, ptr %eq.lhs.data296, align 8
+  %eq.memcmp299 = call i32 @memcmp(ptr %eq.lhs.data297, ptr @str.292, i64 22)
+  %eq.cmp.zero300 = icmp eq i32 %eq.memcmp299, 0
+  br i1 %eq.cmp.zero300, label %choice.case285, label %choice.next286
 
-choice.then301:                                   ; preds = %choice.next281
-  %call.res304 = call { i64, ptr } @"lsp::format_id_json"(ptr %choice.res34)
-  %arena.cur305 = load ptr, ptr @dva_active_arena_tls, align 8
-  %ret.ub.alloc = call ptr @dva_arena_alloc(ptr %arena.cur305, i64 16)
-  store { i64, ptr } %call.res304, ptr %ret.ub.alloc, align 8
-  %cat.seg306 = load i64, ptr %ret.ub.alloc, align 8
-  %cat.seg307 = and i64 %cat.seg306, 281474976710655
-  %str.tag308 = lshr i64 %cat.seg306, 48
-  %tag.immortal310 = icmp eq i64 %str.tag308, 0
-  %active.gen311 = load i64, ptr @dva_active_gen_tls, align 8
-  %tag.current312 = icmp eq i64 %str.tag308, %active.gen311
-  %tag.fast.ok313 = or i1 %tag.immortal310, %tag.current312
-  br i1 %tag.fast.ok313, label %str_ok309, label %tag.slow_check314
+choice.then306:                                   ; preds = %choice.next286
+  %call.res309 = call { i64, ptr } @"lsp::format_id_json"(ptr %choice.res39)
+  %arena.cur310 = load ptr, ptr @dva_active_arena_tls, align 8
+  %ret.ub.alloc311 = call ptr @dva_arena_alloc(ptr %arena.cur310, i64 16)
+  store { i64, ptr } %call.res309, ptr %ret.ub.alloc311, align 8
+  %cat.seg312 = load i64, ptr %ret.ub.alloc311, align 8
+  %cat.seg313 = and i64 %cat.seg312, 281474976710655
+  %str.tag314 = lshr i64 %cat.seg312, 48
+  %tag.immortal316 = icmp eq i64 %str.tag314, 0
+  %active.gen317 = load i64, ptr @dva_active_gen_tls, align 8
+  %tag.current318 = icmp eq i64 %str.tag314, %active.gen317
+  %tag.fast.ok319 = or i1 %tag.immortal316, %tag.current318
+  br i1 %tag.fast.ok319, label %str_ok315, label %tag.slow_check320
 
-str_ok309:                                        ; preds = %tag.slow_check314, %choice.then301
-  %cat.seg315 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.alloc, i32 0, i32 1
-  %cat.seg316 = load ptr, ptr %cat.seg315, align 8
-  %cat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 22, i64 %cat.seg307)
+str_ok315:                                        ; preds = %tag.slow_check320, %choice.then306
+  %cat.seg321 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.alloc311, i32 0, i32 1
+  %cat.seg322 = load ptr, ptr %cat.seg321, align 8
+  %cat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 22, i64 %cat.seg313)
   %sum = extractvalue { i64, i1 } %cat.sum.len, 0
-  %cat.sum.len319 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum, i64 54)
-  %sum320 = extractvalue { i64, i1 } %cat.sum.len319, 0
-  %concat.tot.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum320, i64 1)
-  %sum325 = extractvalue { i64, i1 } %concat.tot.len, 0
-  %arena.cur330 = load ptr, ptr @dva_active_arena_tls, align 8
-  %concat.buf = call ptr @dva_arena_alloc(ptr %arena.cur330, i64 %sum325)
+  %cat.sum.len325 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum, i64 54)
+  %sum326 = extractvalue { i64, i1 } %cat.sum.len325, 0
+  %concat.tot.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %sum326, i64 1)
+  %sum331 = extractvalue { i64, i1 } %concat.tot.len, 0
+  %arena.cur336 = load ptr, ptr @dva_active_arena_tls, align 8
+  %concat.buf = call ptr @dva_arena_alloc(ptr %arena.cur336, i64 %sum331)
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.buf, ptr align 1 @str.235, i64 22, i1 false)
-  %cat.dst331 = getelementptr i8, ptr %concat.buf, i64 22
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst331, ptr align 1 %cat.seg316, i64 %cat.seg307, i1 false)
-  %cat.off = add nuw nsw i64 22, %cat.seg307
-  %cat.dst332 = getelementptr i8, ptr %concat.buf, i64 %cat.off
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst332, ptr align 1 @str.293, i64 54, i1 false)
-  %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum320
+  %cat.dst337 = getelementptr i8, ptr %concat.buf, i64 22
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst337, ptr align 1 %cat.seg322, i64 %cat.seg313, i1 false)
+  %cat.off = add nuw nsw i64 22, %cat.seg313
+  %cat.dst338 = getelementptr i8, ptr %concat.buf, i64 %cat.off
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst338, ptr align 1 @str.293, i64 54, i1 false)
+  %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum326
   store i8 0, ptr %concat.nul, align 1
-  %arena.cur333 = load ptr, ptr @dva_active_arena_tls, align 8
-  %concat.str = call ptr @dva_arena_alloc(ptr %arena.cur333, i64 16)
+  %arena.cur339 = load ptr, ptr @dva_active_arena_tls, align 8
+  %concat.str = call ptr @dva_arena_alloc(ptr %arena.cur339, i64 16)
   %str.tag.gen = load i64, ptr @dva_active_gen_tls, align 8
   %str.tag.shift = shl i64 %str.tag.gen, 48
-  %str.tagged.len = or i64 %sum320, %str.tag.shift
+  %str.tagged.len = or i64 %sum326, %str.tag.shift
   store i64 %str.tagged.len, ptr %concat.str, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   call void @"lsp::send_rpc_payload"(ptr %concat.str)
   br label %choice.exit
 
-tag.slow_check314:                                ; preds = %choice.then301
-  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag308)
-  br label %str_ok309
+tag.slow_check320:                                ; preds = %choice.then306
+  call void @dva_validate_tag_or_abort_stale_str_msg(i64 %str.tag314)
+  br label %str_ok315
+
+choice.then353:                                   ; preds = %choice.exit
+  call void @"mem::destroy"(ptr %ret.ub.alloc)
+  ret i64 0
+
+choice.exit354:                                   ; preds = %choice.exit
+  %loop.next = add i64 %loop.idx.1024.0, 1
+  br label %loop.header.1024
 }
 
-declare { i1, i64 } @"json::parse"(ptr) #3
+declare void @"log::set_fd"(i64) #0
 
-declare i1 @"json::has"(ptr, ptr) #3
+declare void @"log::set_timestamps"(i1) #0
 
-define internal i64 @"mem::with_value$Int"(ptr %.0.val, ptr %0) #3 {
-entry:
-  %call.res = call ptr @"mem::set_current"(ptr %.0.val)
-  %clo.env.gep = getelementptr inbounds { ptr, ptr }, ptr %0, i32 0, i32 1
-  %clo.fn.load = load ptr, ptr %0, align 8
-  %clo.env.load = load ptr, ptr %clo.env.gep, align 8
-  %clo.is_cap = icmp ne ptr %clo.env.load, null
-  br i1 %clo.is_cap, label %clo.cap, label %clo.plain
+declare { ptr, i64 } @"mem::arena"(i64) #0
 
-clo.cap:                                          ; preds = %entry
-  %clo.cap.res = call i64 %clo.fn.load(ptr %clo.env.load)
-  br label %clo.merge
+declare { i1, i64 } @"json::parse"(ptr) #0
 
-clo.plain:                                        ; preds = %entry
-  %clo.plain.res = call i64 %clo.fn.load()
-  br label %clo.merge
+declare i1 @"json::has"(ptr, ptr) #0
 
-clo.merge:                                        ; preds = %clo.plain, %clo.cap
-  %clo.res = phi i64 [ %clo.cap.res, %clo.cap ], [ %clo.plain.res, %clo.plain ]
-  %call.res2 = call ptr @"mem::set_current"(ptr %call.res)
-  ret i64 %clo.res
-}
+declare void @"mem::reset"(ptr) #0
 
-declare ptr @"mem::set_current"(ptr) #3
+declare void @"mem::destroy"(ptr) #0
 
-declare void @"mem::reset"(ptr) #3
-
-declare void @"mem::destroy"(ptr) #3
-
-attributes #0 = { nocallback nofree nosync nounwind speculatable willreturn memory(none) }
-attributes #1 = { alwaysinline "nounwind" }
-attributes #2 = { noinline "nounwind" }
-attributes #3 = { "nounwind" }
+attributes #0 = { "nounwind" }
+attributes #1 = { nocallback nofree nosync nounwind speculatable willreturn memory(none) }
+attributes #2 = { alwaysinline "nounwind" }
+attributes #3 = { noinline "nounwind" }
 attributes #4 = { cold noreturn "nounwind" }
 attributes #5 = { cold noinline noreturn "nounwind" }
 attributes #6 = { nocallback nofree nounwind willreturn memory(argmem: readwrite) }
 attributes #7 = { cold noinline "nounwind" }
-
-!0 = !{i64 -1, i64 256}

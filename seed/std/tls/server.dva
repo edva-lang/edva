@@ -1,0 +1,1107 @@
+// std/tls/server.dva — Pure-Edva TLS 1.3 (RFC 8446) sans-I/O server implementation.
+// Zero OpenSSL / C-TLS dependencies. Suitable for io_uring / epoll event loops (edvin)
+// as well as blocking socket servers.
+
+#use crypto
+#use fs
+#use libc
+#use mem
+#use str
+#use ./aes_gcm
+#use ./asn1
+#use ./ecdsa
+#use ./rsa
+#use ./sha384
+#use ./x25519
+
+#public
+   #type ServerKey <
+      EcP256(String)
+      Rsa(rsa::PrivateKey)
+   >
+
+   #type ServerCtx (
+      certs_der: String{},
+      key: ServerKey,
+      alpn_protos: String{}
+   )
+
+   #type ServerSession (
+      ctx: ServerCtx,
+      arena: mem::Arena,
+      state: Int,
+      in_buf: Builder,
+      suite: Int,
+      negotiated_alpn: String,
+      c_key: String,
+      c_iv: String,
+      c_seq: Int,
+      c_gcm: < aes_gcm::Key | >,
+      s_key: String,
+      s_iv: String,
+      s_seq: Int,
+      s_gcm: < aes_gcm::Key | >,
+      c_ap_key: String,
+      c_ap_iv: String,
+      c_ap_gcm: < aes_gcm::Key | >,
+      s_ap_key: String,
+      s_ap_iv: String,
+      s_ap_gcm: < aes_gcm::Key | >,
+      c_fin_key: String,
+      server_fin_hash: String,
+      active: <>
+   )
+
+   #type ServerSessions ServerSession{}
+
+#private
+   g_sessions = ServerSessions()
+   g_scratch_box = mem::Arena{}()
+
+   get_scratch: () => mem::Arena
+   get_scratch = !=>
+      g_scratch_box(0) | a => --| a
+      prev = mem::set_global!
+      a = mem::arena(262144)
+      g_scratch_box += a
+      mem::set_current(prev)
+      a
+
+   append_builder: Addr, Builder, Builder => ()
+   append_builder = dst_arena_raw, dst_b, src_b =>
+      n = ?src_b
+      n !> 0 | --|
+      src_ptr = &src_b
+      fill: Addr, Int => Int
+      fill = dst, avail =>
+         m = %min(n, avail)
+         mem::copy(dst, src_ptr, m)
+         m
+      prev = mem::set_current(dst_arena_raw)
+      _w = mem::write_tail(dst_b, n, fill)
+      mem::set_current(prev)
+
+   append_str_to_builder: Addr, Builder, String => ()
+   append_str_to_builder = dst_arena_raw, dst_b, src_s =>
+      n = ?src_s
+      n !> 0 | --|
+      src_ptr = &src_s
+      fill: Addr, Int => Int
+      fill = dst, avail =>
+         m = %min(n, avail)
+         mem::copy(dst, src_ptr, m)
+         m
+      prev = mem::set_current(dst_arena_raw)
+      _w = mem::write_tail(dst_b, n, fill)
+      mem::set_current(prev)
+
+#public
+   // Loads PEM certificate chain and private key (ECDSA P-256 or RSA) from disk.
+   server_ctx: String, String => < ServerCtx | String >
+   server_ctx = cert_path, key_path =>
+      server_ctx_with_alpn(cert_path, key_path, String{}())
+
+   // Loads PEM certificate chain and private key with explicit ALPN protocol preference list.
+   server_ctx_with_alpn: String, String, String{} => < ServerCtx | String >
+   server_ctx_with_alpn = cert_path, key_path, alpn_protos =>
+      cert_pem = fs::read_to_string(cert_path)
+         | _
+         | --| <- "tls: failed to read certificate chain '${cert_path}'" +>
+      key_pem = fs::read_to_string(key_path)
+         | _
+         | --| <- "tls: failed to read private key '${key_path}'" +>
+      server_ctx_from_pem(cert_pem, key_pem, alpn_protos)
+
+   // Creates a ServerCtx directly from in-memory PEM strings.
+   server_ctx_from_pem: String, String, String{} => < ServerCtx | String >
+   server_ctx_from_pem = cert_pem, key_pem, alpn_protos =>
+      certs = asn1::decode_pem_blocks(cert_pem, "CERTIFICATE")
+      ?certs == 0 | --| <- "tls: no CERTIFICATE PEM block found" +>
+      key_opt = ecdsa::parse_p256_private_key_pem(key_pem)
+         | priv => <+ ServerKey(EcP256, priv) ->
+         | _ec_err =>
+            rsa::parse_private_key_pem(key_pem)
+               | rk => <+ ServerKey(Rsa, rk) ->
+               | rsa_err => <- "tls: failed to parse private key (ECDSA P-256 / RSA): ${rsa_err}" +>
+      key = key_opt--!
+      <+ ServerCtx(certs, key, alpn_protos) ->
+
+   server_ctx_free: ServerCtx => ()
+   server_ctx_free = _sc =>
+      _nop = ?_sc.certs_der
+
+   // Allocates a new sans-I/O TLS 1.3 server session and returns an opaque handle.
+   server_session_new: ServerCtx => < Addr | String >
+   server_session_new = sc =>
+      caller_a = mem::current!
+      g_sessions @ s, i =>
+         !s.active
+            |
+               mem::reset(s.arena)
+               mem::set_current(s.arena.raw)
+               s.ctx = sc
+               s.state = STATE_WAIT_CH
+               s.in_buf = {0}
+               s.suite = 0
+               s.negotiated_alpn = ""
+               s.c_key = ""
+               s.c_iv = ""
+               s.c_seq = 0
+               s.c_gcm = <-->
+               s.s_key = ""
+               s.s_iv = ""
+               s.s_seq = 0
+               s.s_gcm = <-->
+               s.c_ap_key = ""
+               s.c_ap_iv = ""
+               s.c_ap_gcm = <-->
+               s.s_ap_key = ""
+               s.s_ap_iv = ""
+               s.s_ap_gcm = <-->
+               s.c_fin_key = ""
+               s.server_fin_hash = ""
+               s.active = <+>
+               mem::set_current(caller_a)
+               --| <+ Addr(i + 1) ->
+      mem::set_global!
+      sa = mem::arena(65536)
+      mem::set_current(sa.raw)
+      ib = {0}
+      mem::set_global!
+      sess = ServerSession(
+         sc,
+         sa,
+         STATE_WAIT_CH,
+         ib,
+         0,
+         "",
+         "",
+         "",
+         0,
+         <-->,
+         "",
+         "",
+         0,
+         <-->,
+         "",
+         "",
+         <-->,
+         "",
+         "",
+         <-->,
+         "",
+         "",
+         <+>
+      )
+      slot = ?g_sessions
+      g_sessions += sess
+      mem::set_current(caller_a)
+      <+ Addr(slot + 1) ->
+
+   session_free: Addr => ()
+   session_free = handle =>
+      slot = Int(handle) - 1
+      (slot !< 0 && slot < ?g_sessions)
+         |
+            g_sessions(slot) | s =>
+               s.active = <->
+               s.state = STATE_CLOSED
+               s.negotiated_alpn = ""
+               s.c_key = ""
+               s.c_iv = ""
+               s.c_gcm = <-->
+               s.s_key = ""
+               s.s_iv = ""
+               s.s_gcm = <-->
+               s.c_ap_key = ""
+               s.c_ap_iv = ""
+               s.c_ap_gcm = <-->
+               s.s_ap_key = ""
+               s.s_ap_iv = ""
+               s.s_ap_gcm = <-->
+               s.c_fin_key = ""
+               s.server_fin_hash = ""
+               mem::reset(s.arena)
+
+   // Feeds incoming ciphertext bytes into the session, drives the TLS 1.3 server handshake,
+   // drains decrypted plaintext into `plain_out`, and drains outgoing ciphertext into `net_out`.
+   // Returns 0 (handshake in progress), 1 (ready/data), or -1 (closed/error).
+   session_feed: Addr, Addr, Int, Builder, Builder => Int
+   session_feed = handle, raw_in, raw_len, plain_out, net_out =>
+      caller_a = mem::current!
+      scratch = get_scratch!
+      mark = mem::save(scratch)
+      rc = session_feed_inner(handle, raw_in, raw_len, plain_out, net_out, caller_a, scratch)
+      mem::restore_to(scratch, mark)
+      mem::set_current(caller_a)
+      rc
+
+   // Encrypts `plain_in[0..plain_len]` into `net_out`. Returns 0 on success, -1 on error.
+   session_encrypt: Addr, Addr, Int, Builder => Int
+   session_encrypt = handle, plain_in, plain_len, net_out =>
+      caller_a = mem::current!
+      scratch = get_scratch!
+      mark = mem::save(scratch)
+      rc = session_encrypt_inner(handle, plain_in, plain_len, net_out, caller_a, scratch)
+      mem::restore_to(scratch, mark)
+      mem::set_current(caller_a)
+      rc
+
+   session_alpn: Addr => String
+   session_alpn = handle =>
+      slot = Int(handle) - 1
+      (slot < 0 || slot !< ?g_sessions)
+         | ""
+         |
+            g_sessions(slot)
+               | s =>
+                  s.active | ++s.negotiated_alpn | ""
+               | ""
+
+   session_arena_bytes: Addr => Int
+   session_arena_bytes = handle =>
+      slot = Int(handle) - 1
+      (slot < 0 || slot !< ?g_sessions) | --| 0
+      g_sessions(slot)
+         | s =>
+            s.active | mem::stats(s.arena).bytes_allocated | 0
+         | 0
+
+   session_shutdown: Addr, Builder => ()
+   session_shutdown = handle, net_out =>
+      caller_a = mem::current!
+      scratch = get_scratch!
+      mark = mem::save(scratch)
+      session_shutdown_inner(handle, net_out, caller_a, scratch)
+      mem::restore_to(scratch, mark)
+      mem::set_current(caller_a)
+
+#private
+   decrypt_app_record_into: ServerSession, aes_gcm::Key, Addr, Int, Builder, Addr, mem::Arena => Int
+   decrypt_app_record_into = s, pk, rec_ptr, rec_len, plain_out, caller_a, scratch =>
+      rec_len < 17 | --| -1
+      ct_len = rec_len - 16
+      nonce = make_nonce(s.c_iv, s.c_seq)
+      aad_ptr = rec_ptr
+      sealed_ptr = Addr(Int(rec_ptr) + 5)
+      status' = 1
+      fill: Addr, Int => Int
+      fill = dst, avail =>
+         avail < ct_len
+            |
+               status' = -1
+               --| 0
+         mem::set_current(scratch.raw)
+         res = aes_gcm::open_prepared_raw(pk, nonce, aad_ptr, 5, sealed_ptr, ct_len, dst)
+         mem::set_current(caller_a)
+         ok = res | <+> | _err => <->
+         !ok
+            |
+               status' = -1
+               --| 0
+         end' = ct_len - 1
+         itype' = 0
+         0.. @
+            end' < 0 | -->
+            b = Int(@[dst + end' u8])
+            b != 0
+               |
+                  itype' = b
+                  -->
+            end' = end' - 1
+         end' < 0
+            |
+               mem::zero(dst, ct_len)
+               status' = -1
+               --| 0
+         itype' == 0x17 | --| end'
+         mem::zero(dst, ct_len)
+         itype' == 0x15 | status' = -1
+         0
+      mem::set_current(caller_a)
+      _w = mem::write_tail(plain_out, ct_len, fill)
+      mem::set_current(scratch.raw)
+      status' < 0 | --| -1
+      s.c_seq = s.c_seq + 1
+      1
+
+   session_feed_inner: Addr, Addr, Int, Builder, Builder, Addr, mem::Arena => Int
+   session_feed_inner = handle, raw_in, raw_len, plain_out, net_out, caller_a, scratch =>
+      slot = Int(handle) - 1
+      (slot < 0 || slot !< ?g_sessions) | --| -1
+      s = g_sessions(slot) | _ | --| -1
+      !s.active | --| -1
+      s.state == STATE_CLOSED | --| -1
+
+      mem::set_current(scratch.raw)
+      // Fast zero-copy path for established AES-GCM sessions when s.in_buf is empty
+      (s.state == STATE_OPEN && ?s.in_buf == 0 && raw_len > 0)
+         |
+            s.c_gcm
+               | pk =>
+                  pos' = 0
+                  rc' = 0
+                  base_i = Int(raw_in)
+                  0.. @
+                     avail = raw_len - pos'
+                     avail < 5 | -->
+                     rec_type = Int(@[Addr(base_i + pos') u8])
+                     rec_len = (Int(@[Addr(base_i + pos' + 3) u8]) .<. 8) .|. Int(@[Addr(base_i + pos' + 4) u8])
+                     rec_len > 16640
+                        |
+                           s.state = STATE_CLOSED
+                           rc' = -1
+                           -->
+                     avail < 5 + rec_len | -->
+                     rec_ptr = Addr(base_i + pos')
+                     pos' = pos' + 5 + rec_len
+                     rec_type == 0x14 | --^
+                     rec_type != 0x17
+                        |
+                           s.state = STATE_CLOSED
+                           rc' = -1
+                           -->
+                     drc = decrypt_app_record_into(s, pk, rec_ptr, rec_len, plain_out, caller_a, scratch)
+                     drc < 0
+                        |
+                           s.state = STATE_CLOSED
+                           rc' = -1
+                           -->
+                     rc' = 1
+                  (rc' !< 0 && pos' < raw_len)
+                     |
+                        rem_len = raw_len - pos'
+                        rem_ptr = Addr(base_i + pos')
+                        fill_rem: Addr, Int => Int
+                        fill_rem = dst, avail =>
+                           n = %min(rem_len, avail)
+                           mem::copy(dst, rem_ptr, n)
+                           n
+                        mem::set_current(s.arena.raw)
+                        _wr = mem::write_tail(s.in_buf, rem_len, fill_rem)
+                        mem::set_current(scratch.raw)
+                  rc' < 0 | --| -1
+                  --| 1
+
+      raw_len > 0
+         |
+            fill: Addr, Int => Int
+            fill = dst, avail =>
+               n = %min(raw_len, avail)
+               mem::copy(dst, raw_in, n)
+               n
+            mem::set_current(s.arena.raw)
+            _w = mem::write_tail(s.in_buf, raw_len, fill)
+            mem::set_current(scratch.raw)
+      plain_tmp = {0}
+      net_tmp = {0}
+      pos' = 0
+      rc' = 0
+      0.. @
+         avail = ?s.in_buf - pos'
+         avail < 5 | -->
+         rec_type = s.in_buf(pos') .&. 0xFF
+         rec_len = ((s.in_buf(pos' + 3) .&. 0xFF) .<. 8) .|. (s.in_buf(pos' + 4) .&. 0xFF)
+         rec_len > 16640
+            |
+               s.state = STATE_CLOSED
+               rc' = -1
+               -->
+         avail < 5 + rec_len | -->
+         rec_start = pos'
+         pos' = pos' + 5 + rec_len
+
+         // Ignore ChangeCipherSpec records (RFC 8446 §5 middlebox compat)
+         rec_type == 0x14 | --^
+
+         s.state == STATE_OPEN
+            |
+               rec_type != 0x17
+                  |
+                     s.state = STATE_CLOSED
+                     rc' = -1
+                     -->
+               handled' = <->
+               s.c_gcm
+                  | pk =>
+                     handled' = <+>
+                     rec_ptr = Addr(Int(&s.in_buf) + rec_start)
+                     drc = decrypt_app_record_into(s, pk, rec_ptr, rec_len, plain_out, caller_a, scratch)
+                     drc < 0
+                        |
+                           s.state = STATE_CLOSED
+                           rc' = -1
+                           -->
+                     rc' = 1
+               handled' | --^
+
+         payload = s.in_buf(rec_start + 5..rec_start + 5 + rec_len)
+
+         s.state == STATE_WAIT_CH
+            |
+               rec_type != 0x16
+                  |
+                     s.state = STATE_CLOSED
+                     rc' = -1
+                     -->
+               handle_client_hello(s, payload, net_tmp, scratch)
+                  |
+                     rc' = 0
+                  | _err =>
+                     s.state = STATE_CLOSED
+                     rc' = -1
+                     -->
+               --^
+
+         s.state == STATE_WAIT_CFIN
+            |
+               rec_type != 0x17
+                  |
+                     s.state = STATE_CLOSED
+                     rc' = -1
+                     -->
+               decrypt_record(s.suite, s.c_key, s.c_gcm, s.c_iv, s.c_seq, rec_len, payload)
+                  | dec =>
+                     s.c_seq = s.c_seq + 1
+                     dec.inner_type == 0x15
+                        |
+                           s.state = STATE_CLOSED
+                           rc' = -1
+                           -->
+                     dec.inner_type != 0x16
+                        |
+                           s.state = STATE_CLOSED
+                           rc' = -1
+                           -->
+                     verify_client_finished(s, dec.data)
+                        |
+                           rc' = 1
+                        | _err =>
+                           s.state = STATE_CLOSED
+                           rc' = -1
+                           -->
+                  | _err =>
+                     s.state = STATE_CLOSED
+                     rc' = -1
+                     -->
+               --^
+
+         // STATE_OPEN: ChaCha20-Poly1305 fallback
+         rec_type != 0x17
+            |
+               s.state = STATE_CLOSED
+               rc' = -1
+               -->
+         decrypt_record(s.suite, s.c_key, s.c_gcm, s.c_iv, s.c_seq, rec_len, payload)
+            | dec =>
+               s.c_seq = s.c_seq + 1
+               dec.inner_type == 0x17
+                  | plain_tmp += dec.data
+                  | dec.inner_type == 0x15
+                     |
+                        s.state = STATE_CLOSED
+                        rc' = -1
+                        -->
+               rc' = 1
+            | _err =>
+               s.state = STATE_CLOSED
+               rc' = -1
+               -->
+
+      pos' == ?s.in_buf
+         | mem::clear(s.in_buf)
+         | pos' > 0
+            |
+               rem_len = ?s.in_buf - pos'
+               mem::move(&s.in_buf, Addr(Int(&s.in_buf) + pos'), rem_len)
+               mem::truncate(s.in_buf, rem_len)
+
+      append_builder(caller_a, plain_out, plain_tmp)
+      append_builder(caller_a, net_out, net_tmp)
+
+      rc' < 0 | --| -1
+      s.state == STATE_OPEN | 1 | 0
+
+   session_encrypt_inner: Addr, Addr, Int, Builder, Addr, mem::Arena => Int
+   session_encrypt_inner = handle, plain_in, plain_len, net_out, caller_a, scratch =>
+      plain_len !> 0 | --| 0
+      slot = Int(handle) - 1
+      (slot < 0 || slot !< ?g_sessions) | --| -1
+      s = g_sessions(slot) | _ | --| -1
+      (!s.active || s.state != STATE_OPEN) | --| -1
+      mem::set_current(scratch.raw)
+      s.s_gcm
+         | pk =>
+            pos' = 0
+            0.. @
+               pos' !< plain_len | -->
+               chunk_len = %min(16384, plain_len - pos')
+               ct_len = chunk_len + 17
+               rec_total = 5 + ct_len
+               hdr = {5}
+               hdr += (0x17, 0x03, 0x03)
+               put_u16(hdr, ct_len)
+               hdr_s = +hdr
+               nonce = make_nonce(s.s_iv, s.s_seq)
+               chunk_ptr = Addr(Int(plain_in) + pos')
+               ok' = <+>
+               fill: Addr, Int => Int
+               fill = dst, avail =>
+                  avail < rec_total
+                     |
+                        ok' = <->
+                        --| 0
+                  mem::set_current(scratch.raw)
+                  mem::copy(dst, &hdr_s, 5)
+                  res = aes_gcm::seal_prepared_record_raw(pk, nonce, dst, 5, chunk_ptr, chunk_len, 0x17, Addr(Int(dst) + 5))
+                  mem::set_current(caller_a)
+                  res
+                     | rec_total
+                     | _err =>
+                        ok' = <->
+                        0
+               mem::set_current(caller_a)
+               _w = mem::write_tail(net_out, rec_total, fill)
+               mem::set_current(scratch.raw)
+               !ok' | --| -1
+               s.s_seq = s.s_seq + 1
+               pos' = pos' + chunk_len
+            --| 0
+
+      data = copy_raw_bytes(plain_in, plain_len)
+      net_tmp = {plain_len + 64}
+      pos' = 0
+      0.. @
+         pos' !< ?data | -->
+         end = %min(?data, pos' + 16384)
+         chunk = data(pos'..end)
+         rec = encrypt_record(s.suite, s.s_key, s.s_gcm, s.s_iv, s.s_seq, 0x17, chunk)
+            | _
+            | _err => --| -1
+         net_tmp += rec
+         s.s_seq = s.s_seq + 1
+         pos' = end
+      append_builder(caller_a, net_out, net_tmp)
+      0
+
+   session_shutdown_inner: Addr, Builder, Addr, mem::Arena => ()
+   session_shutdown_inner = handle, net_out, caller_a, scratch =>
+      slot = Int(handle) - 1
+      (slot < 0 || slot !< ?g_sessions) | --|
+      s = g_sessions(slot) | _ | --|
+      (!s.active || s.state != STATE_OPEN) | --|
+      mem::set_current(scratch.raw)
+      alert = {2}
+      alert += (0x01, 0x00)
+      encrypt_record(s.suite, s.s_key, s.s_gcm, s.s_iv, s.s_seq, 0x15, +alert)
+         | rec =>
+            append_str_to_builder(caller_a, net_out, rec)
+            s.s_seq = s.s_seq + 1
+            s.state = STATE_CLOSED
+
+   STATE_WAIT_CH   = 0
+   STATE_WAIT_CFIN = 1
+   STATE_OPEN      = 2
+   STATE_CLOSED    = 3
+
+   SUITE_AES_128_GCM_SHA256       = 0x1301
+   SUITE_AES_256_GCM_SHA384       = 0x1302
+   SUITE_CHACHA20_POLY1305_SHA256 = 0x1303
+
+   GROUP_X25519    = 0x001D
+   GROUP_SECP256R1 = 0x0017
+
+   #type DecRecord (
+      inner_type: Int,
+      data: String
+   )
+
+   #type ClientHelloInfo (
+      session_id: String,
+      suites: Int{},
+      has_tls13: <>,
+      x25519_pub: String,
+      p256_pub: String,
+      alpns: String{}
+   )
+
+   rand_bytes: Int => < String | String >
+   rand_bytes = n =>
+      crypto::random_bytes(n)
+         | b => <+ b ->
+         | err => <- "tls: random_bytes failed: ${err.msg}" +>
+
+   copy_raw_bytes: Addr, Int => String
+   copy_raw_bytes = raw_ptr, n =>
+      n !> 0 | --| ""
+      buf = mem::zero_buf(n)
+      libc::memcpy(&buf, raw_ptr, n)
+      +buf
+
+   // --- Big-endian helpers ---
+   u16_be: String, Int => Int
+   u16_be = s, o =>
+      ((s(o) .&. 0xFF) .<. 8) .|. (s(o + 1) .&. 0xFF)
+
+   u24_be: String, Int => Int
+   u24_be = s, o =>
+      ((s(o) .&. 0xFF) .<. 16) .|. ((s(o + 1) .&. 0xFF) .<. 8) .|. (s(o + 2) .&. 0xFF)
+
+   put_u16: Builder, Int => ()
+   put_u16 = b, v =>
+      b += ((v .>. 8) .&. 0xFF, v .&. 0xFF)
+
+   put_u24: Builder, Int => ()
+   put_u24 = b, v =>
+      b += ((v .>. 16) .&. 0xFF, (v .>. 8) .&. 0xFF, v .&. 0xFF)
+
+   // --- Hash / HKDF helpers (SHA-256 or SHA-384 by suite) ---
+   suite_is_384: Int => <>
+   suite_is_384 = suite => suite == SUITE_AES_256_GCM_SHA384
+
+   hash_len: Int => Int
+   hash_len = suite => suite_is_384(suite) | 48 | 32
+
+   key_len: Int => Int
+   key_len = suite => suite == SUITE_AES_128_GCM_SHA256 | 16 | 32
+
+   t_hash: Int, String => String
+   t_hash = suite, data =>
+      suite_is_384(suite) | sha384::sha384_bytes(data) | crypto::sha256_bytes(data)
+
+   t_hmac: Int, String, String => String
+   t_hmac = suite, key, data =>
+      suite_is_384(suite) | sha384::hmac_sha384_bytes(key, data) | crypto::hmac_sha256_bytes(key, data)
+
+   t_hkdf_extract: Int, String, String => String
+   t_hkdf_extract = suite, salt, ikm =>
+      suite_is_384(suite) | sha384::hkdf_extract_sha384(salt, ikm) | crypto::hkdf_extract(salt, ikm)
+
+   t_hkdf_expand_label: Int, String, String, String, Int => String
+   t_hkdf_expand_label = suite, secret, label, context, length =>
+      full_label = "tls13 ${label}"
+      info = {2 + 1 + ?full_label + 1 + ?context}
+      put_u16(info, length)
+      info += ?full_label
+      info += full_label
+      info += ?context
+      info += context
+      suite_is_384(suite)
+         | (sha384::hkdf_expand_sha384(secret, +info, length) |_| "")
+         | (crypto::hkdf_expand(secret, +info, length) |_| "")
+
+   derive_secret: Int, String, String, String => String
+   derive_secret = suite, secret, label, transcript =>
+      t_hkdf_expand_label(suite, secret, label, t_hash(suite, transcript), hash_len(suite))
+
+   zeros: Int => String
+   zeros = n =>
+      b = {n}
+      n @
+         b += 0x00
+      +b
+
+   make_nonce: String, Int => String
+   make_nonce = iv, seq =>
+      n = {12}
+      12 @ i =>
+         iv_b = iv(i) .&. 0xFF
+         seq_b = i < 4 | 0 | ((seq .>. ((11 - i) * 8)) .&. 0xFF)
+         n += (iv_b .^. seq_b)
+      +n
+
+   wrap_hs: Int, String => String
+   wrap_hs = hs_type, body =>
+      b = {4 + ?body}
+      b += hs_type
+      put_u24(b, ?body)
+      b += body
+      +b
+
+   wrap_plain_record: Int, String => String
+   wrap_plain_record = rec_type, payload =>
+      b = {5 + ?payload}
+      b += (rec_type, 0x03, 0x03)
+      put_u16(b, ?payload)
+      b += payload
+      +b
+
+   prepare_suite_gcm: Int, String => < < aes_gcm::Key | > | String >
+   prepare_suite_gcm = suite, key =>
+      suite == SUITE_CHACHA20_POLY1305_SHA256 | --| <+ <--> ->
+      pk = aes_gcm::prepare_key(key)--!
+      <+ <+ pk +> ->
+
+   encrypt_record: Int, String, < aes_gcm::Key | >, String, Int, Int, String => < String | String >
+   encrypt_record = suite, key, gcm_opt, iv, seq, inner_type, plaintext =>
+      inner = {?plaintext + 1}
+      inner += plaintext
+      inner += inner_type
+      inner_s = +inner
+      ct_len = ?inner_s + 16
+      hdr = {5}
+      hdr += (0x17, 0x03, 0x03)
+      put_u16(hdr, ct_len)
+      hdr_s = +hdr
+      nonce = make_nonce(iv, seq)
+      sealed = suite == SUITE_CHACHA20_POLY1305_SHA256
+         |
+            crypto::aead_seal(key, nonce, hdr_s, inner_s)
+               | c => <+ c ->
+               | err => <- "tls: aead_seal failed: ${err.msg}" +>
+         |
+            gcm_opt
+               | pk => aes_gcm::seal_prepared(pk, nonce, hdr_s, inner_s)
+               | aes_gcm::seal(key, nonce, hdr_s, inner_s)
+      ct = sealed--!
+      out = {5 + ?ct}
+      out += hdr_s
+      out += ct
+      <+ +out ->
+
+   decrypt_record: Int, String, < aes_gcm::Key | >, String, Int, Int, String => < DecRecord | String >
+   decrypt_record = suite, key, gcm_opt, iv, seq, rec_len, payload =>
+      rec_len < 17 | --| <- "tls: encrypted record too short" +>
+      hdr = {5}
+      hdr += (0x17, 0x03, 0x03)
+      put_u16(hdr, rec_len)
+      nonce = make_nonce(iv, seq)
+      opened = suite == SUITE_CHACHA20_POLY1305_SHA256
+         |
+            crypto::aead_open(key, nonce, +hdr, payload)
+               | p => <+ p ->
+               | err => <- "tls: aead_open failed: ${err.msg}" +>
+         |
+            gcm_opt
+               | pk => aes_gcm::open_prepared(pk, nonce, +hdr, payload)
+               | aes_gcm::open(key, nonce, +hdr, payload)
+      plain = opened--!
+      // Strip trailing zero padding to locate inner content type
+      end' = ?plain - 1
+      0.. @
+         end' < 0 | --| <- "tls: decrypted record had no inner content type" +>
+         (plain(end') .&. 0xFF) != 0 | -->
+         end' = end' - 1
+      itype = plain(end') .&. 0xFF
+      <+ DecRecord(itype, plain(0..end')) ->
+
+   // --- ClientHello Parser ---
+   parse_client_hello: String => < ClientHelloInfo | String >
+   parse_client_hello = hs_msg =>
+      ?hs_msg < 4 | --| <- "tls: handshake message too short" +>
+      (hs_msg(0) .&. 0xFF) != 0x01 | --| <- "tls: expected ClientHello" +>
+      hs_len = u24_be(hs_msg, 1)
+      4 + hs_len > ?hs_msg | --| <- "tls: truncated ClientHello" +>
+      body = hs_msg(4..4 + hs_len)
+      ?body < 35 | --| <- "tls: ClientHello body too short" +>
+      sid_len = body(34) .&. 0xFF
+      off' = 35 + sid_len
+      off' + 2 > ?body | --| <- "tls: ClientHello truncated at session_id" +>
+      session_id = body(35..35 + sid_len)
+
+      cs_len = u16_be(body, off')
+      off' = off' + 2
+      off' + cs_len > ?body | --| <- "tls: ClientHello truncated at cipher_suites" +>
+      suites = Int{}()
+      (cs_len / 2) @ i =>
+         suites += u16_be(body, off' + i * 2)
+      off' = off' + cs_len
+
+      off' + 1 > ?body | --| <- "tls: ClientHello truncated at compression" +>
+      comp_len = body(off') .&. 0xFF
+      off' = off' + 1 + comp_len
+      off' + 2 > ?body | --| <- "tls: ClientHello missing extensions" +>
+      ext_len = u16_be(body, off')
+      off' = off' + 2
+      ext_end = off' + ext_len
+      ext_end > ?body | --| <- "tls: ClientHello extensions truncated" +>
+
+      has_tls13' = <->
+      x25519_pub' = ++""
+      p256_pub' = ++""
+      alpns = String{}()
+
+      p' = off'
+      0.. @
+         p' !< ext_end | -->
+         p' + 4 > ext_end | --| <- "tls: truncated extension header" +>
+         etype = u16_be(body, p')
+         elen = u16_be(body, p' + 2)
+         p' = p' + 4
+         p' + elen > ext_end | --| <- "tls: truncated extension body" +>
+         edata = body(p'..p' + elen)
+         p' = p' + elen
+
+         etype == 0x002B
+            |
+               // supported_versions
+               ?edata !< 3
+                  |
+                     vlen = edata(0) .&. 0xFF
+                     (vlen / 2) @ vi =>
+                        1 + vi * 2 + 2 !> ?edata
+                           | (u16_be(edata, 1 + vi * 2) == 0x0304 | has_tls13' = <+>)
+         etype == 0x0033
+            |
+               // key_share
+               ?edata !< 2
+                  |
+                     kslen = u16_be(edata, 0)
+                     kp' = 2
+                     kend = %min(?edata, 2 + kslen)
+                     0.. @
+                        kp' + 4 > kend | -->
+                        grp = u16_be(edata, kp')
+                        klen = u16_be(edata, kp' + 2)
+                        kp' = kp' + 4
+                        kp' + klen > kend | -->
+                        (grp == GROUP_X25519 && klen == 32) | x25519_pub' = edata(kp'..kp' + klen)
+                        (grp == GROUP_SECP256R1 && klen == 65) | p256_pub' = edata(kp'..kp' + klen)
+                        kp' = kp' + klen
+         etype == 0x0010
+            |
+               // ALPN
+               ?edata !< 2
+                  |
+                     alen = u16_be(edata, 0)
+                     ap' = 2
+                     aend = %min(?edata, 2 + alen)
+                     0.. @
+                        ap' !< aend | -->
+                        plen = edata(ap') .&. 0xFF
+                        ap' = ap' + 1
+                        ap' + plen > aend | -->
+                        alpns += edata(ap'..ap' + plen)
+                        ap' = ap' + plen
+
+      <+ ClientHelloInfo(session_id, suites, has_tls13', x25519_pub', p256_pub', alpns) ->
+
+   select_cipher_suite: Int{} => Int
+   select_cipher_suite = client_suites =>
+      pref = (SUITE_AES_128_GCM_SHA256, SUITE_CHACHA20_POLY1305_SHA256, SUITE_AES_256_GCM_SHA384)
+      client_suites @ cs =>
+         cs == pref.0 | --| pref.0
+      client_suites @ cs =>
+         cs == pref.1 | --| pref.1
+      client_suites @ cs =>
+         cs == pref.2 | --| pref.2
+      0
+
+   select_alpn: String{}, String{} => String
+   select_alpn = server_pref, client_alpns =>
+      ?server_pref == 0 | --| ""
+      server_pref @ sp =>
+         client_alpns @ cp =>
+            sp == cp | --| sp
+      ""
+
+   // --- Server Handshake Execution ---
+   handle_client_hello: ServerSession, String, Builder, mem::Arena => < | String >
+   handle_client_hello = s0, ch_rec, net_out, scratch =>
+      ch = parse_client_hello(ch_rec)--!
+      !ch.has_tls13 | --| <- "tls: client does not support TLS 1.3" ->
+      suite = select_cipher_suite(ch.suites)
+      suite == 0 | --| <- "tls: no mutually supported TLS 1.3 cipher suite" ->
+
+      // Key exchange (prefer x25519, fallback to secp256r1)
+      (sel_group, srv_pub, shared_secret) = ?ch.x25519_pub == 32
+         |
+            priv = rand_bytes(32)--!
+            pub = x25519::public_key(priv)--!
+            ss = x25519::scalarmult(priv, ch.x25519_pub)--!
+            (GROUP_X25519, pub, ss)
+         | ?ch.p256_pub == 65
+            |
+               priv = rand_bytes(32)--!
+               pub = ecdsa::p256_public_key(priv)--!
+               ss = ecdsa::p256_ecdhe(priv, ch.p256_pub)--!
+               (GROUP_SECP256R1, pub, ss)
+            | --| <- "tls: client offered no supported key_share (x25519/secp256r1)" ->
+
+      alpn = select_alpn(s0.ctx.alpn_protos, ch.alpns)
+
+      // Build ServerHello
+      sh_ext = {64}
+      // supported_versions (0x002B) = 0x0304
+      put_u16(sh_ext, 0x002B)
+      put_u16(sh_ext, 2)
+      put_u16(sh_ext, 0x0304)
+      // key_share (0x0033)
+      put_u16(sh_ext, 0x0033)
+      put_u16(sh_ext, 4 + ?srv_pub)
+      put_u16(sh_ext, sel_group)
+      put_u16(sh_ext, ?srv_pub)
+      sh_ext += srv_pub
+      sh_ext_s = +sh_ext
+
+      sh_rand = rand_bytes(32)--!
+      sh_body = {128}
+      put_u16(sh_body, 0x0303)
+      sh_body += sh_rand
+      sh_body += ?ch.session_id
+      sh_body += ch.session_id
+      put_u16(sh_body, suite)
+      sh_body += 0x00
+      put_u16(sh_body, ?sh_ext_s)
+      sh_body += sh_ext_s
+      sh_msg = wrap_hs(0x02, +sh_body)
+
+      // Emit ServerHello + dummy ChangeCipherSpec
+      net_out += wrap_plain_record(0x16, sh_msg)
+      ccs = {6}
+      ccs += (0x14, 0x03, 0x03, 0x00, 0x01, 0x01)
+      net_out += +ccs
+
+      // Transcript = ClientHello || ServerHello
+      ch_len = 4 + u24_be(ch_rec, 1)
+      tr1 = "${ch_rec(0..ch_len)}${sh_msg}"
+
+      // Handshake key schedule (RFC 8446 §7.1)
+      hlen = hash_len(suite)
+      klen = key_len(suite)
+      early_secret = t_hkdf_extract(suite, zeros(hlen), zeros(hlen))
+      derived1 = derive_secret(suite, early_secret, "derived", "")
+      hs_secret = t_hkdf_extract(suite, derived1, shared_secret)
+      c_hs_ts = derive_secret(suite, hs_secret, "c hs traffic", tr1)
+      s_hs_ts = derive_secret(suite, hs_secret, "s hs traffic", tr1)
+      c_hs_key = t_hkdf_expand_label(suite, c_hs_ts, "key", "", klen)
+      c_hs_iv  = t_hkdf_expand_label(suite, c_hs_ts, "iv", "", 12)
+      s_hs_key = t_hkdf_expand_label(suite, s_hs_ts, "key", "", klen)
+      s_hs_iv  = t_hkdf_expand_label(suite, s_hs_ts, "iv", "", 12)
+
+      // 1. EncryptedExtensions
+      ee_ext = {32}
+      ?alpn > 0
+         |
+            put_u16(ee_ext, 0x0010)
+            put_u16(ee_ext, 2 + 1 + ?alpn)
+            put_u16(ee_ext, 1 + ?alpn)
+            ee_ext += ?alpn
+            ee_ext += alpn
+      ee_ext_s = +ee_ext
+      ee_body = {2 + ?ee_ext_s}
+      put_u16(ee_body, ?ee_ext_s)
+      ee_body += ee_ext_s
+      ee_msg = wrap_hs(0x08, +ee_body)
+
+      // 2. Certificate
+      clist = {4096}
+      s0.ctx.certs_der @ cder =>
+         put_u24(clist, ?cder)
+         clist += cder
+         put_u16(clist, 0)
+      clist_s = +clist
+      cert_body = {4 + ?clist_s}
+      cert_body += 0x00
+      put_u24(cert_body, ?clist_s)
+      cert_body += clist_s
+      cert_msg = wrap_hs(0x0B, +cert_body)
+
+      // 3. CertificateVerify
+      tr_cv = "${tr1}${ee_msg}${cert_msg}"
+      cv_ctx = {128}
+      64 @
+         cv_ctx += 0x20
+      cv_ctx += "TLS 1.3, server CertificateVerify"
+      cv_ctx += 0x00
+      cv_ctx += t_hash(suite, tr_cv)
+      signed_msg = +cv_ctx
+
+      (sig_alg, sig_bytes) = s0.ctx.key
+         [EcP256 priv]
+            sig = ecdsa::sign_p256_der(priv, signed_msg)--!
+            (0x0403, sig)
+         [Rsa rk]
+            sig = rsa::sign_pss(rk, rsa::HashAlg(Sha256), signed_msg)--!
+            (0x0804, sig)
+
+      cv_body = {4 + ?sig_bytes}
+      put_u16(cv_body, sig_alg)
+      put_u16(cv_body, ?sig_bytes)
+      cv_body += sig_bytes
+      cv_msg = wrap_hs(0x0F, +cv_body)
+
+      // 4. Server Finished
+      tr_fin = "${tr_cv}${cv_msg}"
+      s_fin_key = t_hkdf_expand_label(suite, s_hs_ts, "finished", "", hlen)
+      s_verify = t_hmac(suite, s_fin_key, t_hash(suite, tr_fin))
+      fin_msg = wrap_hs(0x14, s_verify)
+
+      // Encrypt server handshake flight as one record (or chunked <= 16384)
+      s_hs_gcm = prepare_suite_gcm(suite, s_hs_key)--!
+      flight = "${ee_msg}${cert_msg}${cv_msg}${fin_msg}"
+      s_seq' = 0
+      fpos' = 0
+      0.. @
+         fpos' !< ?flight | -->
+         fend = %min(?flight, fpos' + 16384)
+         rec = encrypt_record(suite, s_hs_key, s_hs_gcm, s_hs_iv, s_seq', 0x16, flight(fpos'..fend))--!
+         net_out += rec
+         s_seq' = s_seq' + 1
+         fpos' = fend
+
+      // Application traffic keys (derived from transcript through server Finished)
+      tr_srv_fin = "${tr_fin}${fin_msg}"
+      srv_fin_hash = t_hash(suite, tr_srv_fin)
+      derived2 = derive_secret(suite, hs_secret, "derived", "")
+      master_secret = t_hkdf_extract(suite, derived2, zeros(hlen))
+      c_ap_ts = derive_secret(suite, master_secret, "c ap traffic", tr_srv_fin)
+      s_ap_ts = derive_secret(suite, master_secret, "s ap traffic", tr_srv_fin)
+      c_ap_key = t_hkdf_expand_label(suite, c_ap_ts, "key", "", klen)
+      c_ap_iv  = t_hkdf_expand_label(suite, c_ap_ts, "iv", "", 12)
+      s_ap_key = t_hkdf_expand_label(suite, s_ap_ts, "key", "", klen)
+      s_ap_iv  = t_hkdf_expand_label(suite, s_ap_ts, "iv", "", 12)
+      c_fin_key = t_hkdf_expand_label(suite, c_hs_ts, "finished", "", hlen)
+
+      mem::set_current(s0.arena.raw)
+      s0.state = STATE_WAIT_CFIN
+      s0.suite = suite
+      s0.negotiated_alpn = ++alpn
+      s0.c_key = ++c_hs_key
+      s0.c_iv = ++c_hs_iv
+      s0.c_seq = 0
+      c_gcm_res = prepare_suite_gcm(suite, s0.c_key)
+      c_gcm = c_gcm_res | _ | err =>
+         mem::set_current(scratch.raw)
+         --| <- err ->
+      s0.c_gcm = c_gcm
+      s0.s_key = ++s_ap_key
+      s0.s_iv = ++s_ap_iv
+      s0.s_seq = 0
+      s_gcm_res = prepare_suite_gcm(suite, s0.s_key)
+      s_gcm = s_gcm_res | _ | err =>
+         mem::set_current(scratch.raw)
+         --| <- err ->
+      s0.s_gcm = s_gcm
+      s0.c_ap_key = ++c_ap_key
+      s0.c_ap_iv = ++c_ap_iv
+      c_ap_gcm_res = prepare_suite_gcm(suite, s0.c_ap_key)
+      c_ap_gcm = c_ap_gcm_res | _ | err =>
+         mem::set_current(scratch.raw)
+         --| <- err ->
+      s0.c_ap_gcm = c_ap_gcm
+      s0.s_ap_key = s0.s_key
+      s0.s_ap_iv = s0.s_iv
+      s0.s_ap_gcm = s0.s_gcm
+      s0.c_fin_key = ++c_fin_key
+      s0.server_fin_hash = ++srv_fin_hash
+      mem::set_current(scratch.raw)
+      <++>
+
+   verify_client_finished: ServerSession, String => < | String >
+   verify_client_finished = s0, hs_data =>
+      ?hs_data < 4 | --| <- "tls: client Finished too short" ->
+      (hs_data(0) .&. 0xFF) != 0x14 | --| <- "tls: expected client Finished" ->
+      flen = u24_be(hs_data, 1)
+      4 + flen > ?hs_data | --| <- "tls: client Finished truncated" ->
+      got = hs_data(4..4 + flen)
+      exp = t_hmac(s0.suite, s0.c_fin_key, s0.server_fin_hash)
+      !crypto::ct_eq(got, exp) | --| <- "tls: client Finished MAC mismatch" ->
+      s0.state = STATE_OPEN
+      s0.c_key = s0.c_ap_key
+      s0.c_iv = s0.c_ap_iv
+      s0.c_gcm = s0.c_ap_gcm
+      s0.c_seq = 0
+      s0.c_fin_key = ""
+      s0.server_fin_hash = ""
+      <++>

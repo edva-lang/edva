@@ -622,11 +622,11 @@
    parse_int = raw =>
       s = str::trim(raw)
       len = ?s
-      len == 0 | --| <-->
+      len == 0 |-->
       neg = s(0) == '-
       has_sign = neg || s(0) == '+
       start = has_sign | 1 | 0
-      start !< len | --| <-->
+      start !< len |-->
       body = s(start..len)
       lbody = ?body
       is_hex_pfx = lbody > 2 && body(0) == '0 && (body(1) ['x, 'X])
@@ -661,11 +661,11 @@
    parse_float = raw =>
       s = str::trim(raw)
       len = ?s
-      len == 0 | --| <-->
+      len == 0 |-->
       i' = 0
       neg = s(0) == '-
       (neg || s(0) == '+) | i' = 1
-      i' !< len | --| <-->
+      i' !< len |-->
       int_val' = 0.0
       digits' = 0
       0.. @

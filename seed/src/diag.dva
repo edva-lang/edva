@@ -402,6 +402,10 @@ E1008_string_unterminated = !=> "Unterminated string literal -- missing closing 
    msg: String,
    is_warn: <>
 )
+E3180_spawn_capture_shared: () => String
+E3180_spawn_capture_shared = !=>
+   "Cannot capture mutable or shared state in task::spawn closure: "
+
 #type DiagEntries DiagEntry{}
 
 capture_enabled = <->

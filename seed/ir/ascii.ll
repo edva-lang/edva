@@ -185,10 +185,10 @@ choice.exit:                                      ; preds = %choice.next, %choic
   %choice.res = phi i1 [ true, %choice.case ], [ false, %choice.next ]
   ret i1 %choice.res
 
-choice.case:                                      ; preds = %and.8.exit
+choice.case:                                      ; preds = %case.done
   br label %choice.exit
 
-choice.next:                                      ; preds = %and.8.exit
+choice.next:                                      ; preds = %case.done
   br label %choice.exit
 
 and.7.then:                                       ; preds = %entry
@@ -200,20 +200,26 @@ and.7.else:                                       ; preds = %entry
 
 and.7.exit:                                       ; preds = %and.7.else, %and.7.then
   %and.7.phi = phi i1 [ %cmptmp1, %and.7.then ], [ %cmptmp, %and.7.else ]
+  br i1 %and.7.phi, label %case.done, label %case.next
+
+case.next:                                        ; preds = %and.7.exit
   %cmptmp2 = icmp sge i64 %var.load, 97
   br i1 %cmptmp2, label %and.8.then, label %and.8.else
 
-and.8.then:                                       ; preds = %and.7.exit
+case.done:                                        ; preds = %and.8.exit, %and.7.exit
+  %case.or = phi i1 [ true, %and.7.exit ], [ %and.8.phi, %and.8.exit ]
+  br i1 %case.or, label %choice.case, label %choice.next
+
+and.8.then:                                       ; preds = %case.next
   %cmptmp3 = icmp sle i64 %var.load, 122
   br label %and.8.exit
 
-and.8.else:                                       ; preds = %and.7.exit
+and.8.else:                                       ; preds = %case.next
   br label %and.8.exit
 
 and.8.exit:                                       ; preds = %and.8.else, %and.8.then
   %and.8.phi = phi i1 [ %cmptmp3, %and.8.then ], [ %cmptmp2, %and.8.else ]
-  %case.or = or i1 %and.7.phi, %and.8.phi
-  br i1 %case.or, label %choice.case, label %choice.next
+  br label %case.done
 }
 
 ; Function Attrs: inlinehint
@@ -229,10 +235,10 @@ choice.exit:                                      ; preds = %choice.next, %choic
   %choice.res = phi i1 [ true, %choice.case ], [ false, %choice.next ]
   ret i1 %choice.res
 
-choice.case:                                      ; preds = %and.11.exit
+choice.case:                                      ; preds = %case.done
   br label %choice.exit
 
-choice.next:                                      ; preds = %and.11.exit
+choice.next:                                      ; preds = %case.done
   br label %choice.exit
 
 and.9.then:                                       ; preds = %entry
@@ -244,33 +250,45 @@ and.9.else:                                       ; preds = %entry
 
 and.9.exit:                                       ; preds = %and.9.else, %and.9.then
   %and.9.phi = phi i1 [ %cmptmp1, %and.9.then ], [ %cmptmp, %and.9.else ]
+  br i1 %and.9.phi, label %case.done, label %case.next
+
+case.next:                                        ; preds = %and.9.exit
   %cmptmp2 = icmp sge i64 %var.load, 65
   br i1 %cmptmp2, label %and.10.then, label %and.10.else
 
-and.10.then:                                      ; preds = %and.9.exit
+case.done:                                        ; preds = %case.done5, %and.9.exit
+  %case.or8 = phi i1 [ true, %and.9.exit ], [ %case.or, %case.done5 ]
+  br i1 %case.or8, label %choice.case, label %choice.next
+
+and.10.then:                                      ; preds = %case.next
   %cmptmp3 = icmp sle i64 %var.load, 90
   br label %and.10.exit
 
-and.10.else:                                      ; preds = %and.9.exit
+and.10.else:                                      ; preds = %case.next
   br label %and.10.exit
 
 and.10.exit:                                      ; preds = %and.10.else, %and.10.then
   %and.10.phi = phi i1 [ %cmptmp3, %and.10.then ], [ %cmptmp2, %and.10.else ]
-  %case.or = or i1 %and.9.phi, %and.10.phi
-  %cmptmp4 = icmp sge i64 %var.load, 97
-  br i1 %cmptmp4, label %and.11.then, label %and.11.else
+  br i1 %and.10.phi, label %case.done5, label %case.next4
 
-and.11.then:                                      ; preds = %and.10.exit
-  %cmptmp5 = icmp sle i64 %var.load, 122
+case.next4:                                       ; preds = %and.10.exit
+  %cmptmp6 = icmp sge i64 %var.load, 97
+  br i1 %cmptmp6, label %and.11.then, label %and.11.else
+
+case.done5:                                       ; preds = %and.11.exit, %and.10.exit
+  %case.or = phi i1 [ true, %and.10.exit ], [ %and.11.phi, %and.11.exit ]
+  br label %case.done
+
+and.11.then:                                      ; preds = %case.next4
+  %cmptmp7 = icmp sle i64 %var.load, 122
   br label %and.11.exit
 
-and.11.else:                                      ; preds = %and.10.exit
+and.11.else:                                      ; preds = %case.next4
   br label %and.11.exit
 
 and.11.exit:                                      ; preds = %and.11.else, %and.11.then
-  %and.11.phi = phi i1 [ %cmptmp5, %and.11.then ], [ %cmptmp4, %and.11.else ]
-  %case.or6 = or i1 %case.or, %and.11.phi
-  br i1 %case.or6, label %choice.case, label %choice.next
+  %and.11.phi = phi i1 [ %cmptmp7, %and.11.then ], [ %cmptmp6, %and.11.else ]
+  br label %case.done5
 }
 
 define i1 @"ascii::is_hex"(i64 %0) #0 {
@@ -285,10 +303,10 @@ choice.exit:                                      ; preds = %choice.next, %choic
   %choice.res = phi i1 [ true, %choice.case ], [ false, %choice.next ]
   ret i1 %choice.res
 
-choice.case:                                      ; preds = %and.14.exit
+choice.case:                                      ; preds = %case.done
   br label %choice.exit
 
-choice.next:                                      ; preds = %and.14.exit
+choice.next:                                      ; preds = %case.done
   br label %choice.exit
 
 and.12.then:                                      ; preds = %entry
@@ -300,33 +318,45 @@ and.12.else:                                      ; preds = %entry
 
 and.12.exit:                                      ; preds = %and.12.else, %and.12.then
   %and.12.phi = phi i1 [ %cmptmp1, %and.12.then ], [ %cmptmp, %and.12.else ]
+  br i1 %and.12.phi, label %case.done, label %case.next
+
+case.next:                                        ; preds = %and.12.exit
   %cmptmp2 = icmp sge i64 %var.load, 65
   br i1 %cmptmp2, label %and.13.then, label %and.13.else
 
-and.13.then:                                      ; preds = %and.12.exit
+case.done:                                        ; preds = %case.done5, %and.12.exit
+  %case.or8 = phi i1 [ true, %and.12.exit ], [ %case.or, %case.done5 ]
+  br i1 %case.or8, label %choice.case, label %choice.next
+
+and.13.then:                                      ; preds = %case.next
   %cmptmp3 = icmp sle i64 %var.load, 70
   br label %and.13.exit
 
-and.13.else:                                      ; preds = %and.12.exit
+and.13.else:                                      ; preds = %case.next
   br label %and.13.exit
 
 and.13.exit:                                      ; preds = %and.13.else, %and.13.then
   %and.13.phi = phi i1 [ %cmptmp3, %and.13.then ], [ %cmptmp2, %and.13.else ]
-  %case.or = or i1 %and.12.phi, %and.13.phi
-  %cmptmp4 = icmp sge i64 %var.load, 97
-  br i1 %cmptmp4, label %and.14.then, label %and.14.else
+  br i1 %and.13.phi, label %case.done5, label %case.next4
 
-and.14.then:                                      ; preds = %and.13.exit
-  %cmptmp5 = icmp sle i64 %var.load, 102
+case.next4:                                       ; preds = %and.13.exit
+  %cmptmp6 = icmp sge i64 %var.load, 97
+  br i1 %cmptmp6, label %and.14.then, label %and.14.else
+
+case.done5:                                       ; preds = %and.14.exit, %and.13.exit
+  %case.or = phi i1 [ true, %and.13.exit ], [ %and.14.phi, %and.14.exit ]
+  br label %case.done
+
+and.14.then:                                      ; preds = %case.next4
+  %cmptmp7 = icmp sle i64 %var.load, 102
   br label %and.14.exit
 
-and.14.else:                                      ; preds = %and.13.exit
+and.14.else:                                      ; preds = %case.next4
   br label %and.14.exit
 
 and.14.exit:                                      ; preds = %and.14.else, %and.14.then
-  %and.14.phi = phi i1 [ %cmptmp5, %and.14.then ], [ %cmptmp4, %and.14.else ]
-  %case.or6 = or i1 %case.or, %and.14.phi
-  br i1 %case.or6, label %choice.case, label %choice.next
+  %and.14.phi = phi i1 [ %cmptmp7, %and.14.then ], [ %cmptmp6, %and.14.else ]
+  br label %case.done5
 }
 
 define i64 @"ascii::to_lower"(i64 %0) #0 {

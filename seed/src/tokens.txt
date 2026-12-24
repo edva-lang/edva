@@ -33,3 +33,4 @@ UseImportPath UseImportPath
 UseDynamicImportPath UseDynamicImportPath
 ParamKw      ParamKw
 ConstKw      ConstKw
+NoreturnKw   NoreturnKw

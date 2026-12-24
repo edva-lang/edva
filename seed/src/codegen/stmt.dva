@@ -254,9 +254,9 @@ lambda_add_params = cg, fn, params, ptypes, is_cap, i, np =>
            ast::Names(), <-->, <+>, <->, ast::VTypes(), <+ pv +>)
          lambda_add_params(cg, fn, params, ptypes, is_cap, i + 1, np)
 
-lambda_env_add: String, Addr, Int, ast::VTypes => ()
-lambda_env_add = name, est, nc, vts =>
-   types::g.lambda_env_infos += types::LambdaEnvInfo(name, est, nc, vts)
+lambda_env_add: String, Addr, Int, ast::VTypes, ast::Names => ()
+lambda_env_add = name, est, nc, vts, cap_names =>
+   types::g.lambda_env_infos += types::LambdaEnvInfo(name, est, nc, vts, cap_names)
 
 lambda_env_find: String => <types::LambdaEnvInfo|>
 lambda_env_find = name =>
@@ -725,7 +725,7 @@ compile_lambda = cg, f =>
            LLVMConstInt(LLVMInt64Type!, nc * 8, 0), "env.alloc")
          lambda_store_caps_at(cg, caps, cap_vals, est, ep2, 0, nc)
          envp' = ep2
-         lambda_env_add(fnname, est, nc, cap_vts)
+         lambda_env_add(fnname, est, nc, cap_vts, caps)
    fptr = LLVMBuildBitCast(cg.builder, fn, i8p, "fn.ptr")
    clo = is_cap
       | codegen_build_closure(cg, fptr, envp', "clo")
@@ -2155,6 +2155,7 @@ codegen_eval_map_cycle = cg, c, m =>
      LLVMConstInt(i8t, 1, 0), "m.it.live")
    LLVMBuildCondBr(cg.builder, is_live, live_bb, latch)
    LLVMPositionBuilderAtEnd(cg.builder, live_bb)
+   cg.exited = <->
    val_is_ptr = types::is_ptrish_vt(val_vt)
    val_slot = types::gep1(cg, i64t, vals, curr_i, "m.it.v.slot")
    val_val = LLVMBuildLoad2(cg.builder, val_is_ptr | i8p | i64t,
@@ -3985,6 +3986,7 @@ codegen_emit_reload_so_body = cg, name, fn =>
    dargs = (clean_path, rtld_now)
    handle = LLVMBuildCall2(cg.builder, dlopen_fty, dlopen_fn,
      &dargs, 2, "so_handle")
+   types::g.cstr_sbuf_depth = 0
    is_null = LLVMBuildICmp(cg.builder, 32, handle,
      LLVMConstNull(i8p), "handle.is_null")
    null_bb = LLVMAppendBasicBlock(fn, "reload.fail")
@@ -4006,11 +4008,13 @@ codegen_emit_reload_so_body = cg, name, fn =>
             sargs = (handle, clean_sname)
             sym = LLVMBuildCall2(cg.builder, dlsym_fty, dlsym_fn,
               &sargs, 2, "sym")
+            types::g.cstr_sbuf_depth = 0
             bare_name = fname(pfx_len..)
             clean_bname = codegen_c_str(cg, bare_name)
             sargs_bare = (handle, clean_bname)
             sym_bare = LLVMBuildCall2(cg.builder, dlsym_fty, dlsym_fn,
               &sargs_bare, 2, "sym_bare")
+            types::g.cstr_sbuf_depth = 0
             sym_is_null = LLVMBuildICmp(cg.builder, 32, sym,
               LLVMConstNull(i8p), "sym.is_null")
             chosen_sym = LLVMBuildSelect(cg.builder, sym_is_null,
@@ -4044,6 +4048,7 @@ codegen_emit_reload_body = cg, name, fn =>
      so_path + "\" > /dev/null 2>&1"
    clean_cmd = codegen_c_str(cg, cmd)
    res = types::call1(cg, system_fty, system_fn, clean_cmd, "sys.res")
+   types::g.cstr_sbuf_depth = 0
    is_ok = LLVMBuildICmp(cg.builder, 32, res,
      LLVMConstInt(i32t, 0, 0), "cmd.ok")
    fail_bb = LLVMAppendBasicBlock(fn, "reload.cmd_fail")
@@ -4441,6 +4446,8 @@ collect_if_foreign_fn = cg, f =>
             | LLVMAddFunction(cg.module, c_name, fn_type)
          c_name ["memchr", "memcmp", "strlen"]
             | runtime::mark_nounwind(cg, llvm_fn)
+         f.is_noreturn
+            | runtime::mark_fn_enum_attr(cg, llvm_fn, "noreturn")
          cg.fninfos += types::FnInfo(f.dva_name, <+ llvm_fn +>, <+ fn_type +>, ?f.params,
            param_vts, f.return_type, <+>, <->, <+>, <+>)
 
@@ -7202,6 +7209,37 @@ callee_param_only_projects = cg, fname, param_idx =>
            ((s.param_escapes_mask .&. bit) == 0)
       | <->
 
+is_known_rec_non_esc_callee: String, Int => <>
+is_known_rec_non_esc_callee = fname, param_idx =>
+   fname
+      ["%aesenc_into", "%aesenclast_into", "%pclmulqdq_into",
+        "%shuffle", "%clamp", "%fma", "%fmuladd"] param_idx [0, 1, 2]
+      ["%aesenc", "%aesenclast", "%aesdec", "%aesdeclast",
+        "%aeskeygenassist", "%pclmulqdq", "%memcpy", "%memmove",
+        "%rotl", "%rotr", "%bitcast", "%min", "%max", "%dot",
+        "mem::copy", "mem::move"] param_idx [0, 1]
+      ["%memset", "%aesimc", "%bswap", "%abs", "%sum", "%prod",
+        "%all", "%any", "mem::zero", "mem::set"] param_idx == 0
+      | <->
+
+callee_param_rec_non_esc: types::Cg, String, Int => <>
+callee_param_rec_non_esc = cg, fname, param_idx =>
+   param_idx ![0...61] | --| <->
+   sum_opt = lookup_fn_effect_summary(cg, fname)
+   sum_opt
+      | s =>
+         bit = 1 .<. param_idx
+         !s.may_arena_effect &&
+           (((s.param_rec_non_esc_mask .&. bit) != 0) ||
+             (((s.param_rec_proj_only_mask .&. bit) != 0) &&
+               ((s.param_mutated_mask .&. bit) == 0) &&
+               ((s.param_escapes_mask .&. bit) == 0)))
+      |
+         rname = types::resolve_fn_name(cg, fname)
+         eff = rname != "" | rname | fname
+         is_known_rec_non_esc_callee(eff, param_idx) ||
+           is_known_rec_non_esc_callee(fname, param_idx)
+
 rec_var_exprs_safe: types::Cg, String, tast::TypedExprs, Int, Int => <>
 rec_var_exprs_safe = cg, name, es, i, n =>
    i !< n
@@ -7217,6 +7255,9 @@ rec_var_call_args_safe = cg, name, fname, args, i, n, has_rec =>
       |
          arg_k = args(i).expect("missing args")
          is_direct_var = arg_k.kind [Var v] (v.0 == name) | <->
+         is_addrof_var = arg_k.kind
+            [Unary u] (u.0 [AddrOf]) && (u.1.kind [Var v] (v.0 == name) | <->)
+            | <->
          arg_is_lam = arg_k.kind [Lambda]
          arg_lam_safe = arg_is_lam && !has_rec && (i [0...61]) &&
            (lookup_fn_effect_summary(cg, fname)
@@ -7226,8 +7267,8 @@ rec_var_call_args_safe = cg, name, fname, args, i, n, has_rec =>
                    ((s.param_retained_mask .&. cbit) == 0) &&
                    ((s.param_ret_alias_mask .&. cbit) == 0)
               | expr::is_sync_closure_call(types::resolve_fn_name(cg, fname)))
-         arg_ok = is_direct_var && !has_rec
-            | callee_param_only_projects(cg, fname, i)
+         arg_ok = (is_direct_var || is_addrof_var) && !has_rec
+            | callee_param_rec_non_esc(cg, fname, i)
             |
                arg_lam_safe
                   |
@@ -7264,13 +7305,25 @@ rec_var_safe_expr = cg, name, te, in_mem =>
       [Var v] (v.0 == name | in_mem | <+>)
       [Unary u]
          u.0 [AddrOf] !typed_refs_name(u.1, name) | rec_var_safe_expr(cg, name, u.1, <->)
-      [Bin b] rec_var_safe_expr(cg, name, b.1, <->) && rec_var_safe_expr(cg, name, b.2, <->)
+      [Bin b]
+         bin_reads = b.0 [Add, Sub, Mul, Div, Mod, BitXor, BitAnd, BitOr,
+           Shl, Shr, Eq, NotEq, Lt, Gt, NotLt, NotGt]
+         rec_var_safe_expr(cg, name, b.1, bin_reads) &&
+           rec_var_safe_expr(cg, name, b.2, bin_reads)
       [Index ix] rec_var_safe_expr(cg, name, ix.0, <->) && rec_var_safe_expr(cg, name, ix.1, <->)
       [Call c]
          rec_ok = c.1 | r => rec_var_safe_expr(cg, name, r, <->) | <+>
          rec_ok && rec_var_call_args_safe(cg, name, c.0, c.2, 0, ?c.2, <>(c.1))
       [Block exprs] rec_var_exprs_safe(cg, name, exprs, 0, ?exprs)
       [Assign a]
+         is_safe_destr_alias = !a.2 && !a.3 && !a.4 &&
+           str::starts_with(a.0, "_dp_") &&
+           (a.5.kind [Var v] (v.0 == name) | <->) &&
+           (types::g.current_fn_body
+              | fb =>
+                 count_var_assigns(a.0, fb) == 1 && rec_var_safe_expr(cg, a.0, fb, <->)
+              | <->)
+         is_safe_destr_alias | --| <+>
          is_safe_loc_lam = (a.5.kind [Lambda]) && !a.2 && !a.3 && !a.4 &&
            typed_refs_name(a.5, name) &&
            (types::g.current_fn_body
@@ -7305,12 +7358,15 @@ rec_var_safe_expr = cg, name, te, in_mem =>
             | rec_var_safe_expr(cg, name, ch.0, <->)
          cond_ok && rec_var_branches_safe(cg, name, ch.1, 0, ?ch.1)
       [Member m]
-         m_is_rec = types::is_record_vt(types::vt_from_ti_cg(cg, te.ti))
-         (!m_is_rec || in_mem) && rec_var_safe_expr(cg, name, m.0, <+>)
+         !typed_refs_name(m.0, name)
+            | <+>
+            |
+               m_is_rec = types::is_record_vt(types::vt_from_ti_cg(cg, te.ti))
+               (!m_is_rec || in_mem) && rec_var_safe_expr(cg, name, m.0, <+>)
       [MemberWrite mw]
          tgt_is_name = mw.0.kind [Var v] (v.0 == name) | <->
          tgt_ok = tgt_is_name | <+> | rec_var_safe_expr(cg, name, mw.0, <+>)
-         tgt_ok && !typed_refs_name(mw.3, name)
+         tgt_ok && rec_var_safe_expr(cg, name, mw.3, <->)
       [IndexWrite iw]
          rec_var_safe_expr(cg, name, iw.0, <->) &&
            rec_var_safe_expr(cg, name, iw.1, <->) &&
@@ -7347,6 +7403,13 @@ rec_var_non_escaping = cg, name =>
       | fn_body =>
          count_var_assigns(name, fn_body) == 1 &&
            rec_var_safe_expr(cg, name, fn_body, <->)
+      | <->
+
+rec_var_mut_non_escaping: types::Cg, String => <>
+rec_var_mut_non_escaping = cg, name =>
+   types::g.current_fn_body
+      | fn_body =>
+         rec_var_safe_expr(cg, name, fn_body, <->)
       | <->
 
 call_is_arena_restore_op: types::Cg, String => <>
@@ -7872,6 +7935,7 @@ compute_one_fn_summary = cg, fname, params, body, fn_ti =>
    fneff_or_slot(acc, 2, esc_mask .|. ret_alias_mask .|. retained_mask)
    ptis = fn_ti [Fn f] f.1 | ast::VInfos()
    headers' = 0
+   rec_non_esc' = 0
    nparams @ i =>
       i < 62
          |
@@ -7891,6 +7955,8 @@ compute_one_fn_summary = cg, fname, params, body, fn_ti =>
             rec_ok = no_assign && ((mut_mask .&. bit) == 0) &&
               ((retained_mask .&. bit) == 0) && ((ret_alias_mask .&. bit) == 0) &&
               param_proj_safe(cg, pname, body, <->, <->)
+            rec_non_esc_ok = no_assign && rec_var_safe_expr(cg, pname, body, <->)
+            rec_non_esc_ok | rec_non_esc' = (rec_non_esc' .|. bit)
             str_ok
                | fneff_or_slot(acc, 0, bit)
             rec_ok
@@ -7915,7 +7981,9 @@ compute_one_fn_summary = cg, fname, params, body, fn_ti =>
       acc(2).expect("missing acc"),
       ret_alias_mask,
       retained_mask .|. acc(6).expect("missing acc"),
-      headers'
+      headers',
+      rec_non_esc',
+      0
    )
 
 // Incrementally registers and computes an effect summary for a newly specialized
@@ -7944,6 +8012,9 @@ register_mono_fn_summary = cg, fname, params, body, fn_ti =>
       0,
       0,
       0,
+      0,
+      all_bits,
+      all_bits,
       0
    )
    3 @ _iter =>
@@ -7962,9 +8033,401 @@ register_mono_fn_summary = cg, fname, params, body, fn_ti =>
          old_s.param_invoked_mask .|. next_s.param_invoked_mask,
          old_s.param_escapes_mask .|. next_s.param_escapes_mask,
          old_s.param_ret_alias_mask .|. next_s.param_ret_alias_mask,
-         old_s.param_retained_mask .|. next_s.param_retained_mask
+         old_s.param_retained_mask .|. next_s.param_retained_mask,
+         old_s.param_str_header_mask .&. next_s.param_str_header_mask,
+         old_s.param_rec_non_esc_mask .&. next_s.param_rec_non_esc_mask,
+         0
       )
       types::fneff.summaries(idx) = joined !| _
+   cg.current_module = saved_mod
+
+// --- Closed-World Disjoint Record Argument Analysis (DVA-201) ---
+
+resolve_ti_alias: types::Cg, ast::TypeInfo, Int => ast::TypeInfo
+resolve_ti_alias = cg, ti, depth =>
+   depth !< 16 | --| ti
+   ti [TypeVar tv] resolve_ti_alias(cg, types::typedef_ti(cg, tv), depth + 1) | ti
+
+is_plain_data_record_ti: types::Cg, ast::TypeInfo, Int => <>
+
+is_plain_data_field_ti: types::Cg, ast::TypeInfo, Int => <>
+is_plain_data_field_ti = cg, ti, depth =>
+   depth !< 16 | --| <->
+   resolved = resolve_ti_alias(cg, ti, 0)
+   resolved
+      [Prim vt]
+         types::is_int_vt(vt) || types::is_float_vt(vt) ||
+           types::is_flag_vt(vt) || (vt [Rune])
+      [Rec] is_plain_data_record_ti(cg, resolved, depth + 1)
+      | <->
+
+is_plain_data_record_ti = cg, ti, depth =>
+   depth !< 16 | --| <->
+   resolved = resolve_ti_alias(cg, ti, 0)
+   <>(types::ti_get_bitfield(cg, resolved)) | --| <->
+   types::is_slice_vt(types::vt_from_ti_cg(cg, resolved)) | --| <->
+   resolved
+      [Rec rr]
+         ?rr.0 == 0 | --| <->
+         ok' = <+>
+         rr.0 @ rf =>
+            !is_plain_data_field_ti(cg, rf.rec_type, depth + 1)
+               |
+                  ok' = <->
+                  -->
+         ok'
+      | <->
+
+is_non_ptr_param_ti: types::Cg, ast::TypeInfo => <>
+is_non_ptr_param_ti = cg, ti =>
+   vt = types::vt_from_ti_cg(cg, ti)
+   types::is_int_vt(vt) || types::is_float_vt(vt) || types::is_flag_vt(vt) ||
+     (vt [Rune, Unit])
+
+has_single_local_rec_init: String, tast::TypedExpr => <>
+has_single_local_rec_init = name, te =>
+   te.kind
+      [Assign a]
+         (a.0 == name && !a.2 && !a.3 && !a.4 && (a.5.kind [Record])) ||
+           has_single_local_rec_init(name, a.5)
+      [Block es]
+         found' = <->
+         es @ e =>
+            has_single_local_rec_init(name, e)
+               |
+                  found' = <+>
+                  -->
+         found'
+      [Bin b] has_single_local_rec_init(name, b.1) || has_single_local_rec_init(name, b.2)
+      [Unary u] has_single_local_rec_init(name, u.1)
+      [Choice ch]
+         has_single_local_rec_init(name, ch.0)
+            | <+>
+            |
+               found' = <->
+               ch.1 @ br =>
+                  has_single_local_rec_init(name, br.body)
+                     |
+                        found' = <+>
+                        -->
+               found'
+      [Call c]
+         (c.1 | r => has_single_local_rec_init(name, r) | <->)
+            | <+>
+            |
+               found' = <->
+               c.2 @ a =>
+                  has_single_local_rec_init(name, a)
+                     |
+                        found' = <+>
+                        -->
+               found'
+      [Cycle cy]
+         has_single_local_rec_init(name, cy.0) ||
+           has_single_local_rec_init(name, cy.1) ||
+           (cy.2 | s => has_single_local_rec_init(name, s) | <->)
+      | <->
+
+extend_names: ast::Names, ast::Names => ast::Names
+extend_names = base, extra =>
+   ?extra == 0 | --| base
+   out = ast::Names()
+   base @ n => out += n
+   extra @ n => out += n
+   out
+
+is_fresh_local_rec_arg: types::Cg, tast::TypedExpr, <tast::TypedExpr|>, ast::Names => <>
+is_fresh_local_rec_arg = cg, ak, cbody, shadowed =>
+   ak.kind
+      [Var v]
+         !v.2 && !names_contain(shadowed, v.0) &&
+           !types::is_marked_global_name(cg, v.0) &&
+           (cbody
+              | fb =>
+                 count_var_assigns(v.0, fb) == 1 &&
+                   has_single_local_rec_init(v.0, fb) &&
+                   rec_var_safe_expr(cg, v.0, fb, <->)
+              | <->)
+      | <->
+
+noalias_args_disjoint: Int, String, tast::TypedExpr, Int, String, tast::TypedExpr => <>
+noalias_args_disjoint = ki, vi, ai, kj, vj, aj =>
+   (ki == 1 || kj == 1) | --| <+>
+   (ki == 2 && kj == 2) | --| (vi != vj)
+   (ki == 2 && kj == 3) | --| !typed_refs_name(aj, vi)
+   (ki == 3 && kj == 2) | --| !typed_refs_name(ai, vj)
+   <->
+
+noalias_scan_expr: types::Cg, tast::TypedExpr, <tast::TypedExpr|>, ast::Names,
+  ast::Ints, ast::Ints, ast::Ints => ()
+
+noalias_scan_list: types::Cg, tast::TypedExprs, <tast::TypedExpr|>, ast::Names,
+  ast::Ints, ast::Ints, ast::Ints => ()
+noalias_scan_list = cg, es, cbody, shadowed, cand_masks, call_counts, addr_taken =>
+   es @ e =>
+      noalias_scan_expr(cg, e, cbody, shadowed, cand_masks, call_counts, addr_taken)
+
+noalias_scan_opt: types::Cg, <tast::TypedExpr|>, <tast::TypedExpr|>, ast::Names,
+  ast::Ints, ast::Ints, ast::Ints => ()
+noalias_scan_opt = cg, opt, cbody, shadowed, cand_masks, call_counts, addr_taken =>
+   opt | e =>
+      noalias_scan_expr(cg, e, cbody, shadowed, cand_masks, call_counts, addr_taken)
+
+noalias_scan_expr = cg, te, cbody, shadowed, cand_masks, call_counts, addr_taken =>
+   te.kind
+      [Var v]
+         v.0 != "" && !names_contain(shadowed, v.0)
+            |
+               fi = lookup_fn_body_index(cg, v.0)
+               fi !< 0
+                  |
+                     addr_taken(fi) = 1 !| _
+                     cand_masks(fi) = 0 !| _
+      [Unary u]
+         noalias_scan_expr(cg, u.1, cbody, shadowed, cand_masks, call_counts, addr_taken)
+      [Bin b]
+         noalias_scan_expr(cg, b.1, cbody, shadowed, cand_masks, call_counts, addr_taken)
+         noalias_scan_expr(cg, b.2, cbody, shadowed, cand_masks, call_counts, addr_taken)
+      [Member m]
+         noalias_scan_expr(cg, m.0, cbody, shadowed, cand_masks, call_counts, addr_taken)
+      [MemberWrite mw]
+         noalias_scan_expr(cg, mw.0, cbody, shadowed, cand_masks, call_counts, addr_taken)
+         noalias_scan_expr(cg, mw.3, cbody, shadowed, cand_masks, call_counts, addr_taken)
+      [Index ix]
+         noalias_scan_expr(cg, ix.0, cbody, shadowed, cand_masks, call_counts, addr_taken)
+         noalias_scan_expr(cg, ix.1, cbody, shadowed, cand_masks, call_counts, addr_taken)
+      [IndexWrite iw]
+         noalias_scan_expr(cg, iw.0, cbody, shadowed, cand_masks, call_counts, addr_taken)
+         noalias_scan_expr(cg, iw.1, cbody, shadowed, cand_masks, call_counts, addr_taken)
+         noalias_scan_expr(cg, iw.2, cbody, shadowed, cand_masks, call_counts, addr_taken)
+      [RawMemory rm]
+         noalias_scan_expr(cg, rm.0, cbody, shadowed, cand_masks, call_counts, addr_taken)
+      [RawMemoryWrite rmw]
+         noalias_scan_expr(cg, rmw.0, cbody, shadowed, cand_masks, call_counts, addr_taken)
+         noalias_scan_expr(cg, rmw.1, cbody, shadowed, cand_masks, call_counts, addr_taken)
+      [KeyAccess ka]
+         noalias_scan_expr(cg, ka.0, cbody, shadowed, cand_masks, call_counts, addr_taken)
+         noalias_scan_expr(cg, ka.1, cbody, shadowed, cand_masks, call_counts, addr_taken)
+      [Block es]
+         noalias_scan_list(cg, es, cbody, shadowed, cand_masks, call_counts, addr_taken)
+      [Assign a]
+         noalias_scan_expr(cg, a.5, cbody, shadowed, cand_masks, call_counts, addr_taken)
+      [Record r]
+         r @ f =>
+            noalias_scan_expr(cg, f.val, cbody, shadowed, cand_masks, call_counts, addr_taken)
+      [RamConstruct rc]
+         noalias_scan_opt(cg, rc.2, cbody, shadowed, cand_masks, call_counts, addr_taken)
+      [EnumConstruct ec]
+         noalias_scan_opt(cg, ec.1, cbody, shadowed, cand_masks, call_counts, addr_taken)
+      [BuilderNew bn]
+         noalias_scan_expr(cg, bn, cbody, shadowed, cand_masks, call_counts, addr_taken)
+      [Copy cp]
+         noalias_scan_expr(cg, cp, cbody, shadowed, cand_masks, call_counts, addr_taken)
+      [MapLiteral ml]
+         ml @ pr =>
+            noalias_scan_expr(cg, pr.key, cbody, shadowed, cand_masks, call_counts, addr_taken)
+            noalias_scan_expr(cg, pr.val, cbody, shadowed, cand_masks, call_counts, addr_taken)
+      [Return r]
+         noalias_scan_opt(cg, r, cbody, shadowed, cand_masks, call_counts, addr_taken)
+      [Exit x]
+         noalias_scan_expr(cg, x, cbody, shadowed, cand_masks, call_counts, addr_taken)
+      [Lambda lam]
+         next_sh = extend_names(shadowed, lam.0)
+         noalias_scan_expr(cg, lam.1, cbody, next_sh, cand_masks, call_counts, addr_taken)
+      [Choice ch]
+         noalias_scan_expr(cg, ch.0, cbody, shadowed, cand_masks, call_counts, addr_taken)
+         ch.1 @ br =>
+            noalias_scan_list(cg, br.case_values, cbody, shadowed, cand_masks, call_counts, addr_taken)
+            noalias_scan_opt(cg, br.pred_fn, cbody, shadowed, cand_masks, call_counts, addr_taken)
+            sh1 = extend_names(shadowed, br.bind_vars)
+            noalias_scan_expr(cg, br.body, cbody, sh1, cand_masks, call_counts, addr_taken)
+      [Cycle cy]
+         noalias_scan_expr(cg, cy.0, cbody, shadowed, cand_masks, call_counts, addr_taken)
+         noalias_scan_expr(cg, cy.1, cbody, shadowed, cand_masks, call_counts, addr_taken)
+         noalias_scan_opt(cg, cy.2, cbody, shadowed, cand_masks, call_counts, addr_taken)
+      [Spawn sp]
+         sp.fn_name != ""
+            |
+               fi = lookup_fn_body_index(cg, sp.fn_name)
+               fi !< 0
+                  |
+                     addr_taken(fi) = 1 !| _
+                     cand_masks(fi) = 0 !| _
+      [Call c]
+         noalias_scan_opt(cg, c.1, cbody, shadowed, cand_masks, call_counts, addr_taken)
+         noalias_scan_list(cg, c.2, cbody, shadowed, cand_masks, call_counts, addr_taken)
+         !<>(c.1) && c.0 != "" && !names_contain(shadowed, c.0)
+            |
+               fi = lookup_fn_body_index(cg, c.0)
+               fi !< 0
+                  |
+                     call_counts(fi) = (call_counts(fi).expect("missing cc") + 1) !| _
+                     cm' = cand_masks(fi).expect("missing cm")
+                     cm' != 0
+                        |
+                           ent = types::fneff.entries(fi).expect("missing entries")
+                           np = ?ent.params
+                           ?c.2 != np
+                              |
+                                 cand_masks(fi) = 0 !| _
+                              |
+                                 ptis0 = ent.fn_ti [Fn f] f.1 | ast::VInfos()
+                                 ptis = ?ptis0 == np
+                                    | ptis0
+                                    | fn_signature_param_tis(types::g.pstmts, ent.name)
+                                 akinds = ast::Ints()
+                                 anames = ast::Names()
+                                 np @ k =>
+                                    ak = c.2(k).expect("missing args")
+                                    non_ptr = k < ?ptis &&
+                                      is_non_ptr_param_ti(cg, ptis(k).expect("missing ptis"))
+                                    non_ptr
+                                       |
+                                          akinds += 0
+                                          anames += ""
+                                       |
+                                          is_rec_lit = ak.kind [Record]
+                                          is_rec_lit
+                                             |
+                                                akinds += 1
+                                                anames += ""
+                                             |
+                                                is_fresh_local_rec_arg(cg, ak, cbody, shadowed)
+                                                   |
+                                                      vname = ak.kind [Var v] v.0 | ""
+                                                      akinds += 2
+                                                      anames += vname
+                                                   |
+                                                      akinds += 3
+                                                      anames += ""
+                                 np @ i =>
+                                    i < 62 && ((cm' .&. (1 .<. i)) != 0)
+                                       |
+                                          ki = akinds(i).expect("missing akinds")
+                                          vi = anames(i).expect("missing anames")
+                                          ai = c.2(i).expect("missing args")
+                                          ok_i' = <+>
+                                          np @ j =>
+                                             j != i && ok_i'
+                                                |
+                                                   kj = akinds(j).expect("missing akinds")
+                                                   kj != 0
+                                                      |
+                                                         vj = anames(j).expect("missing anames")
+                                                         aj = c.2(j).expect("missing args")
+                                                         !noalias_args_disjoint(ki, vi, ai, kj, vj, aj)
+                                                            | ok_i' = <->
+                                          !ok_i'
+                                             | cm' = (cm' .&. .!. (1 .<. i))
+                                 cand_masks(fi) = cm' !| _
+
+compute_disjoint_param_noalias: types::Cg, tast::TypedStmts => ()
+compute_disjoint_param_noalias = cg, prog =>
+   nf = ?types::fneff.entries
+   nf == 0 | --|
+   saved_mod = cg.current_module
+   saved_body = types::g.current_fn_body
+   saved_params = types::g.current_fn_params
+   cand_masks = ast::Ints()
+   call_counts = ast::Ints()
+   addr_taken = ast::Ints()
+   nf @ fi =>
+      ent = types::fneff.entries(fi).expect("missing entries")
+      s = types::fneff.summaries(fi).expect("missing summaries")
+      fname = ent.name
+      cg.current_module = types::decl_module(fname, 0)
+      is_exp = <>(find_export_symbol(types::g.pexports, fname))
+      is_dyn = is_module_dynamic(cg, fname) || cg.opts.is_shared
+      is_pub_mod = cg.opts.is_module && !types::has_dollar(fname) &&
+        !types::name_is_private(fname) && types::name_is_in_current_module(cg, fname)
+      elig = !is_exp && !is_dyn && !is_pub_mod && fname != "main" &&
+        !s.may_arena_effect && !s.may_read_global && !s.may_write_global &&
+        s.nparams > 1
+      mask' = 0
+      ptr_cnt' = 0
+      elig
+         |
+            ptis0 = ent.fn_ti [Fn f] f.1 | ast::VInfos()
+            ptis = ?ptis0 == s.nparams
+               | ptis0
+               | fn_signature_param_tis(types::g.pstmts, fname)
+            ?ptis == s.nparams
+               |
+                  s.nparams @ j =>
+                     pti_j = ptis(j).expect("missing ptis")
+                     !is_non_ptr_param_ti(cg, pti_j)
+                        | ptr_cnt' = ptr_cnt' + 1
+                     j < 62 && is_plain_data_record_ti(cg, pti_j, 0)
+                        | mask' = (mask' .|. (1 .<. j))
+      cand_masks += (ptr_cnt' !< 2 | mask' | 0)
+      call_counts += 0
+      addr_taken += 0
+   prog @ st =>
+      st
+         [Expr te]
+            te.kind
+               [Assign a]
+                  a.5.kind
+                     [Lambda lam]
+                        fi = lookup_fn_body_index(cg, a.0)
+                        cg.current_module = types::decl_module(a.0, 0)
+                        eff_ps = fi !< 0
+                           | types::fneff.entries(fi).expect("missing entries").params
+                           | lam.0
+                        types::g.current_fn_body = <+ lam.1 +>
+                        types::g.current_fn_params = eff_ps
+                        noalias_scan_expr(cg, lam.1, <+ lam.1 +>, eff_ps, cand_masks, call_counts, addr_taken)
+                     |
+                        cg.current_module = ""
+                        types::g.current_fn_body = <-->
+                        types::g.current_fn_params = ast::Names()
+                        noalias_scan_expr(cg, te, <--> , ast::Names(), cand_masks, call_counts, addr_taken)
+               |
+                  cg.current_module = ""
+                  types::g.current_fn_body = <-->
+                  types::g.current_fn_params = ast::Names()
+                  noalias_scan_expr(cg, te, <--> , ast::Names(), cand_masks, call_counts, addr_taken)
+         [Binding b]
+            cg.current_module = types::decl_module(b.0, 0)
+            b.2.kind
+               [Lambda lam]
+                  fi = lookup_fn_body_index(cg, b.0)
+                  eff_ps = fi !< 0
+                     | types::fneff.entries(fi).expect("missing entries").params
+                     | lam.0
+                  types::g.current_fn_body = <+ lam.1 +>
+                  types::g.current_fn_params = eff_ps
+                  noalias_scan_expr(cg, lam.1, <+ lam.1 +>, eff_ps, cand_masks, call_counts, addr_taken)
+               |
+                  types::g.current_fn_body = <-->
+                  types::g.current_fn_params = ast::Names()
+                  noalias_scan_expr(cg, b.2, <--> , ast::Names(), cand_masks, call_counts, addr_taken)
+         [GlobalBinding gb]
+            cg.current_module = types::decl_module(gb.0, 0)
+            gb.2.kind
+               [Lambda lam]
+                  fi = lookup_fn_body_index(cg, gb.0)
+                  eff_ps = fi !< 0
+                     | types::fneff.entries(fi).expect("missing entries").params
+                     | lam.0
+                  types::g.current_fn_body = <+ lam.1 +>
+                  types::g.current_fn_params = eff_ps
+                  noalias_scan_expr(cg, lam.1, <+ lam.1 +>, eff_ps, cand_masks, call_counts, addr_taken)
+               |
+                  types::g.current_fn_body = <-->
+                  types::g.current_fn_params = ast::Names()
+                  noalias_scan_expr(cg, gb.2, <--> , ast::Names(), cand_masks, call_counts, addr_taken)
+         | _
+   nf @ fi =>
+      cm = cand_masks(fi).expect("missing cm")
+      cc = call_counts(fi).expect("missing cc")
+      at = addr_taken(fi).expect("missing at")
+      (cm != 0 && cc > 0 && at == 0)
+         |
+            item = types::fneff.summaries(fi).expect("missing summaries")
+            types::fneff.summaries(fi) = item(param_noalias_mask = cm) !| _
+   types::g.current_fn_body = saved_body
+   types::g.current_fn_params = saved_params
    cg.current_module = saved_mod
 
 // Runs the whole-TU least-fixed-point solver over all functions with bodies in `prog`.
@@ -8041,7 +8504,9 @@ run_typed_fn_summaries = cg, prog =>
          0,
          0,
          0,
-         all_bits
+         all_bits,
+         all_bits,
+         0
       )
    types::fneff.ready = <+>
    // Monotone fixed-point iteration (converges in <= 8 passes on recursive SCCs;
@@ -8070,7 +8535,9 @@ run_typed_fn_summaries = cg, prog =>
             old_s.param_escapes_mask .|. next_s.param_escapes_mask,
             old_s.param_ret_alias_mask .|. next_s.param_ret_alias_mask,
             old_s.param_retained_mask .|. next_s.param_retained_mask,
-            old_s.param_str_header_mask .&. next_s.param_str_header_mask
+            old_s.param_str_header_mask .&. next_s.param_str_header_mask,
+            old_s.param_rec_non_esc_mask .&. next_s.param_rec_non_esc_mask,
+            0
          )
          same = (joined.may_arena_effect == old_s.may_arena_effect) &&
            (joined.may_read_global == old_s.may_read_global) &&
@@ -8082,7 +8549,8 @@ run_typed_fn_summaries = cg, prog =>
            (joined.param_escapes_mask == old_s.param_escapes_mask) &&
            (joined.param_ret_alias_mask == old_s.param_ret_alias_mask) &&
            (joined.param_retained_mask == old_s.param_retained_mask) &&
-           (joined.param_str_header_mask == old_s.param_str_header_mask)
+           (joined.param_str_header_mask == old_s.param_str_header_mask) &&
+           (joined.param_rec_non_esc_mask == old_s.param_rec_non_esc_mask)
          !same
             |
                types::fneff.summaries(fi) = joined !| _
@@ -8091,11 +8559,13 @@ run_typed_fn_summaries = cg, prog =>
          |
             stable' = <+>
             -->
-   // Incomplete proofs cannot authorize a stack descriptor.
+   // Incomplete proofs cannot authorize stack descriptors or disjoint noalias params.
    !stable'
       |
          types::fneff.summaries @ item, i =>
-            types::fneff.summaries(i) = item(param_str_header_mask = 0) !| _
+            types::fneff.summaries(i) = item(param_str_header_mask = 0, param_rec_non_esc_mask = 0) !| _
+      |
+         compute_disjoint_param_noalias(cg, prog)
    cg.current_module = saved_mod
 
 count_builder_inits: String, tast::TypedExpr => Int
@@ -8398,7 +8868,7 @@ codegen_typed_eval_assign = cg, name, mut, cmp, glob, len, val, ti, new_local =>
                         | (enclosing + "$" + name + "." + str::from_int(?cg.fninfos))
                         | top_name
                      can_stack_loc_clo = is_fresh && !mut && !is_glob && cg.in_fn &&
-                       closure_var_non_escaping(cg, name)
+                       cg.in_restore_scope == 0 && closure_var_non_escaping(cg, name)
                      saved_clo_next = types::g.stack_closure_next
                      types::g.stack_closure_next = can_stack_loc_clo
                      compiled_clo = codegen_typed_compile_fn(cg, fn_sym, lam.0, lam.1, fn_ti, name)
@@ -8447,13 +8917,18 @@ codegen_typed_eval_assign = cg, name, mut, cmp, glob, len, val, ti, new_local =>
                val_is_niche_rec = val_niche.0 && (val_niche.2 [Record]) &&
                  (val.kind [RamConstruct, Choice, Call]) &&
                  !(val.kind [Call c] types::fn_uses_c_ret_abi(cg, c.0) | <->)
-               val_is_plain_rec = (val.kind [Record, Call, Choice]) &&
+               val_is_plain_rec = (val.kind [Record, Call, Choice, Bin, Unary]) &&
                  !(val.kind [Call c] types::fn_uses_c_ret_abi(cg, c.0) | <->) &&
                  types::is_record_vt(val_vt_pre) && !types::is_slice_vt(val_vt_pre)
-               can_stack_rec = is_fresh && !mut && !is_glob && cg.in_fn &&
-                 cg.in_restore_scope == 0 && no_fn_restore &&
+               can_stack_rec_imm = is_fresh && !mut &&
                  (val_is_plain_rec || val_is_niche_rec) &&
                  rec_var_non_escaping(cg, name)
+               can_stack_rec_mut = mut && val_is_plain_rec &&
+                 (val.kind [Record, Bin, Call]) &&
+                 rec_var_mut_non_escaping(cg, name)
+               can_stack_rec = !is_glob && cg.in_fn &&
+                 cg.in_restore_scope == 0 &&
+                 (can_stack_rec_imm || can_stack_rec_mut)
                b_info = (is_fresh && !mut && !is_glob && cg.in_fn &&
                  ?cg.cycle_breaks == 0 && cg.in_restore_scope == 0 &&
                  (val.kind [BuilderNew]))
@@ -8529,7 +9004,7 @@ codegen_typed_eval_assign = cg, name, mut, cmp, glob, len, val, ti, new_local =>
                                             | coerce_int_ext(cg, raw_store_val, llvm_ty,
                                               types::is_unsigned_vt(ev.1))
                                             | raw_store_val
-                                       !is_loc && is_fresh &&
+                                       !is_loc && (is_fresh || !mut) &&
                                          (types::is_int_vt(vt) || types::is_float_vt(vt) || types::is_flag_vt(vt)) &&
                                          (LLVMIsConstant(store_val) != 0) &&
                                          (LLVMTypeOf(store_val) == llvm_ty) &&
@@ -8770,6 +9245,7 @@ codegen_typed_eval_condition_cycle = cg, iterable, body_fn, esc_opt, ti =>
    cval = types::codegen_cond_value_with_ti(cg, cv.0, cv.1, iterable.ti)
    LLVMBuildCondBr(cg.builder, cval, body, done)
    LLVMPositionBuilderAtEnd(cg.builder, body)
+   cg.exited = <->
    types::emit_cov_edge(cg)
    main::codegen_typed_eval(cg, body_fn)
    branch_to(cg, latch)
@@ -8783,6 +9259,7 @@ codegen_typed_eval_condition_cycle = cg, iterable, body_fn, esc_opt, ti =>
       | eb =>
          branch_to(cg, eb.1)
          LLVMPositionBuilderAtEnd(cg.builder, eb.0)
+         cg.exited = <->
          esc_e = esc_opt.expect("missing esc opt")
          saved_esc_vars = ?cg.vars
          u_some = codegen_typed_cycle_escape_construct(cg, <+>,
@@ -8791,11 +9268,13 @@ codegen_typed_eval_condition_cycle = cg, iterable, body_fn, esc_opt, ti =>
          LLVMBuildStore(cg.builder, u_some, eb.2)
          branch_to(cg, eb.1)
          LLVMPositionBuilderAtEnd(cg.builder, eb.1)
+         cg.exited = <->
          res_val = LLVMBuildLoad2(cg.builder, res_lt, eb.2,
            "escape.res")
          (res_val, b_vt)
       |
          LLVMPositionBuilderAtEnd(cg.builder, done)
+         cg.exited = <->
          (LLVMConstInt(LLVMInt64Type!, 0, 0), ast::ValueType(Unit))
 
 codegen_typed_eval_cycle: types::Cg, tast::TypedExpr, tast::TypedExpr,
@@ -8980,6 +9459,7 @@ codegen_typed_eval_indexed_cycle = cg, iterable, bfn, esc_opt, is_rune, ti =>
    LLVMPositionBuilderAtEnd(cg.builder, exit_nat)
    branch_to(cg, done)
    LLVMPositionBuilderAtEnd(cg.builder, body)
+   cg.exited = <->
    types::emit_cov_edge(cg)
    rel_i = LLVMBuildSub(cg.builder, curr_i, start_val, "loop.rel.i")
    r_dec_opt = iter_mode == 5
@@ -9077,10 +9557,12 @@ codegen_typed_eval_indexed_cycle = cg, iterable, bfn, esc_opt, is_rune, ti =>
    cg.cycle_breaks = cycle_trunc(cg.cycle_breaks, nb - 1)
    cg.cycle_conts = cycle_trunc(cg.cycle_conts, nb - 1)
    LLVMPositionBuilderAtEnd(cg.builder, done)
+   cg.exited = <->
    result = esc_blocks
       | eb =>
          branch_to(cg, eb.1)
          LLVMPositionBuilderAtEnd(cg.builder, eb.0)
+         cg.exited = <->
          esc_te = esc_opt.expect("missing esc opt")
          esc_ranges = types::vra_enter_cycle(params)
          u_some = codegen_typed_cycle_escape_construct(cg, <+>,
@@ -9089,6 +9571,7 @@ codegen_typed_eval_indexed_cycle = cg, iterable, bfn, esc_opt, is_rune, ti =>
          LLVMBuildStore(cg.builder, u_some, eb.2)
          branch_to(cg, eb.1)
          LLVMPositionBuilderAtEnd(cg.builder, eb.1)
+         cg.exited = <->
          res_val = LLVMBuildLoad2(cg.builder, res_lt, eb.2,
            "escape.res")
          (res_val, b_vt)
@@ -9178,6 +9661,7 @@ codegen_typed_eval_map_cycle = cg, iterable, body_fn, esc_opt, ti =>
    LLVMBuildCondBr(cg.builder, is_live, live_bb, latch)
 
    LLVMPositionBuilderAtEnd(cg.builder, live_bb)
+   cg.exited = <->
    val_is_ptr = types::is_ptrish_vt(val_vt)
    val_slot = types::gep1(cg, i64t, vals, curr_i, "m.it.v.slot")
    val_raw = LLVMBuildLoad2(cg.builder, val_is_ptr | i8p | i64t,
@@ -9224,10 +9708,12 @@ codegen_typed_eval_map_cycle = cg, iterable, body_fn, esc_opt, ti =>
    cg.cycle_breaks = cycle_trunc(cg.cycle_breaks, nb - 1)
    cg.cycle_conts = cycle_trunc(cg.cycle_conts, nb - 1)
    LLVMPositionBuilderAtEnd(cg.builder, done)
+   cg.exited = <->
    result = esc_blocks
       | eb =>
          branch_to(cg, eb.1)
          LLVMPositionBuilderAtEnd(cg.builder, eb.0)
+         cg.exited = <->
          esc_te = esc_opt.expect("missing esc opt")
          esc_ranges = types::vra_enter_cycle(params)
          u_some = codegen_typed_cycle_escape_construct(cg, <+>,
@@ -9236,6 +9722,7 @@ codegen_typed_eval_map_cycle = cg, iterable, body_fn, esc_opt, ti =>
          LLVMBuildStore(cg.builder, u_some, eb.2)
          branch_to(cg, eb.1)
          LLVMPositionBuilderAtEnd(cg.builder, eb.1)
+         cg.exited = <->
          res_val = LLVMBuildLoad2(cg.builder, res_lt, eb.2,
            "escape.res")
          (res_val, b_vt)
@@ -9421,7 +9908,7 @@ codegen_typed_compile_fn = cg, name, params, body, ti, orig_name =>
    saved_fast_freeze_b = types::g.fast_freeze_builders
    types::g.fast_freeze_builders = ast::Names()
    saved_aliases_n = ?cg.fn_alias_names
-   want_stack_clo = types::g.stack_closure_next && cg.in_restore_scope == 0
+   want_stack_clo = types::g.stack_closure_next
    types::g.stack_closure_next = <->
    saved_stack_alloc = types::g.stack_alloc_next
    types::g.stack_alloc_next = <->
@@ -9554,6 +10041,14 @@ codegen_typed_compile_fn = cg, name, params, body, ti, orig_name =>
               pr.state == 1 | types::vra.locals += types::VraLocal(pname, pr)
 
    fn_sum_opt = lookup_fn_effect_summary(cg, name)
+   LLVMGetLinkage(fn) == 8 && !is_cap && !cg.opts.no_typed_opt
+      |
+         fn_sum_opt | s =>
+            s.param_noalias_mask != 0
+               |
+                  nparams @ j =>
+                     j < 62 && ((s.param_noalias_mask .&. (1 .<. j)) != 0)
+                        | runtime::mark_param_noalias(cg, fn, j)
    has_res_fn = fn_sum_opt
       | s => s.may_arena_effect || (s.param_invoked_mask != 0)
       | fn_body_has_arena_restore(cg, body)
@@ -9656,7 +10151,7 @@ codegen_typed_compile_fn = cg, name, params, body, ti, orig_name =>
               LLVMConstInt(LLVMInt64Type!, nc * 8, 0), "env.alloc")
          lambda_store_caps_at(cg, caps, cap_vals, est, ep2, 0, nc)
          envp' = ep2
-         lambda_env_add(name, est, nc, cap_vts)
+         lambda_env_add(name, est, nc, cap_vts, caps)
 
    fptr = LLVMBuildBitCast(cg.builder, fn, i8p, "fn.ptr")
    clo = is_cap
@@ -9751,7 +10246,59 @@ declare_external_var = cg, name, ti =>
                   codegen_typed_eval_assign(cg, name, is_mut, <->, is_glob, <->, val, ti, <->)
                   cg.current_module = saved_mod
 
+// Pre-declares LLVM global slots for top-level non-lambda bindings before statement
+// emission so functions compiled earlier (or lazily via calls) can reference module
+// constants/maps/globals declared later in the file.
+   predeclare_typed_global_one: types::Cg, String, ast::TypeInfo, tast::TypedExpr => ()
+   predeclare_typed_global_one = cg, name, ti, val =>
+      (name == "" || name == "_") | --|
+      (val.kind [Lambda]) | --|
+      is_fwd = val.kind [Var v] (v.0 == "<fwd>") | <->
+      is_fwd | --|
+      (cg.opts.is_module && !types::name_is_in_current_module(cg, name) &&
+        !types::is_external_module_name(cg, name)) | --|
+      <>(types::var_slot(cg, name)) | --|
+      eff_ti = ti
+         [Prim p]
+            p [Unknown, Unit] val.ti | ti
+         | ti
+      bf_opt = types::ti_get_bitfield(cg, eff_ti)
+      vt0 = types::vt_from_ti_cg(cg, eff_ti)
+      vt = bf_opt | b => b.backing_type | vt0
+      (vt [Unknown, Unit, Type]) | --|
+      is_sp = val.kind [Spawn]
+      i8p = LLVMPointerType(LLVMInt8Type!, 0)
+      llvm_ty = is_sp | i8p | types::llvm_abi_type_of_ti(cg, eff_ti)
+      slot = types::codegen_get_global(cg, name, llvm_ty)
+      global_ram = vt [Ram]
+      dt0 = eff_ti [TypeVar tv] tv | (global_ram | types::ensure_ti_dtype(cg, eff_ti) | "")
+      dt' = dt0
+      (eff_ti [Array])
+         |
+            anon_dt = "#arr_" + name
+            !types::has_type_name(cg, anon_dt) | runtime::add_type(cg, anon_dt, eff_ti)
+            dt' = anon_dt
+      rec_m = runtime::record_meta_from_ti(cg, eff_ti)
+      rec_m0_opt = rec_m | m => <+ m.0 +> | <-->
+      rec_m1 = rec_m | m => m.1 | ast::Names()
+      cg.vars += types::CgVar(name, vt, is_sp, dt', rec_m0_opt, rec_m1,
+        <+ slot +>, <->, <->, types::field_vts(cg, eff_ti), <-->)
+
 #public
+predeclare_typed_globals: types::Cg, tast::TypedStmts => ()
+predeclare_typed_globals = cg, stmts =>
+   stmts @ st =>
+      st
+         [Binding b]
+            predeclare_typed_global_one(cg, b.0, b.1, b.2)
+         [GlobalBinding b]
+            predeclare_typed_global_one(cg, b.0, b.1, b.2)
+         [Expr e]
+            e.kind
+               [Assign a]
+                  !a.2 && !a.4 && !a.6
+                     | predeclare_typed_global_one(cg, a.0, e.ti, a.5)
+
 codegen_typed_emit_stmt: types::Cg, tast::TypedStmt => ()
 codegen_typed_emit_stmt = cg, stmt =>
    stmt

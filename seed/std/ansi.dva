@@ -1,0 +1,717 @@
+// Standard ANSI Terminal Styling & Control Module (std/ansi.dva)
+//
+// Inline SGR text styling (16-color, 256-color, 24-bit TrueColor, std/color &
+// std/color/palette integration), lightweight cursor/line control sequences,
+// OSC 8 terminal hyperlinks, ANSI-preserving Unicode wrapping, URL linkification,
+// TTY/NO_COLOR/COLORTERM capability detection, and ANSI stripping.
+
+#use color
+#use os
+#use str
+#use unicode
+#use utf
+
+#public
+   #type Ansi16 <
+      Black, Red, Green, Yellow, Blue, Magenta, Cyan, White,
+      BrightBlack, BrightRed, BrightGreen, BrightYellow,
+      BrightBlue, BrightMagenta, BrightCyan, BrightWhite
+   >
+
+   #type Rgb8 (r: Int, g: Int, b: Int)
+
+   #type ColorLevel < None, Basic16, Ansi256, TrueColor >
+
+   #type TermColor <
+      Default,
+      Basic(Ansi16),
+      Indexed(Int),
+      Rgb(Rgb8)
+   >
+
+   ansi256: Int => TermColor
+   ansi256 = code => TermColor(Indexed, %clamp(code, 0, 255))
+
+   #type Style (
+      fg: TermColor,
+      bg: TermColor,
+      bold: <>,
+      dim: <>,
+      italic: <>,
+      underline: <>,
+      reverse: <>,
+      strike: <>
+   )
+
+   // --- Color Conversions ----------------------------------------------------
+
+   // Converts Ansi16, Ansi256, packed 24-bit Int (0xRRGGBB / palette), or
+   // std/color::Color into a TermColor at compile time.
+   to_term_color: #param C: Type, C => TermColor
+   to_term_color = c =>
+      C
+         [TermColor] c
+         [Ansi16] TermColor(Basic, c)
+         [Int] TermColor(Rgb, Rgb8(color::red24(c), color::green24(c), color::blue24(c)))
+         |
+            r = %clamp(Int(c.r * 255.0 + 0.5), 0, 255)
+            g = %clamp(Int(c.g * 255.0 + 0.5), 0, 255)
+            b = %clamp(Int(c.b * 255.0 + 0.5), 0, 255)
+            TermColor(Rgb, Rgb8(r, g, b))
+
+   // Downsamples 24-bit RGB to the nearest xterm 256-color index (16..255).
+   rgb_to_256: Int, Int, Int => Int
+   rgb_to_256 = r, g, b =>
+      // Grayscale ramp when channels are close
+      (r == g && g == b)
+         |
+            r < 8 | --| 16
+            r > 248 | --| 231
+            --| 232 + ((r - 8) * 24) / 247
+      rc = (r * 5 + 127) / 255
+      gc = (g * 5 + 127) / 255
+      bc = (b * 5 + 127) / 255
+      16 + 36 * rc + 6 * gc + bc
+
+   // Downsamples 24-bit RGB to the nearest standard 16-color Ansi16 value.
+   rgb_to_16: Int, Int, Int => Ansi16
+   rgb_to_16 = r, g, b =>
+      max_c = %max(r, %max(g, b))
+      min_c = %min(r, %min(g, b))
+      bright = max_c > 160
+      thresh = bright | 128 | 64
+      hr = r !< thresh
+      hg = g !< thresh
+      hb = b !< thresh
+      (max_c - min_c < 30 && max_c < 90)
+         | --| (max_c < 45 | Ansi16(Black) | Ansi16(BrightBlack))
+      bits = (hr | 1 | 0) + (hg | 2 | 0) + (hb | 4 | 0)
+      bright
+         |
+            bits
+               [0] Ansi16(BrightBlack)
+               [1] Ansi16(BrightRed)
+               [2] Ansi16(BrightGreen)
+               [3] Ansi16(BrightYellow)
+               [4] Ansi16(BrightBlue)
+               [5] Ansi16(BrightMagenta)
+               [6] Ansi16(BrightCyan)
+               | Ansi16(BrightWhite)
+         |
+            bits
+               [0] Ansi16(Black)
+               [1] Ansi16(Red)
+               [2] Ansi16(Green)
+               [3] Ansi16(Yellow)
+               [4] Ansi16(Blue)
+               [5] Ansi16(Magenta)
+               [6] Ansi16(Cyan)
+               | Ansi16(White)
+
+   // --- Capability / TTY Detection -------------------------------------------
+
+   // Detects terminal color capability for fd, honoring NO_COLOR, FORCE_COLOR,
+   // os::isatty(fd), COLORTERM, and TERM.
+   detect_level: Int => ColorLevel
+   detect_level = fd =>
+      os::env("NO_COLOR")
+         | v =>
+            ?v > 0 | --| ColorLevel(None)
+      os::env("FORCE_COLOR")
+         | v =>
+            t = str::trim(v)
+            t ["0"] --| ColorLevel(None)
+            ["1"] --| ColorLevel(Basic16)
+            ["2"] --| ColorLevel(Ansi256)
+            ["3"] --| ColorLevel(TrueColor)
+            ?t > 0 | --| ColorLevel(TrueColor)
+      !os::isatty(fd) | --| ColorLevel(None)
+      ct = str::lower(os::env_or("COLORTERM", ""))
+      (str::contains(ct, "truecolor") || str::contains(ct, "24bit"))
+         | --| ColorLevel(TrueColor)
+      tm = str::lower(os::env_or("TERM", ""))
+      (tm == "" || tm == "dumb") | --| ColorLevel(None)
+      str::contains(tm, "256color") | --| ColorLevel(Ansi256)
+      ColorLevel(Basic16)
+
+   // --- Style Constructors & Builders ----------------------------------------
+
+   style: () => Style
+   style = !=>
+      Style(TermColor(Default), TermColor(Default), <->, <->, <->, <->, <->, <->)
+
+   with_fg: #param C: Type, Style, C => Style
+   with_fg = st, c => st(fg = to_term_color(c))
+
+   with_bg: #param C: Type, Style, C => Style
+   with_bg = st, c => st(bg = to_term_color(c))
+
+   with_bold: Style => Style
+   with_bold = st => st(bold = <+>)
+
+   with_dim: Style => Style
+   with_dim = st => st(dim = <+>)
+
+   with_italic: Style => Style
+   with_italic = st => st(italic = <+>)
+
+   with_underline: Style => Style
+   with_underline = st => st(underline = <+>)
+
+   with_reverse: Style => Style
+   with_reverse = st => st(reverse = <+>)
+
+   with_strike: Style => Style
+   with_strike = st => st(strike = <+>)
+
+   // --- Rendering (Builder & String) -----------------------------------------
+
+   // Appends styled text into Builder b at the given ColorLevel (emits a single
+   // combined SGR sequence; plain text when level is None or style is empty).
+   paint_into_level: Builder, ColorLevel, Style, String => ()
+   paint_into_level = b, level, st, text =>
+      (level [None] || !style_has_any(st))
+         |
+            b += text
+            --|
+      b += 27
+      b += '[
+      first' = <+>
+      st.bold      | first' = append_sgr_code(b, first', "1")
+      st.dim       | first' = append_sgr_code(b, first', "2")
+      st.italic    | first' = append_sgr_code(b, first', "3")
+      st.underline | first' = append_sgr_code(b, first', "4")
+      st.reverse   | first' = append_sgr_code(b, first', "7")
+      st.strike    | first' = append_sgr_code(b, first', "9")
+      first' = append_color_sgr(b, first', level, st.fg, <->)
+      _f = append_color_sgr(b, first', level, st.bg, <+>)
+      b += 'm
+      b += text
+      b += 27
+      b += "[0m"
+
+   paint_into: Builder, Style, String => ()
+   paint_into = b, st, text =>
+      paint_into_level(b, ColorLevel(TrueColor), st, text)
+
+   paint_level: ColorLevel, Style, String => String
+   paint_level = level, st, text =>
+      b = {?text + 32}
+      paint_into_level(b, level, st, text)
+      +b
+
+   paint: Style, String => String
+   paint = st, text =>
+      paint_level(ColorLevel(TrueColor), st, text)
+
+   // --- Shorthand Pipe Helpers -----------------------------------------------
+
+   fg: #param C: Type, String, C => String
+   fg = text, c => paint(style! $> with_fg(c), text)
+
+   bg: #param C: Type, String, C => String
+   bg = text, c => paint(style! $> with_bg(c), text)
+
+   fg_level: #param C: Type, ColorLevel, String, C => String
+   fg_level = level, text, c => paint_level(level, style! $> with_fg(c), text)
+
+   bg_level: #param C: Type, ColorLevel, String, C => String
+   bg_level = level, text, c => paint_level(level, style! $> with_bg(c), text)
+
+   bold: String => String
+   bold = text => paint(style! $> with_bold, text)
+
+   dim: String => String
+   dim = text => paint(style! $> with_dim, text)
+
+   italic: String => String
+   italic = text => paint(style! $> with_italic, text)
+
+   underline: String => String
+   underline = text => paint(style! $> with_underline, text)
+
+   reverse: String => String
+   reverse = text => paint(style! $> with_reverse, text)
+
+   strike: String => String
+   strike = text => paint(style! $> with_strike, text)
+
+   // --- Cursor & Line Control Sequences --------------------------------------
+
+   reset: () => String
+   reset = !=> csi("0m")
+
+   clear_line: () => String
+   clear_line = !=> "\r${csi("2K")}"
+
+   clear_to_eol: () => String
+   clear_to_eol = !=> csi("K")
+
+   cursor_up: Int => String
+   cursor_up = n => n > 0 | csi("${str::from_int(n)}A") | ""
+
+   cursor_down: Int => String
+   cursor_down = n => n > 0 | csi("${str::from_int(n)}B") | ""
+
+   cursor_col: Int => String
+   cursor_col = n => csi("${str::from_int(%max(1, n))}G")
+
+   hide_cursor: () => String
+   hide_cursor = !=> csi("?25l")
+
+   show_cursor: () => String
+   show_cursor = !=> csi("?25h")
+
+   save_cursor: () => String
+   save_cursor = !=> csi("s")
+
+   restore_cursor: () => String
+   restore_cursor = !=> csi("u")
+
+   // --- OSC 8 Terminal Hyperlinks --------------------------------------------
+
+   // Emits an OSC 8 hyperlink: ESC]8;;<url>ESC\<text>ESC]8;;ESC\
+   link: String, String => String
+   link = url, text =>
+      b = {?url + ?text + 24}
+      append_link_open(b, url, "")
+      b += text
+      append_link_close(b)
+      +b
+
+   // Emits an OSC 8 hyperlink with an explicit id parameter for wrapped/multi-line links:
+   // ESC]8;id=<id>;<url>ESC\<text>ESC]8;;ESC\
+   link_id: String, String, String => String
+   link_id = id, url, text =>
+      b = {?id + ?url + ?text + 32}
+      append_link_open(b, url, id)
+      b += text
+      append_link_close(b)
+      +b
+
+   // Opening OSC 8 sequence for streaming builders (pass "" for id if none).
+   link_open: String, String => String
+   link_open = url, id =>
+      b = {?url + ?id + 16}
+      append_link_open(b, url, id)
+      +b
+
+   // Closing OSC 8 sequence (ESC]8;;ESC\) for streaming builders.
+   link_close: () => String
+   link_close = !=>
+      b = {8}
+      append_link_close(b)
+      +b
+
+   // --- ANSI Stripping & Visible Length --------------------------------------
+
+   // Strips ANSI CSI (ESC[...final) and OSC (ESC]...BEL/ST) escape sequences.
+   strip: String => String
+   strip = s =>
+      n = ?s
+      out = {n}
+      i' = 0
+      0.. @
+         i' !< n | -->
+         c = s(i')
+         (c == 27 && i' + 1 < n)
+            |
+               nxt = s(i' + 1)
+               nxt == '[
+                  |
+                     // CSI: skip until final byte in 0x40..0x7E
+                     i' = i' + 2
+                     0.. @
+                        i' !< n | -->
+                        b = s(i')
+                        i' = i' + 1
+                        b [0x40...0x7E] -->
+                     --^
+               nxt == ']
+                  |
+                     // OSC: skip until BEL (7) or ST (ESC \)
+                     i' = i' + 2
+                     0.. @
+                        i' !< n | -->
+                        b = s(i')
+                        b == 7
+                           |
+                              i' = i' + 1
+                              -->
+                        (b == 27 && i' + 1 < n && s(i' + 1) == '\\)
+                           |
+                              i' = i' + 2
+                              -->
+                        i' = i' + 1
+                     --^
+         out += c
+         i' = i' + 1
+      +out
+
+   // Returns the number of visible Unicode runes after stripping ANSI sequences.
+   visible_len: String => Int
+   visible_len = s =>
+      plain = strip(s)
+      cnt' = 0
+      plain @@ _r =>
+         cnt' = cnt' + 1
+      cnt'
+
+   // --- ANSI-Preserving Wrapping & URL Linkification -------------------------
+
+   // Wraps a single ANSI-styled line to fit within `max_w` display columns
+   // (using Unicode display width), preserving active SGR styles and OSC 8
+   // hyperlinks across wrapped continuation lines.
+   wrap_ansi_line: String, Int => String{}
+   wrap_ansi_line = line, max_w =>
+      out = String{}()
+      w_lim = %max(1, max_w)
+      n = ?line
+      n == 0
+         |
+            out += ""
+            --| out
+      cur' = {w_lim + 32}
+      col' = 0
+      cur_sgr' = ++""
+      cur_link' = ++""
+      cur_link_params' = ++""
+      i' = 0
+      0.. @
+         i' !< n | -->
+         b = line(i')
+         (b == 27 && i' + 1 < n)
+            |
+               nxt = line(i' + 1)
+               nxt == '[
+                  |
+                     j' = i' + 2
+                     0.. @
+                        j' !< n | -->
+                        cb = line(j')
+                        j' = j' + 1
+                        cb [0x40...0x7E] -->
+                     seq = line(i'..j')
+                     cur' += seq
+                     (j' > i' + 2 && line(j' - 1) == 'm)
+                        | cur_sgr' = ++apply_sgr_params(cur_sgr', line((i' + 2)..(j' - 1)))
+                     i' = j'
+                     --^
+               nxt == ']
+                  |
+                     j' = i' + 2
+                     end_payload' = i' + 2
+                     0.. @
+                        j' !< n | -->
+                        ob = line(j')
+                        ob == 7
+                           |
+                              end_payload' = j'
+                              j' = j' + 1
+                              -->
+                        (ob == 27 && j' + 1 < n && line(j' + 1) == '\\)
+                           |
+                              end_payload' = j'
+                              j' = j' + 2
+                              -->
+                        j' = j' + 1
+                        end_payload' = j'
+                     osc = line((i' + 2)..end_payload')
+                     parse_osc8(osc)
+                        | (params, url) =>
+                           ?url > 0
+                              |
+                                 cur_link' = ++url
+                                 cur_link_params' = ++params
+                                 append_osc8_raw(cur', params, url)
+                              |
+                                 cur_link' = ++""
+                                 cur_link_params' = ++""
+                                 append_link_close(cur')
+                     i' = j'
+                     --^
+         b == '\r
+            |
+               i' = i' + 1
+               --^
+         b == '\t
+            |
+               spaces = 4 - (col' % 4)
+               0..spaces @ _k =>
+                  col' !< w_lim
+                     |
+                        ?cur_link' > 0 | append_link_close(cur')
+                        ?cur_sgr' > 0 | cur' += "\e[0m"
+                        out += +cur'
+                        cur' = {w_lim + 32}
+                        ?cur_sgr' > 0 | cur' += "\e[${cur_sgr'}m"
+                        ?cur_link' > 0 | append_osc8_raw(cur', cur_link_params', cur_link')
+                        col' = 0
+                  cur' += " "
+                  col' = col' + 1
+               i' = i' + 1
+               --^
+         dec = utf::decode_str_at(line, i')
+         step = dec.1 > 0 | dec.1 | 1
+         end_i = %min(n, i' + step)
+         rw = unicode::display_width(dec.0)
+         (rw > 0 && col' > 0 && col' + rw > w_lim)
+            |
+               ?cur_link' > 0 | append_link_close(cur')
+               ?cur_sgr' > 0 | cur' += "\e[0m"
+               out += +cur'
+               cur' = {w_lim + 32}
+               ?cur_sgr' > 0 | cur' += "\e[${cur_sgr'}m"
+               ?cur_link' > 0 | append_osc8_raw(cur', cur_link_params', cur_link')
+               col' = 0
+         cur' += line(i'..end_i)
+         col' = col' + rw
+         i' = end_i
+      ?cur_link' > 0 | append_link_close(cur')
+      ?cur_sgr' > 0 | cur' += "\e[0m"
+      out += +cur'
+      out
+
+   // Wraps multi-line ANSI text (splitting on '\n' and normalizing '\r\n') to
+   // `max_w` display columns.
+   wrap_ansi_text: String, Int => String{}
+   wrap_ansi_text = text, max_w =>
+      out = String{}()
+      norm = str::replace(text, "\r\n", "\n")
+      lines = str::split(norm, "\n")
+      lines @ ln =>
+         wrapped = wrap_ansi_line(ln, max_w)
+         wrapped @ wln =>
+            out += wln
+      out
+
+   // Scans plain or ANSI-styled text and wraps bare `http://` / `https://` URLs
+   // in underlined OSC 8 hyperlinks, skipping existing CSI/OSC sequences and
+   // trimming trailing sentence punctuation.
+   linkify_urls: String => String
+   linkify_urls = text =>
+      (!str::contains(text, "http://") && !str::contains(text, "https://")) | --| text
+      n = ?text
+      out = {n + 64}
+      i' = 0
+      in_osc8' = <->
+      0.. @
+         i' !< n | -->
+         b = text(i')
+         (b == 27 && i' + 1 < n)
+            |
+               nxt = text(i' + 1)
+               nxt == '[
+                  |
+                     j' = i' + 2
+                     0.. @
+                        j' !< n | -->
+                        cb = text(j')
+                        j' = j' + 1
+                        cb [0x40...0x7E] -->
+                     out += text(i'..j')
+                     i' = j'
+                     --^
+               nxt == ']
+                  |
+                     j' = i' + 2
+                     end_p' = i' + 2
+                     0.. @
+                        j' !< n | -->
+                        ob = text(j')
+                        ob == 7
+                           |
+                              end_p' = j'
+                              j' = j' + 1
+                              -->
+                        (ob == 27 && j' + 1 < n && text(j' + 1) == '\\)
+                           |
+                              end_p' = j'
+                              j' = j' + 2
+                              -->
+                        j' = j' + 1
+                        end_p' = j'
+                     parse_osc8(text((i' + 2)..end_p')) | (_p, u) => in_osc8' = ?u > 0
+                     out += text(i'..j')
+                     i' = j'
+                     --^
+         (!in_osc8' && b == 'h &&
+            (str::starts_with(text(i'..), "https://") ||
+               str::starts_with(text(i'..), "http://")))
+            |
+               j' = i'
+               0.. @
+                  j' !< n | -->
+                  c = text(j')
+                  (c !> 32 || c == 127 || c ['", '', '<, '>]) | -->
+                  j' = j' + 1
+               // Trim trailing sentence punctuation not belonging to URL
+               end_u' = j'
+               0.. @
+                  end_u' !> i' | -->
+                  tc = text(end_u' - 1)
+                  !(tc ['., ',, ';, '), ']]) | -->
+                  end_u' = end_u' - 1
+               u_str = text(i'..end_u')
+               ?u_str > 8
+                  |
+                     out += link_open(u_str, "")
+                     out += "\e[4m${u_str}\e[24m"
+                     out += link_close!
+                     i' = end_u'
+                     --^
+         out += b
+         i' = i' + 1
+      +out
+
+#private
+
+   csi: String => String
+   csi = body =>
+      b = {?body + 4}
+      b += 27
+      b += '[
+      b += body
+      +b
+
+   append_osc_clean: Builder, String => ()
+   append_osc_clean = b, s =>
+      s @ c =>
+         (c !< 32 && c != 127) | b += c
+
+   sanitize_osc: String => String
+   sanitize_osc = s =>
+      b = {?s}
+      append_osc_clean(b, s)
+      +b
+
+   append_link_open: Builder, String, String => ()
+   append_link_open = b, url, id =>
+      b += 27
+      b += "]8;"
+      ?id > 0
+         |
+            clean_id = sanitize_osc(id)
+            ?clean_id > 0
+               |
+                  b += "id="
+                  b += clean_id
+      b += ';
+      append_osc_clean(b, url)
+      b += 27
+      b += '\\
+
+   append_link_close: Builder => ()
+   append_link_close = b =>
+      b += 27
+      b += "]8;;"
+      b += 27
+      b += '\\
+
+   append_osc8_raw: Builder, String, String => ()
+   append_osc8_raw = b, params, url =>
+      b += 27
+      b += "]8;"
+      b += params
+      b += ';
+      b += url
+      b += 27
+      b += '\\
+
+   // Parses an OSC payload (`8;params;url`) into `<+ (params, url) +>`.
+   parse_osc8: String => < (String, String) | >
+   parse_osc8 = osc =>
+      !str::starts_with(osc, "8;") | --| <-->
+      rest = osc(2..)
+      str::find(rest, ";")
+         | semi => <+ (rest(0..semi), rest((semi + 1)..)) +>
+
+   // Updates active SGR parameter string given a CSI ...m parameter slice.
+   apply_sgr_params: String, String => String
+   apply_sgr_params = cur, params =>
+      (?params == 0 || params == "0") | --| ""
+      str::starts_with(params, "0;") | --| params(2..)
+      ?cur == 0 | --| params
+      "${cur};${params}"
+
+   style_has_any: Style => <>
+   style_has_any = st =>
+      has_fg = !(st.fg [Default])
+      has_bg = !(st.bg [Default])
+      has_fg || has_bg || st.bold || st.dim || st.italic || st.underline || st.reverse || st.strike
+
+   append_sgr_code: Builder, <>, String => <>
+   append_sgr_code = b, first, code =>
+      !first | b += ';
+      b += code
+      <->
+
+   ansi16_sgr: Ansi16, <> => Int
+   ansi16_sgr = c, is_bg =>
+      off = is_bg | 10 | 0
+      base = c
+         [Black]         30
+         [Red]           31
+         [Green]         32
+         [Yellow]        33
+         [Blue]          34
+         [Magenta]       35
+         [Cyan]          36
+         [White]         37
+         [BrightBlack]   90
+         [BrightRed]     91
+         [BrightGreen]   92
+         [BrightYellow]  93
+         [BrightBlue]    94
+         [BrightMagenta] 95
+         [BrightCyan]    96
+         [BrightWhite]   97
+      base + off
+
+   append_color_sgr: Builder, <>, ColorLevel, TermColor, <> => <>
+   append_color_sgr = b, first, level, tc, is_bg =>
+      prefix = is_bg | "48" | "38"
+      tc
+         [Default] first
+         [Basic c16]
+            append_sgr_code(b, first, str::from_int(ansi16_sgr(c16, is_bg)))
+         [Indexed idx]
+            level
+               [Basic16]
+                  c16 = idx < 16 | ansi16_from_idx(idx) | Ansi16(White)
+                  append_sgr_code(b, first, str::from_int(ansi16_sgr(c16, is_bg)))
+               | append_sgr_code(b, first, "${prefix};5;${str::from_int(%clamp(idx, 0, 255))}")
+         [Rgb rgb]
+            r = rgb.r
+            g = rgb.g
+            b_ch = rgb.b
+            level
+               [TrueColor]
+                  append_sgr_code(b, first,
+                     "${prefix};2;${str::from_int(r)};${str::from_int(g)};${str::from_int(b_ch)}")
+               [Ansi256]
+                  idx = rgb_to_256(r, g, b_ch)
+                  append_sgr_code(b, first, "${prefix};5;${str::from_int(idx)}")
+               |
+                  c16 = rgb_to_16(r, g, b_ch)
+                  append_sgr_code(b, first, str::from_int(ansi16_sgr(c16, is_bg)))
+
+   ansi16_from_idx: Int => Ansi16
+   ansi16_from_idx = idx =>
+      idx
+         [0]  Ansi16(Black)
+         [1]  Ansi16(Red)
+         [2]  Ansi16(Green)
+         [3]  Ansi16(Yellow)
+         [4]  Ansi16(Blue)
+         [5]  Ansi16(Magenta)
+         [6]  Ansi16(Cyan)
+         [7]  Ansi16(White)
+         [8]  Ansi16(BrightBlack)
+         [9]  Ansi16(BrightRed)
+         [10] Ansi16(BrightGreen)
+         [11] Ansi16(BrightYellow)
+         [12] Ansi16(BrightBlue)
+         [13] Ansi16(BrightMagenta)
+         [14] Ansi16(BrightCyan)
+         |    Ansi16(BrightWhite)

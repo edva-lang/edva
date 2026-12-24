@@ -1,0 +1,295 @@
+// src/ecdsa.dva — NIST P-256 (secp256r1) & P-384 (secp384r1) ECDSA verification and P-256 ECDHE.
+// Uses Jacobian projective coordinates (X, Y, Z) with a = -3 optimization for fast point ops.
+
+#use crypto
+#use str
+#use ./asn1
+#use ./bigint
+#use ./p256
+#use ./sha384
+
+#public
+   #type Curve < P256, P384 >
+
+   // Verifies an ECDSA signature `(r, s)` over `msg` (hashed with SHA-256 for P-256,
+   // SHA-384 for P-384) against an uncompressed SEC1 public key `0x04 || X || Y`.
+   verify: Curve, String, String, bigint::BigInt, bigint::BigInt => <>
+   verify = curve, pub_uncompressed, msg, r, s =>
+      params = curve_params(curve)
+      // Validate 1 <= r < n and 1 <= s < n
+      (bigint::is_zero(r) || bigint::ge(r, params.n)) |->
+      (bigint::is_zero(s) || bigint::ge(s, params.n)) |->
+      q_pt = decode_uncompressed(params, pub_uncompressed) | _ |->
+
+      digest = curve
+         [P256] crypto::sha256_bytes(msg)
+         | sha384::sha384_bytes(msg)
+      z = bigint::from_be_bytes(digest)
+
+      w = bigint::inv_mod_prime(s, params.n)
+      u1 = bigint::mul_mod(z, w, params.n)
+      u2 = bigint::mul_mod(r, w, params.n)
+
+      // R = u1*G + u2*Q using Shamir's trick (single scalar-mul loop)
+      g_pt = JPoint(params.gx, params.gy, bigint::one!, <->)
+      res = shamir_mul(params, g_pt, u1, q_pt, u2)
+      res.inf |->
+      (rx, _ry) = to_affine(params, res)
+      bigint::eq(bigint::mod(rx, params.n), r)
+
+   // Generates an uncompressed P-256 public key `0x04 || X || Y` from a 32-byte private key.
+   p256_public_key: String => < String | String >
+   p256_public_key = priv =>
+      p256::public_key(priv)
+
+   // Computes a 32-byte P-256 ECDHE shared secret (x-coordinate) from 32-byte `priv` and
+   // 65-byte uncompressed peer public key.
+   p256_ecdhe: String, String => < String | String >
+   p256_ecdhe = priv, peer_pub =>
+      p256::ecdhe(priv, peer_pub)
+
+   // Signs `msg` with a 32-byte P-256 private scalar using ECDSA-SHA256,
+   // returning the ASN.1 DER `SEQUENCE { INTEGER r, INTEGER s }` signature.
+   sign_p256_der: String, String => < String | String >
+   sign_p256_der = priv, msg =>
+      (r_be, s_be) = p256::sign_raw(priv, msg)--!
+      <+ encode_ecdsa_sig_der(r_be, s_be) ->
+
+   // Parses a PEM-encoded P-256 private key (SEC1 `EC PRIVATE KEY` or PKCS#8 `PRIVATE KEY`).
+   parse_p256_private_key_pem: String => < String | String >
+   parse_p256_private_key_pem = pem =>
+      sec1 = asn1::decode_pem_blocks(pem, "EC PRIVATE KEY")
+      ?sec1 > 0 | --| parse_sec1_p256(sec1(0) |_| "")
+      pkcs8 = asn1::decode_pem_blocks(pem, "PRIVATE KEY")
+      ?pkcs8 > 0
+         |
+            der = pkcs8(0) |_| ""
+            seq = asn1::expect_tag(der, 0, asn1::TAG_SEQ)--!
+            ver_e = asn1::expect_tag(seq.content, 0, asn1::TAG_INT)--!
+            alg_e = asn1::expect_tag(seq.content, ver_e.next, asn1::TAG_SEQ)--!
+            oid_e = asn1::expect_tag(alg_e.content, 0, asn1::TAG_OID)--!
+            oid = asn1::parse_oid(oid_e.content)--!
+            oid != "1.2.840.10045.2.1" | --| <- "ecdsa: PKCS#8 key is not id-ecPublicKey (OID ${oid})" +>
+            curve_e = asn1::expect_tag(alg_e.content, oid_e.next, asn1::TAG_OID)--!
+            curve_oid = asn1::parse_oid(curve_e.content)--!
+            curve_oid != "1.2.840.10045.3.1.7" | --| <- "ecdsa: unsupported EC curve OID ${curve_oid} (only P-256 supported)" +>
+            key_oct = asn1::expect_tag(seq.content, alg_e.next, asn1::TAG_OCTETSTR)--!
+            --| parse_sec1_p256(key_oct.content)
+      <- "ecdsa: no EC PRIVATE KEY or PRIVATE KEY PEM block found" +>
+
+#private
+
+   parse_sec1_p256: String => < String | String >
+   parse_sec1_p256 = der =>
+      seq = asn1::expect_tag(der, 0, asn1::TAG_SEQ)--!
+      ver_e = asn1::expect_tag(seq.content, 0, asn1::TAG_INT)--!
+      priv_e = asn1::expect_tag(seq.content, ver_e.next, asn1::TAG_OCTETSTR)--!
+      raw = priv_e.content
+      ?raw == 32 | --| <+ raw ->
+      ?raw < 32
+         |
+            out = {32}
+            (32 - ?raw) @
+               out += 0x00
+            out += raw
+            --| <+ +out ->
+      <- "ecdsa: unexpected P-256 private key length (${str::from_int(?raw)})" +>
+
+   encode_der_int: String => String
+   encode_der_int = be =>
+      // Strip leading zero bytes
+      start' = 0
+      0..(?be - 1) @ i =>
+         (be(i) .&. 0xFF) == 0 | start' = i + 1 | -->
+      trimmed = be(start'..?be)
+      need_pad = (trimmed(0) .&. 0x80) != 0
+      len = ?trimmed + (need_pad | 1 | 0)
+      b = {len + 2}
+      b += asn1::TAG_INT
+      b += len
+      need_pad | b += 0x00
+      b += trimmed
+      +b
+
+   encode_ecdsa_sig_der: String, String => String
+   encode_ecdsa_sig_der = r_be, s_be =>
+      ri = encode_der_int(r_be)
+      si = encode_der_int(s_be)
+      body_len = ?ri + ?si
+      out = {body_len + 2}
+      out += asn1::TAG_SEQ
+      out += body_len
+      out += ri
+      out += si
+      +out
+
+   #type CurveParams (
+      p: bigint::BigInt,
+      b: bigint::BigInt,
+      n: bigint::BigInt,
+      gx: bigint::BigInt,
+      gy: bigint::BigInt,
+      coord_bytes: Int
+   )
+
+   #type JPoint (
+      x: bigint::BigInt,
+      y: bigint::BigInt,
+      z: bigint::BigInt,
+      inf: <>
+   )
+
+   bi_hex: String => bigint::BigInt
+   bi_hex = h =>
+      // Parse lowercase/uppercase hex string to BigInt
+      n = ?h
+      out = {n / 2}
+      (n / 2) @ i =>
+         hi = hex_nib(h(i * 2))
+         lo = hex_nib(h(i * 2 + 1))
+         out += (hi .<. 4) .|. lo
+      bigint::from_be_bytes(+out)
+
+   hex_nib: Int => Int
+   hex_nib = c =>
+      c
+         ['0...'9] c - '0
+         ['a...'f] c - 'a + 10
+         ['A...'F] c - 'A + 10
+         | 0
+
+   curve_params: Curve => CurveParams
+   curve_params = curve =>
+      curve
+         [P256]
+            CurveParams(
+               bi_hex("ffffffff00000001000000000000000000000000ffffffffffffffffffffffff"),
+               bi_hex("5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b"),
+               bi_hex("ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551"),
+               bi_hex("6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296"),
+               bi_hex("4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5"),
+               32
+            )
+         |
+            CurveParams(
+               bi_hex("fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000ffffffff"),
+               bi_hex("b3312fa7e23ee7e4988e056be3f82d19181d9c6efe8141120314088f5013875ac656398d8a2ed19d2a85c8edd3ec2aef"),
+               bi_hex("ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52973"),
+               bi_hex("aa87ca22be8b05378eb1c71ef320ad746e1d3b628ba79b9859f741e082542a385502f25dbf55296c3a545e3872760ab7"),
+               bi_hex("3617de4a96262c6f5d9e98bf9292dc29f8f41dbd289a147ce9da3113b5f0b8c00a60b1ce1d7e819d7a431d7c90ea0e5f"),
+               48
+            )
+
+   decode_uncompressed: CurveParams, String => < JPoint | >
+   decode_uncompressed = params, raw =>
+      cb = params.coord_bytes
+      (?raw != 1 + 2 * cb || (raw(0) .&. 0xFF) != 0x04) |-->
+      x = bigint::from_be_bytes(raw(1..1 + cb))
+      y = bigint::from_be_bytes(raw(1 + cb..1 + 2 * cb))
+      (bigint::ge(x, params.p) || bigint::ge(y, params.p)) |-->
+      // Check curve equation: y^2 == x^3 - 3x + b (mod p)
+      y2 = bigint::mul_mod(y, y, params.p)
+      x2 = bigint::mul_mod(x, x, params.p)
+      x3 = bigint::mul_mod(x2, x, params.p)
+      three_x = bigint::add_mod(bigint::add_mod(x, x, params.p), x, params.p)
+      rhs = bigint::add_mod(bigint::sub_mod(x3, three_x, params.p), params.b, params.p)
+      !bigint::eq(y2, rhs) |-->
+      <+ JPoint(x, y, bigint::one!, <->) +>
+
+   j_inf: () => JPoint
+   j_inf = !=>
+      JPoint(bigint::zero!, bigint::one!, bigint::zero!, <+>)
+
+   // Jacobian point doubling for a = -3 curves (dbl-2001-b)
+   j_double: CurveParams, JPoint => JPoint
+   j_double = params, pt =>
+      (pt.inf || bigint::is_zero(pt.y)) | --| j_inf!
+      p = params.p
+      delta = bigint::mul_mod(pt.z, pt.z, p)
+      gamma = bigint::mul_mod(pt.y, pt.y, p)
+      beta = bigint::mul_mod(pt.x, gamma, p)
+      // alpha = 3 * (X - delta) * (X + delta)
+      t1 = bigint::mul_mod(bigint::sub_mod(pt.x, delta, p), bigint::add_mod(pt.x, delta, p), p)
+      alpha = bigint::add_mod(bigint::add_mod(t1, t1, p), t1, p)
+      // X3 = alpha^2 - 8*beta
+      beta2 = bigint::add_mod(beta, beta, p)
+      beta4 = bigint::add_mod(beta2, beta2, p)
+      beta8 = bigint::add_mod(beta4, beta4, p)
+      x3 = bigint::sub_mod(bigint::mul_mod(alpha, alpha, p), beta8, p)
+      // Z3 = (Y + Z)^2 - gamma - delta
+      yz = bigint::add_mod(pt.y, pt.z, p)
+      z3 = bigint::sub_mod(bigint::sub_mod(bigint::mul_mod(yz, yz, p), gamma, p), delta, p)
+      // Y3 = alpha * (4*beta - X3) - 8*gamma^2
+      gamma2 = bigint::mul_mod(gamma, gamma, p)
+      g2 = bigint::add_mod(gamma2, gamma2, p)
+      g4 = bigint::add_mod(g2, g2, p)
+      g8 = bigint::add_mod(g4, g4, p)
+      y3 = bigint::sub_mod(bigint::mul_mod(alpha, bigint::sub_mod(beta4, x3, p), p), g8, p)
+      JPoint(x3, y3, z3, <->)
+
+   // Jacobian point addition (add-2007-bl)
+   j_add: CurveParams, JPoint, JPoint => JPoint
+   j_add = params, pt1, pt2 =>
+      pt1.inf | --| pt2
+      pt2.inf | --| pt1
+      p = params.p
+      z1z1 = bigint::mul_mod(pt1.z, pt1.z, p)
+      z2z2 = bigint::mul_mod(pt2.z, pt2.z, p)
+      u1 = bigint::mul_mod(pt1.x, z2z2, p)
+      u2 = bigint::mul_mod(pt2.x, z1z1, p)
+      s1 = bigint::mul_mod(pt1.y, bigint::mul_mod(pt2.z, z2z2, p), p)
+      s2 = bigint::mul_mod(pt2.y, bigint::mul_mod(pt1.z, z1z1, p), p)
+      bigint::eq(u1, u2)
+         |
+            bigint::eq(s1, s2) | --| j_double(params, pt1)
+            --| j_inf!
+      h = bigint::sub_mod(u2, u1, p)
+      h2 = bigint::add_mod(h, h, p)
+      i_v = bigint::mul_mod(h2, h2, p)
+      j_v = bigint::mul_mod(h, i_v, p)
+      s_diff = bigint::sub_mod(s2, s1, p)
+      r = bigint::add_mod(s_diff, s_diff, p)
+      v = bigint::mul_mod(u1, i_v, p)
+      v2 = bigint::add_mod(v, v, p)
+      x3 = bigint::sub_mod(bigint::sub_mod(bigint::mul_mod(r, r, p), j_v, p), v2, p)
+      s1j = bigint::mul_mod(s1, j_v, p)
+      y3 = bigint::sub_mod(bigint::mul_mod(r, bigint::sub_mod(v, x3, p), p), bigint::add_mod(s1j, s1j, p), p)
+      z1z2 = bigint::add_mod(pt1.z, pt2.z, p)
+      z3 = bigint::mul_mod(bigint::sub_mod(bigint::sub_mod(bigint::mul_mod(z1z2, z1z2, p), z1z1, p), z2z2, p), h, p)
+      JPoint(x3, y3, z3, <->)
+
+   to_affine: CurveParams, JPoint => (bigint::BigInt, bigint::BigInt)
+   to_affine = params, pt =>
+      p = params.p
+      z_inv = bigint::inv_mod_prime(pt.z, p)
+      z_inv2 = bigint::mul_mod(z_inv, z_inv, p)
+      z_inv3 = bigint::mul_mod(z_inv2, z_inv, p)
+      (bigint::mul_mod(pt.x, z_inv2, p), bigint::mul_mod(pt.y, z_inv3, p))
+
+   scalar_mul: CurveParams, JPoint, bigint::BigInt => JPoint
+   scalar_mul = params, base, k =>
+      acc' = j_inf!
+      bits = bigint::bit_len(k)
+      bits @ iter =>
+         bit_i = bits - 1 - iter
+         acc' = j_double(params, acc')
+         bigint::get_bit(k, bit_i) == 1 | acc' = j_add(params, acc', base)
+      acc'
+
+   // Shamir's trick: computes u1*P + u2*Q in a single doubling loop
+   shamir_mul: CurveParams, JPoint, bigint::BigInt, JPoint, bigint::BigInt => JPoint
+   shamir_mul = params, pt1, u1, pt2, u2 =>
+      pq = j_add(params, pt1, pt2)
+      bits = %max(bigint::bit_len(u1), bigint::bit_len(u2))
+      acc' = j_inf!
+      bits @ iter =>
+         bit_i = bits - 1 - iter
+         acc' = j_double(params, acc')
+         b1 = bigint::get_bit(u1, bit_i)
+         b2 = bigint::get_bit(u2, bit_i)
+         (b1 == 1 && b2 == 1)
+            | acc' = j_add(params, acc', pq)
+            | b1 == 1
+               | acc' = j_add(params, acc', pt1)
+               | b2 == 1 | acc' = j_add(params, acc', pt2)
+      acc'

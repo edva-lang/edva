@@ -506,10 +506,35 @@ codegen_deep_copy_error = cg, src, dst_arena =>
    LLVMBuildStore(cg.builder, v5_1, d5_1)
    raw
 
+codegen_thread_copy_builder: types::Cg, Addr, Addr => Addr
+codegen_thread_copy_builder = cg, src, dst_arena =>
+   i64t = LLVMInt64Type!
+   i8t = LLVMInt8Type!
+   bt = builder_struct_type(cg)
+   len = builder_len(cg, src, "dc.bl.len")
+   cap = builder_cap(cg, src, "dc.bl.cap")
+   data = builder_data(cg, src, "dc.bl.data")
+   one = LLVMConstInt(i64t, 1, 0)
+   buf_len = stmt::codegen_add_checked_u64(cg, cap, one, "dc.bl.buflen")
+   buf = expr::codegen_call_arena_alloc_in(cg, dst_arena, buf_len, "dc.bl.buf")
+   LLVMBuildMemCpy(cg.builder, buf, 1, data, 1, len, 0)
+   LLVMBuildStore(cg.builder, LLVMConstInt(i8t, 0, 0),
+     types::gep1(cg, i8t, buf, len, "dc.bl.nul"))
+   out = expr::codegen_call_arena_alloc_in(cg, dst_arena,
+     LLVMConstInt(i64t, 24, 0), "dc.bl.struct")
+   LLVMBuildStore(cg.builder, len,
+     LLVMBuildStructGEP2(cg.builder, bt, out, 0, "dc.bl.len.gep"))
+   LLVMBuildStore(cg.builder, buf,
+     LLVMBuildStructGEP2(cg.builder, bt, out, 1, "dc.bl.data.gep"))
+   LLVMBuildStore(cg.builder, cap,
+     LLVMBuildStructGEP2(cg.builder, bt, out, 2, "dc.bl.cap.gep"))
+   out
+
 codegen_thread_copy_value: types::Cg, Addr, ast::ValueType, Addr => Addr
 codegen_thread_copy_value = cg, value, vt, dst_arena =>
    vt
       [Str] codegen_thread_copy_string(cg, value, dst_arena)
+      [Builder] codegen_thread_copy_builder(cg, value, dst_arena)
       [Array] codegen_thread_copy_array(cg, value, dst_arena)
       [Slice] codegen_thread_copy_slice(cg, value, dst_arena)
       [Error] codegen_deep_copy_error(cg, value, dst_arena)
@@ -1809,7 +1834,13 @@ codegen_eval_base_builder_access = cg, t, b_val =>
                final_start = c_res.0
                view_len = c_res.1
                view_data = types::gep1(cg, i8t, data_ptr, final_start, "view.data")
-               (expr::codegen_string_build(cg, view_len, view_data, "str.view"),
+               one = LLVMConstInt(i64t, 1, 0)
+               view_buf_len = stmt::codegen_add_checked_u64(cg, view_len, one, "view.buf.len")
+               view_buf = expr::codegen_call_arena_alloc(cg, view_buf_len, "view.buf")
+               LLVMBuildMemCpy(cg.builder, view_buf, 1, view_data, 1, view_len, 0)
+               LLVMBuildStore(cg.builder, LLVMConstInt(i8t, 0, 0),
+                 types::gep1(cg, i8t, view_buf, view_len, "view.nul"))
+               (expr::codegen_string_build(cg, view_len, view_buf, "str.view"),
                  ast::ValueType(Str))
             |
                idx_ev = expr::codegen_eval(cg, arg)
@@ -2671,6 +2702,16 @@ codegen_eval_spawn = cg, call =>
                le_idx !< 0
                   |
                      lei = types::g.lambda_env_infos(le_idx).expect("missing lambda env infos")
+                     lei.nc @ ci =>
+                        cname = lei.cap_names(ci) | _ | ""
+                        cvt = lei.vts(ci) | _ | ast::ValueType(Unknown)
+                        is_bad_cap = ast::is_cell_var(cname) ||
+                          types::is_marked_global_name(cg, cname) ||
+                          (cvt [Builder])
+                        is_bad_cap
+                           | types::init_error(cg, "E3180",
+                             diag::E3180_spawn_capture_shared! + "'" + cname +
+                             "'. Freeze with '+b', copy with '++', or pass as an argument.", 0, 0)
                      codegen_deep_copy_env(cg, env_ptr, lei.est, lei.nc,
                        lei.vts, arena_raw)
                   | LLVMConstNull(i8p)
@@ -3557,6 +3598,9 @@ codegen_typed_program_opts = prog, raw, out_path, exports, src_file, opts =>
    types::g.lambda_env_infos = types::LambdaEnvInfos()
    types::g.marked_globals = ast::Names()
    types::g.restore_scope_var_starts = types::IntArr()
+   types::g.cstr_sbuf_fn = <-->
+   types::g.cstr_sbufs = types::Addrs()
+   types::g.cstr_sbuf_depth = 0
    cg = types::codegen_init(opts)
    cg.source_file = src_file
    raw_exprs = raw
@@ -3604,6 +3648,7 @@ codegen_typed_program_opts = prog, raw, out_path, exports, src_file, opts =>
    cg.in_fn = <->
    main_entry = LLVMGetEntryBasicBlock(types::current_function(cg))
    LLVMPositionBuilderAtEnd(cg.builder, main_entry)
+   stmt::predeclare_typed_globals(cg, optimized)
    codegen_typed_emit_stmts(cg, optimized)
    cg.opts.is_module
       |

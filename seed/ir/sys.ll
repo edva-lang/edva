@@ -45,11 +45,11 @@ define internal noalias ptr @dva_arena_alloc(ptr %0, i64 %1) #1 {
 entry:
   %align.add = add i64 %1, 15
   %aligned = and i64 %align.add, -16
-  %cap.ptr = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 0
+  %cap.ptr = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 0
   %cap = load i64, ptr %cap.ptr, align 8
-  %nc.ptr = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 1
+  %nc.ptr = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 1
   %nc = load i64, ptr %nc.ptr, align 8
-  %off.ptr = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 2
+  %off.ptr = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 2
   %off = load i64, ptr %off.ptr, align 8
   %has.chunk = icmp ne i64 %nc, 0
   %remaining = sub i64 %cap, %off
@@ -60,7 +60,7 @@ entry:
   br i1 %fast.ok, label %bump, label %slow
 
 bump:                                             ; preds = %entry
-  %chunks = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 3
+  %chunks = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 3
   %last = sub i64 %nc, 1
   %slot = getelementptr [16384 x ptr], ptr %chunks, i64 0, i64 %last
   %chunk = load ptr, ptr %slot, align 8
@@ -246,6 +246,7 @@ abort.dead:                                       ; No predecessors!
 
 define i1 @"sys::argv_matches"(i64 %0, ptr %1) #3 {
 entry:
+  %cstr.sbuf.0 = alloca [4096 x i8], align 1
   %var.raw = alloca ptr, align 8
   %var._ = alloca ptr, align 8
   %var.s = alloca ptr, align 8
@@ -265,9 +266,9 @@ choice.then:                                      ; preds = %entry
   %addr.ffi.masked = and i64 %addr.ffi.int, 281474976710655
   %addr.ffi.clean = inttoptr i64 %addr.ffi.masked to ptr
   %var.load2 = load ptr, ptr %var.s, align 8
-  %arg.str.ptr = getelementptr inbounds { i64, ptr }, ptr %var.load2, i32 0, i32 1
+  %arg.str.ptr = getelementptr inbounds nuw { i64, ptr }, ptr %var.load2, i32 0, i32 1
   %arg.str.ptr3 = load ptr, ptr %arg.str.ptr, align 8
-  %arg.str.ptr4 = getelementptr inbounds { i64, ptr }, ptr %var.load2, i32 0, i32 0
+  %arg.str.ptr4 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load2, i32 0, i32 0
   %arg.str.ptr5 = load i64, ptr %arg.str.ptr4, align 8
   %arg.str.ptr6 = and i64 %arg.str.ptr5, 281474976710655
   %nulcheck.gep = getelementptr i8, ptr %arg.str.ptr3, i64 %arg.str.ptr6
@@ -286,26 +287,37 @@ arg.str.ptr7:                                     ; preds = %choice.then
   br label %nulmerge
 
 nulcopy:                                          ; preds = %choice.then
+  %nulcopy.fits = icmp ult i64 %arg.str.ptr6, 4096
+  br i1 %nulcopy.fits, label %nulcopy.stack, label %nulcopy.arena
+
+nulcopy.stack:                                    ; preds = %nulcopy
+  br label %nulcopy.do
+
+nulcopy.arena:                                    ; preds = %nulcopy
   %nulcopy.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %arg.str.ptr6, i64 1)
   %sum = extractvalue { i64, i1 } %nulcopy.len, 0
   %ovf = extractvalue { i64, i1 } %nulcopy.len, 1
   br i1 %ovf, label %str_overflow_abort, label %nulcopy.len8
 
-nulmerge:                                         ; preds = %nulcopy.len8, %arg.str.ptr7
-  %arg.str.ptr9 = phi ptr [ %arg.str.ptr3, %arg.str.ptr7 ], [ %nulcopy.buf, %nulcopy.len8 ]
+nulcopy.do:                                       ; preds = %nulcopy.len8, %nulcopy.stack
+  %nulcopy.ptr = phi ptr [ %cstr.sbuf.0, %nulcopy.stack ], [ %nulcopy.buf, %nulcopy.len8 ]
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %nulcopy.ptr, ptr align 1 %arg.str.ptr3, i64 %arg.str.ptr6, i1 false)
+  %nulcopy.nul = getelementptr i8, ptr %nulcopy.ptr, i64 %arg.str.ptr6
+  store i8 0, ptr %nulcopy.nul, align 1
+  br label %nulmerge
+
+nulmerge:                                         ; preds = %nulcopy.do, %arg.str.ptr7
+  %arg.str.ptr9 = phi ptr [ %arg.str.ptr3, %arg.str.ptr7 ], [ %nulcopy.ptr, %nulcopy.do ]
   %call.res10 = call i64 @strcmp(ptr %addr.ffi.clean, ptr %arg.str.ptr9)
   %cmptmp = icmp eq i64 %call.res10, 0
   br label %choice.exit
 
-nulcopy.len8:                                     ; preds = %abort.dead, %nulcopy
+nulcopy.len8:                                     ; preds = %abort.dead, %nulcopy.arena
   %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
   %nulcopy.buf = call ptr @dva_arena_alloc(ptr %arena.cur, i64 %sum)
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %nulcopy.buf, ptr align 1 %arg.str.ptr3, i64 %arg.str.ptr6, i1 false)
-  %nulcopy.nul = getelementptr i8, ptr %nulcopy.buf, i64 %arg.str.ptr6
-  store i8 0, ptr %nulcopy.nul, align 1
-  br label %nulmerge
+  br label %nulcopy.do
 
-str_overflow_abort:                               ; preds = %nulcopy
+str_overflow_abort:                               ; preds = %nulcopy.arena
   call void @dva_abort_str_overflow_msg()
   unreachable
 
@@ -325,7 +337,7 @@ abort.dead:                                       ; No predecessors!
 }
 
 ; Function Attrs: nocallback nofree nounwind willreturn memory(argmem: readwrite)
-declare void @llvm.memcpy.p0.p0.i64(ptr noalias nocapture writeonly, ptr noalias nocapture readonly, i64, i1 immarg) #6
+declare void @llvm.memcpy.p0.p0.i64(ptr noalias writeonly captures(none), ptr noalias readonly captures(none), i64, i1 immarg) #6
 
 define { i64, ptr } @"sys::c_str"(ptr %0) #3 {
 entry:
@@ -344,9 +356,9 @@ entry:
   %builder.new = call ptr @dva_arena_alloc(ptr %arena.cur, i64 24)
   %cap.neg = icmp slt i64 %var.load1, 0
   %cap.safe = select i1 %cap.neg, i64 0, i64 %var.load1
-  %b.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %builder.new, i32 0, i32 1
-  %b.len.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %builder.new, i32 0, i32 0
-  %b.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %builder.new, i32 0, i32 2
+  %b.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %builder.new, i32 0, i32 1
+  %b.len.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %builder.new, i32 0, i32 0
+  %b.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %builder.new, i32 0, i32 2
   %b.buf.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %cap.safe, i64 1)
   %sum = extractvalue { i64, i1 } %b.buf.len, 0
   %ovf = extractvalue { i64, i1 } %b.buf.len, 1
@@ -366,22 +378,22 @@ b.buf.len2:                                       ; preds = %abort.dead, %entry
   %load.raw = load ptr, ptr %var.raw, align 8
   %arena.cur6 = load ptr, ptr @dva_active_arena_tls, align 8
   %env.alloc = call ptr @dva_arena_alloc(ptr %arena.cur6, i64 8)
-  %env.store.gep = getelementptr inbounds { ptr }, ptr %env.alloc, i32 0, i32 0
+  %env.store.gep = getelementptr inbounds nuw { ptr }, ptr %env.alloc, i32 0, i32 0
   store ptr %load.raw, ptr %env.store.gep, align 8
   %arena.cur7 = load ptr, ptr @dva_active_arena_tls, align 8
   %clo.alloc = call ptr @dva_arena_alloc(ptr %arena.cur7, i64 16)
-  %clo.fn.gep = getelementptr inbounds { ptr, ptr }, ptr %clo.alloc, i32 0, i32 0
+  %clo.fn.gep = getelementptr inbounds nuw { ptr, ptr }, ptr %clo.alloc, i32 0, i32 0
   store ptr @"$anon_fn.85", ptr %clo.fn.gep, align 8
-  %clo.env.gep = getelementptr inbounds { ptr, ptr }, ptr %clo.alloc, i32 0, i32 1
+  %clo.env.gep = getelementptr inbounds nuw { ptr, ptr }, ptr %clo.alloc, i32 0, i32 1
   store ptr %env.alloc, ptr %clo.env.gep, align 8
   %call.res8 = call i64 @"mem::write_tail"(ptr %var.load4, i64 %var.load5, ptr %clo.alloc)
   %var.load9 = load ptr, ptr %var.b, align 8
-  %b.freeze.len = getelementptr inbounds { i64, ptr, i64 }, ptr %var.load9, i32 0, i32 0
+  %b.freeze.len = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.load9, i32 0, i32 0
   %b.freeze.len10 = load i64, ptr %b.freeze.len, align 8
-  %b.freeze.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.load9, i32 0, i32 1
+  %b.freeze.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.load9, i32 0, i32 1
   %b.freeze.data11 = load ptr, ptr %b.freeze.data, align 8
   %b.freeze.arena = load ptr, ptr @dva_active_arena_tls, align 8
-  %b.freeze.nc.gep = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 1
+  %b.freeze.nc.gep = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 1
   %b.freeze.nc = load i64, ptr %b.freeze.nc.gep, align 8
   %b.freeze.has.chunk = icmp sgt i64 %b.freeze.nc, 0
   br i1 %b.freeze.has.chunk, label %b.freeze.check, label %b.freeze.done
@@ -395,13 +407,13 @@ abort.dead:                                       ; No predecessors!
 
 b.freeze.check:                                   ; preds = %b.buf.len2
   %b.freeze.last.idx = sub i64 %b.freeze.nc, 1
-  %b.freeze.chunks.gep = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 3
+  %b.freeze.chunks.gep = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 3
   %b.freeze.chunk.slot = getelementptr [16384 x ptr], ptr %b.freeze.chunks.gep, i64 0, i64 %b.freeze.last.idx
   %b.freeze.last.chunk = load ptr, ptr %b.freeze.chunk.slot, align 8
-  %b.freeze.off.gep = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 2
+  %b.freeze.off.gep = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 2
   %b.freeze.off = load i64, ptr %b.freeze.off.gep, align 8
   %b.freeze.bump = getelementptr i8, ptr %b.freeze.last.chunk, i64 %b.freeze.off
-  %b.freeze.cap.gep = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 0
+  %b.freeze.cap.gep = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %b.freeze.arena, i32 0, i32 0
   %b.freeze.cap = load i64, ptr %b.freeze.cap.gep, align 8
   %b.freeze.chunk.end = getelementptr i8, ptr %b.freeze.last.chunk, i64 %b.freeze.cap
   %b.freeze.ge.chunk = icmp uge ptr %b.freeze.data11, %b.freeze.last.chunk
@@ -424,18 +436,18 @@ b.freeze.done:                                    ; preds = %b.freeze.copy, %b.f
   %b.freeze.data13 = phi ptr [ %b.freeze.data11, %b.buf.len2 ], [ %b.freeze.data11, %b.freeze.check ], [ %b.freeze.fresh, %b.freeze.copy ]
   %arena.cur14 = load ptr, ptr @dva_active_arena_tls, align 8
   %builder.freeze = call ptr @dva_arena_alloc(ptr %arena.cur14, i64 16)
-  %str.build.len.gep = getelementptr inbounds { i64, ptr }, ptr %builder.freeze, i32 0, i32 0
+  %str.build.len.gep = getelementptr inbounds nuw { i64, ptr }, ptr %builder.freeze, i32 0, i32 0
   %str.tag.gen = load i64, ptr @dva_active_gen_tls, align 8
   %str.tag.shift = shl i64 %str.tag.gen, 48
   %str.tagged.len = or i64 %b.freeze.len10, %str.tag.shift
   store i64 %str.tagged.len, ptr %str.build.len.gep, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %builder.freeze, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %builder.freeze, i32 0, i32 1
   store ptr %b.freeze.data13, ptr %str.build.data.gep, align 8
-  %b.freeze.rst.len = getelementptr inbounds { i64, ptr, i64 }, ptr %var.load9, i32 0, i32 0
+  %b.freeze.rst.len = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.load9, i32 0, i32 0
   store i64 0, ptr %b.freeze.rst.len, align 8
-  %b.freeze.rst.data = getelementptr inbounds { i64, ptr, i64 }, ptr %var.load9, i32 0, i32 1
+  %b.freeze.rst.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.load9, i32 0, i32 1
   store ptr null, ptr %b.freeze.rst.data, align 8
-  %b.freeze.rst.cap = getelementptr inbounds { i64, ptr, i64 }, ptr %var.load9, i32 0, i32 2
+  %b.freeze.rst.cap = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %var.load9, i32 0, i32 2
   store i64 0, ptr %b.freeze.rst.cap, align 8
   %ret.pack = load { i64, ptr }, ptr %builder.freeze, align 8
   ret { i64, ptr } %ret.pack
@@ -445,7 +457,7 @@ define internal i64 @"$anon_fn.85"(ptr %0, ptr %1, i64 %2) #3 {
 entry:
   %var.n = alloca i64, align 8
   %var.dst = alloca ptr, align 8
-  %env.gep = getelementptr inbounds { ptr }, ptr %0, i32 0, i32 0
+  %env.gep = getelementptr inbounds nuw { ptr }, ptr %0, i32 0, i32 0
   store ptr %1, ptr %var.dst, align 8
   store i64 %2, ptr %var.n, align 8
   %var.load = load ptr, ptr %var.dst, align 8
@@ -465,7 +477,7 @@ entry:
 declare i64 @"mem::write_tail"(ptr, i64, ptr) #3
 
 ; Function Attrs: nocallback nofree nounwind willreturn memory(argmem: readwrite)
-declare void @llvm.memmove.p0.p0.i64(ptr nocapture writeonly, ptr nocapture readonly, i64, i1 immarg) #6
+declare void @llvm.memmove.p0.p0.i64(ptr writeonly captures(none), ptr readonly captures(none), i64, i1 immarg) #6
 
 define { i64, ptr } @"sys::argv_string"(i64 %0) #3 {
 entry:
@@ -557,11 +569,11 @@ entry:
   %coerce.trunc = trunc i64 %var.load to i32
   %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
   %rec.alloc = call ptr @dva_arena_alloc(ptr %arena.cur, i64 ptrtoint (ptr getelementptr (<{ i32, i16, i16 }>, ptr null, i32 1) to i64))
-  %rec.fld = getelementptr inbounds <{ i32, i16, i16 }>, ptr %rec.alloc, i32 0, i32 0
+  %rec.fld = getelementptr inbounds nuw <{ i32, i16, i16 }>, ptr %rec.alloc, i32 0, i32 0
   store i32 %coerce.trunc, ptr %rec.fld, align 4
-  %rec.fld1 = getelementptr inbounds <{ i32, i16, i16 }>, ptr %rec.alloc, i32 0, i32 1
+  %rec.fld1 = getelementptr inbounds nuw <{ i32, i16, i16 }>, ptr %rec.alloc, i32 0, i32 1
   store i16 1, ptr %rec.fld1, align 2
-  %rec.fld2 = getelementptr inbounds <{ i32, i16, i16 }>, ptr %rec.alloc, i32 0, i32 2
+  %rec.fld2 = getelementptr inbounds nuw <{ i32, i16, i16 }>, ptr %rec.alloc, i32 0, i32 2
   store i16 0, ptr %rec.fld2, align 2
   store ptr %rec.alloc, ptr %"var.pfd'", align 8
   %var.load3 = load ptr, ptr %"var.pfd'", align 8
@@ -577,7 +589,7 @@ entry:
 
 and.48.then:                                      ; preds = %entry
   %var.load6 = load ptr, ptr %"var.pfd'", align 8
-  %fld.gep = getelementptr inbounds <{ i32, i16, i16 }>, ptr %var.load6, i32 0, i32 2
+  %fld.gep = getelementptr inbounds nuw <{ i32, i16, i16 }>, ptr %var.load6, i32 0, i32 2
   %fld.load = load i16, ptr %fld.gep, align 2
   %coerce.sext = sext i16 %fld.load to i64
   %bandtmp = and i64 %coerce.sext, 1
@@ -604,11 +616,11 @@ entry:
   %coerce.trunc = trunc i64 %var.load to i32
   %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
   %rec.alloc = call ptr @dva_arena_alloc(ptr %arena.cur, i64 ptrtoint (ptr getelementptr (<{ i32, i16, i16 }>, ptr null, i32 1) to i64))
-  %rec.fld = getelementptr inbounds <{ i32, i16, i16 }>, ptr %rec.alloc, i32 0, i32 0
+  %rec.fld = getelementptr inbounds nuw <{ i32, i16, i16 }>, ptr %rec.alloc, i32 0, i32 0
   store i32 %coerce.trunc, ptr %rec.fld, align 4
-  %rec.fld1 = getelementptr inbounds <{ i32, i16, i16 }>, ptr %rec.alloc, i32 0, i32 1
+  %rec.fld1 = getelementptr inbounds nuw <{ i32, i16, i16 }>, ptr %rec.alloc, i32 0, i32 1
   store i16 4, ptr %rec.fld1, align 2
-  %rec.fld2 = getelementptr inbounds <{ i32, i16, i16 }>, ptr %rec.alloc, i32 0, i32 2
+  %rec.fld2 = getelementptr inbounds nuw <{ i32, i16, i16 }>, ptr %rec.alloc, i32 0, i32 2
   store i16 0, ptr %rec.fld2, align 2
   store ptr %rec.alloc, ptr %"var.pfd'", align 8
   %var.load3 = load ptr, ptr %"var.pfd'", align 8
@@ -624,7 +636,7 @@ entry:
 
 and.49.then:                                      ; preds = %entry
   %var.load6 = load ptr, ptr %"var.pfd'", align 8
-  %fld.gep = getelementptr inbounds <{ i32, i16, i16 }>, ptr %var.load6, i32 0, i32 2
+  %fld.gep = getelementptr inbounds nuw <{ i32, i16, i16 }>, ptr %var.load6, i32 0, i32 2
   %fld.load = load i16, ptr %fld.gep, align 2
   %coerce.sext = sext i16 %fld.load to i64
   %bandtmp = and i64 %coerce.sext, 4

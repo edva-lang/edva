@@ -1428,6 +1428,7 @@ view_vars = ast::Names()
 declared_fns = ast::Names()
 called_fns = ast::Names()
 user_fns = ast::Names()
+noreturn_fns = ast::Names()
 value_used_fns = ast::Names()
 fn_alias_vars = ast::Names()
 fn_alias_tgts = ast::Names()
@@ -3329,6 +3330,13 @@ annotate_expr = ctx, env, expr =>
                   |
                      !has_name_in(value_used_fns, resolved_name)
                         | (value_used_fns += resolved_name)
+               !env.in_lvalue
+                  |
+                     inv_reason = type_env::init_invalid_reason(env, resolved_name)
+                     inv_reason != ""
+                        |
+                           unify::add_error(ctx, 3135,
+                             "Use of " + inv_reason + " variable '" + resolved_name + "'.")
                !env.in_lvalue && type_env::init_is_tracked(env, resolved_name) &&
                  (env.in_member_target | !type_env::init_is_ok(env, resolved_name) | !type_env::init_is_fully_init(env, resolved_name, b.ut))
                  |
@@ -3641,7 +3649,12 @@ annotate_expr = ctx, env, expr =>
                      op1 = b.0
                      lhs1 = annotate_expr(ctx, env, b.1)
                      rhs1 = annotate_expr(ctx, env, b.2)
+                     saved_bl1 = ctx.cur_line
+                     saved_bc1 = ctx.cur_col
+                     b.line > 0 | unify::set_pos(ctx, b.line, b.col)
                      res_ut1 = annotate_bin_op(ctx, op1, lhs1.ut, rhs1.ut)
+                     ctx.cur_line = saved_bl1
+                     ctx.cur_col = saved_bc1
                      ti1 = unify::type_info_from_utype(ctx, res_ut1)
                      lay1 = layout::compute_layout(ctx, res_ut1)
                      tast::mk_typed_bin(op1, lhs1, rhs1, res_ut1, ti1,
@@ -3660,7 +3673,12 @@ annotate_expr = ctx, env, expr =>
                            --| tast::mk_lit_flag(res_f, 0, 0)
                lhs2 = annotate_expr(ctx, env, b.1)
                rhs2 = annotate_expr(ctx, env, b.2)
+               saved_bl2 = ctx.cur_line
+               saved_bc2 = ctx.cur_col
+               b.line > 0 | unify::set_pos(ctx, b.line, b.col)
                res_ut2 = annotate_bin_op(ctx, op2, lhs2.ut, rhs2.ut)
+               ctx.cur_line = saved_bl2
+               ctx.cur_col = saved_bc2
                ti2 = unify::type_info_from_utype(ctx, res_ut2)
                lay2 = layout::compute_layout(ctx, res_ut2)
                tast::mk_typed_bin(op2, lhs2, rhs2, res_ut2, ti2, lay2, b.line, b.col)
@@ -3804,7 +3822,8 @@ annotate_expr = ctx, env, expr =>
                                           |
                                              check_no_closing_return(ctx, fe.body)
                                              annotate_expr(ctx, env, fe.body)
-                                       assign_fn_errs1 = unify::error_count(ctx) > assign_fn_errs0
+                                       is_inv_scc = is_top && has_name_in(invalid_scc_fns, name)
+                                       assign_fn_errs1 = is_inv_scc || unify::error_count(ctx) > assign_fn_errs0
                                        cur_fn_name ::= saved_assign_fn
                                        cur_expected_ut ::= saved_assign_exp
                                        is_view_expr(fe.body)
@@ -3849,6 +3868,11 @@ annotate_expr = ctx, env, expr =>
                                  cur_expected_ut ::= saved_arr_exp2
                            is_compound
                               |
+                                 inv_c = type_env::init_invalid_reason(env, name)
+                                 inv_c != ""
+                                    |
+                                       unify::add_error(ctx, 3135,
+                                         "Use of " + inv_c + " variable '" + name + "'.")
                                  c_tb
                                     [Prim p]
                                        (p [Builder])
@@ -3949,10 +3973,18 @@ annotate_expr = ctx, env, expr =>
                               |
                                  type_env::bind_local(env, name,
                                    rhs'.ut, rhs'.ti, is_mut)
-                     name != ""
+                     name != "" && !a.4
                         | type_env::init_mark_whole(env, name)
+                     is_global
+                        | clear_handles_referenced_by(env, val_expr)
                      val_expr
                         [Call ce_rhs]
+                           !is_global && !is_compound && !a.4 && name != "" && is_handle_producer_fn(ce_rhs.fn_name)
+                              | type_env::init_mark_handle_owned(env, name)
+                           type_env::lookup_user_type(env, ce_rhs.fn_name)
+                              |
+                                 ce_rhs.args @ h_arg =>
+                                    clear_handles_referenced_by(env, h_arg)
                            ce_rhs.fn_name != "" && name != ""
                               |
                                  g_opt = type_env::lookup_generic(env,
@@ -3971,6 +4003,10 @@ annotate_expr = ctx, env, expr =>
                                                 fn_alias_vars += name
                                                 fn_alias_tgts += cvn
                         [Var v_rhs]
+                           !is_global && !a.4 && name != "" && type_env::init_is_handle_owned(env, v_rhs)
+                              |
+                                 type_env::init_clear_handle_owned(env, v_rhs)
+                                 !is_compound | type_env::init_mark_handle_owned(env, name)
                            is_gen_var = type_env::is_generic_binding(env,
                              v_rhs)
                            is_gen_var && name != ""
@@ -4027,6 +4063,15 @@ annotate_expr = ctx, env, expr =>
          inner_te = annotate_expr(ctx, env, u.1)
          cur_expected_ut ::= saved_un_exp
          res_ut = annotate_unary_op(ctx, env, op, inner_te.ut, u.1)
+         op [Freeze]
+            u.1 [Var bv]
+               bv != "" && !env.in_lvalue
+                  |
+                     fr_name = type_env::lookup_binding(env, bv)
+                        | fb =>
+                           fb.depth == 0 | fb.name | bv
+                        | bv
+                     type_env::init_mark_frozen(env, fr_name)
          ti = unify::type_info_from_utype(ctx, res_ut)
          lay = layout::compute_layout(ctx, res_ut)
          tast::mk_typed_unary(op, inner_te, res_ut, ti, lay, u.line, u.col)
@@ -4155,19 +4200,25 @@ annotate_expr = ctx, env, expr =>
                   |
                      root_var = member_root_name(m.target)
                      !member_has_module_access(m.target) &&
-                       !type_env::is_marked_global(env, root_var) &&
-                       type_env::init_is_tracked(env, root_var)
+                       !type_env::is_marked_global(env, root_var)
                        |
                           ipath = root + "." + fname'
-                          ok = type_env::init_is_ok(
-                             env, ipath)
-                          !ok
+                          inv_m = type_env::init_invalid_reason(env, ipath)
+                          inv_m != ""
                              |
-                                eb = {80}
-                                eb += ("Field '", fname', "' of '", root,
-                                  "' read before init.")
-                                unify::add_error(
-                                   ctx, 3130, +eb)
+                                unify::add_error(ctx, 3135,
+                                  "Use of " + inv_m + " field '" + fname' + "' of '" + root + "'.")
+                          type_env::init_is_tracked(env, root_var)
+                             |
+                                ok = type_env::init_is_ok(
+                                   env, ipath)
+                                !ok
+                                   |
+                                      eb = {80}
+                                      eb += ("Field '", fname', "' of '", root,
+                                        "' read before init.")
+                                      unify::add_error(
+                                         ctx, 3130, +eb)
                fld_ut = unify::fresh_var(ctx)
                c_tgt = unify::canon(ctx, target_te.ut)
                c_tgt
@@ -4224,7 +4275,7 @@ annotate_expr = ctx, env, expr =>
                            elem_ut = elem_fld.ut
                            flen = ?fname'
                            flen == 1
-                              | (fld_ut = elem_ut)
+                              | fld_ut = elem_ut
                               |
                                  res_fields' = unify::UFields()
                                  flen @ res_fields' += unify::UField("", elem_ut)
@@ -4445,6 +4496,18 @@ annotate_expr = ctx, env, expr =>
            lay, 0, 0)
       [Spawn se]
          call_te = annotate_call(ctx, env, se)
+         se.args @ sa =>
+            sa
+               [Var sv]
+                  type_env::lookup_binding(env, sv)
+                     | sb =>
+                        c_sb = unify::canon(ctx, sb.ut)
+                        is_owned_sp = (c_sb [Array, Slice, Map, Rec]) ||
+                           (c_sb [Prim sp_p] (sp_p [Builder]) | <->)
+                        is_owned_sp
+                           |
+                              sp_name = sb.depth == 0 | sb.name | sv
+                              type_env::init_mark_moved(env, sp_name)
          ret_ram = unify::ram_pp(call_te.ut, unify::prim_error!)
          ti = unify::type_info_from_utype(ctx, ret_ram)
          lay = layout::compute_layout(ctx, ret_ram)
@@ -4510,6 +4573,7 @@ annotate_expr = ctx, env, expr =>
                                  tast::mk_typed_return(<+ val_te +>, unify::prim_unit!,
                                    ast::TypeInfo(Prim, ast::ValueType(Unit)), tast::layout_void!, r.line, r.col)
                               |
+                                 check_unclosed_handles(ctx, env)
                                  tast::mk_typed_return(<-->, unify::prim_unit!,
                                    ast::TypeInfo(Prim, ast::ValueType(Unit)), tast::layout_void!, r.line, r.col)
                         |
@@ -4521,6 +4585,8 @@ annotate_expr = ctx, env, expr =>
                                    ast::TypeInfo(Prim, ast::ValueType(Unit)), tast::layout_void!, r.line, r.col)
                               |
                                  val_te = annotate_expr(ctx, env, r.val)
+                                 clear_handles_referenced_by(env, r.val)
+                                 check_unclosed_handles(ctx, env)
                                  shape_ok = check_return_ram_shape(ctx, ret_ut, val_te.ut)
                                  shape_ok
                                     |
@@ -4535,12 +4601,15 @@ annotate_expr = ctx, env, expr =>
                      r.has_val
                         |
                            val_te = annotate_expr(ctx, env, r.val)
+                           clear_handles_referenced_by(env, r.val)
+                           check_unclosed_handles(ctx, env)
                            ret_v = unify::fresh_var(ctx)
                            env.cur_fn_ret = <+ ret_v +>
                            unify::unify(ctx, ret_v, val_te.ut)
                            tast::mk_typed_return(<+ val_te +>, unify::prim_unit!,
                              ast::TypeInfo(Prim, ast::ValueType(Unit)), tast::layout_void!, r.line, r.col)
                         |
+                           check_unclosed_handles(ctx, env)
                            tast::mk_typed_return(<-->, unify::prim_unit!,
                              ast::TypeInfo(Prim, ast::ValueType(Unit)), tast::layout_void!, r.line, r.col)
       [UserDiag diag]
@@ -5528,17 +5597,24 @@ is_known_intrinsic = ["%min", "%max", "%clamp", "%abs", "%shuffle",
   "%rotl", "%rotr",
   "%pow", "%sin", "%cos", "%exp2", "%log2", "%uadd_sat", "%usub_sat",
   "%fmuladd", "%memcpy", "%memmove", "%memset", "%ptrmask", "%bitcast",
-  "%to_str"]
+  "%to_str",
+  "%aesenc", "%aesenclast", "%aesdec", "%aesdeclast", "%aesimc",
+  "%aeskeygenassist", "%pclmulqdq", "%cpu_has", "%target_feature",
+  "%umulh", "%aesenc_into", "%aesenclast_into", "%pclmulqdq_into"]
 
 expected_intrinsic_nargs: String => Int
 expected_intrinsic_nargs =
    ["%abs", "%all", "%any", "%sum", "%prod", "%sqrt",
      "%floor", "%ceil", "%trunc", "%round",
      "%popcount", "%clz", "%ctz", "%bswap", "%bitreverse",
-     "%sin", "%cos", "%exp2", "%log2", "%to_str"] 1
+     "%sin", "%cos", "%exp2", "%log2", "%to_str", "%aesimc", "%cpu_has", "%target_feature"] 1
    ["%min", "%max", "%dot", "%copysign", "%rotl", "%rotr",
-     "%pow", "%uadd_sat", "%usub_sat", "%ptrmask", "%bitcast"] 2
-   ["%clamp", "%fma", "%fmuladd", "%memcpy", "%memmove", "%memset"] 3
+     "%pow", "%uadd_sat", "%usub_sat", "%ptrmask", "%bitcast",
+     "%aesenc", "%aesenclast", "%aesdec", "%aesdeclast", "%aeskeygenassist",
+     "%umulh"] 2
+   ["%clamp", "%fma", "%fmuladd", "%memcpy", "%memmove", "%memset", "%pclmulqdq",
+     "%aesenc_into", "%aesenclast_into"] 3
+   ["%pclmulqdq_into"] 4
    ["%shuffle"] 0
    | -1
 
@@ -5580,6 +5656,61 @@ check_bitcast_types = ctx, tgt_ut, src_ut =>
                  str::from_int(b_src) + "-bit value to " +
                  str::from_int(b_tgt) + "-bit type.")
 
+same_intrin_int_uprim: unify::UPrim, unify::UPrim => <>
+same_intrin_int_uprim = p1, p2 =>
+   p1 == p2 || ((p1 [Int, I64]) && (p2 [Int, I64]))
+
+check_intrin_same_int_type: unify::Ctx, String, unify::UType, unify::UType => ()
+check_intrin_same_int_type = ctx, name, t1, t2 =>
+   c1 = unify::canon(ctx, t1)
+   c2 = unify::canon(ctx, t2)
+   c1
+      [Prim p1]
+         c2
+            [Prim p2]
+               is_integerish_ut(ctx, c1) && is_integerish_ut(ctx, c2) && !same_intrin_int_uprim(p1, p2)
+                  |
+                     unify::add_error(ctx, 3084,
+                       "Intrinsic '" + name + "' requires matching integer types, got " +
+                       unify::show_utype(ctx, c1) + " and " + unify::show_utype(ctx, c2) + ".")
+
+check_shuffle_mask: unify::Ctx, tast::TypedExpr, Int => ()
+check_shuffle_mask = ctx, mask_te, total_lanes =>
+   c_mask = unify::canon(ctx, mask_te.ut)
+   is_named_rec = c_mask
+      [Rec mflds] ?mflds > 0 && (mflds(0) | f0 => f0.rec_name != "" | <->)
+      | <->
+   is_named_rec
+      |
+         unify::add_error(ctx, 3084,
+           "Intrinsic '%shuffle' requires a literal tuple of integer literals as its mask.")
+      |
+         mask_te.kind
+            [Record m_fields]
+               ?m_fields == 0
+                  |
+                     unify::add_error(ctx, 3084,
+                       "Intrinsic '%shuffle' requires a non-empty literal tuple mask.")
+                  |
+                     bad_lane' = <->
+                     m_fields @ mfld =>
+                        mfld.val.kind
+                           [LitInt idx]
+                              total_lanes > 0 && (idx < 0 || idx !< total_lanes)
+                                 |
+                                    unify::add_error(ctx, 3084,
+                                      "Shuffle mask index " + str::from_int(idx) +
+                                      " out of range (0.." + str::from_int(total_lanes - 1) +
+                                      ") in '%shuffle'.")
+                           | (bad_lane' = <+>)
+                     bad_lane'
+                        |
+                           unify::add_error(ctx, 3084,
+                             "Intrinsic '%shuffle' requires a literal tuple of integer literals as its mask.")
+            |
+               unify::add_error(ctx, 3084,
+                 "Intrinsic '%shuffle' requires a literal tuple of integer literals as its mask.")
+
 intrin_scalar_ut: unify::Ctx, unify::UType => unify::UType
 intrin_scalar_ut = ctx, ut =>
    c = unify::canon(ctx, ut)
@@ -5614,11 +5745,56 @@ memory_intrinsic_ret = ctx, ut =>
    is_nonnull = c_ut [Prim p] (p [RawPtr, Builder, Str]) | <->
    is_nonnull | unify::prim_rawptr! | unify::prim_nullable_ptr!
 
+is_u64x2_rec: unify::Ctx, unify::UType => <>
+is_u64x2_rec = ctx, ut =>
+   c = unify::canon(ctx, ut)
+   c
+      [Var] <+>
+      [Rec flds]
+         ?flds == 2 && is_integerish_ut(ctx, rec_elem(ctx, ut))
+      | <->
+
 compute_intrinsic_ret_ut: unify::Ctx, String, tast::TypedExprs,
   tast::TypedExpr, tast::TypedExpr, tast::TypedExpr => unify::UType
 compute_intrinsic_ret_ut = ctx, name, args, a0, a1, a2 =>
    name
       ["%to_str"] unify::prim_str!
+      ["%cpu_has"]
+         check_intrin_arg(ctx, name, is_str_ut(ctx, a0.ut))
+         unify::prim_flag!
+      ["%target_feature"]
+         check_intrin_arg(ctx, name, is_str_ut(ctx, a0.ut))
+         unify::prim_unit!
+      ["%aesimc"]
+         check_intrin_arg(ctx, name, is_u64x2_rec(ctx, a0.ut))
+         a0.ut
+      ["%aesenc", "%aesenclast", "%aesdec", "%aesdeclast"]
+         check_intrin_arg(ctx, name, is_u64x2_rec(ctx, a0.ut) && is_u64x2_rec(ctx, a1.ut))
+         unify::unify(ctx, a0.ut, a1.ut)
+         a0.ut
+      ["%aeskeygenassist"]
+         check_intrin_arg(ctx, name, is_u64x2_rec(ctx, a0.ut) && is_integerish_ut(ctx, a1.ut))
+         a0.ut
+      ["%pclmulqdq"]
+         check_intrin_arg(ctx, name, is_u64x2_rec(ctx, a0.ut) && is_u64x2_rec(ctx, a1.ut) && is_integerish_ut(ctx, a2.ut))
+         unify::unify(ctx, a0.ut, a1.ut)
+         a0.ut
+      ["%umulh"]
+         check_intrin_arg(ctx, name, is_integerish_ut(ctx, a0.ut) && is_integerish_ut(ctx, a1.ut))
+         unify::unify(ctx, a0.ut, a1.ut)
+         a0.ut
+      ["%aesenc_into", "%aesenclast_into"]
+         check_intrin_arg(ctx, name, is_u64x2_rec(ctx, a0.ut) && is_u64x2_rec(ctx, a1.ut) && is_u64x2_rec(ctx, a2.ut))
+         unify::unify(ctx, a0.ut, a1.ut)
+         unify::unify(ctx, a0.ut, a2.ut)
+         unify::prim_unit!
+      ["%pclmulqdq_into"]
+         a3 = ?args > 3 | args(3).expect("missing arg3") | a2
+         check_intrin_arg(ctx, name, is_u64x2_rec(ctx, a0.ut) && is_u64x2_rec(ctx, a1.ut) &&
+           is_u64x2_rec(ctx, a2.ut) && is_integerish_ut(ctx, a3.ut))
+         unify::unify(ctx, a0.ut, a1.ut)
+         unify::unify(ctx, a0.ut, a2.ut)
+         unify::prim_unit!
       ["%ptrmask"]
          check_intrin_arg(ctx, name, is_int_or_ptr_ut(ctx, a0.ut))
          check_intrin_arg(ctx, name, is_integerish_ut(ctx, a1.ut))
@@ -5651,8 +5827,16 @@ compute_intrinsic_ret_ut = ctx, name, args, a0, a1, a2 =>
             | a0.ut
       ["%shuffle"]
          mask_te = ?args == 3 | a2 | a1
+         check_intrin_arg(ctx, name, is_cmp_rec(ctx, a0.ut))
+         ?args == 3
+            |
+               check_intrin_arg(ctx, name, is_cmp_rec(ctx, a1.ut))
+               unify::unify(ctx, a0.ut, a1.ut)
          c_mask = unify::canon(ctx, mask_te.ut)
          c_v0 = unify::canon(ctx, a0.ut)
+         v0_count = c_v0 [Rec vflds] ?vflds | 0
+         total_lanes = ?args == 3 | v0_count * 2 | v0_count
+         check_shuffle_mask(ctx, mask_te, total_lanes)
          elem_ut = c_v0
             [Rec vflds] first_rec_field_ut(vflds)
             | a0.ut
@@ -5663,7 +5847,10 @@ compute_intrinsic_ret_ut = ctx, name, args, a0, a1, a2 =>
          unify::mk_rec(out_flds)
       ["%min", "%max"]
          check_intrin_arg(ctx, name, is_num_or_num_rec_ut(ctx, a0.ut) && is_num_or_num_rec_ut(ctx, a1.ut))
-         unify::unify(ctx, intrin_scalar_ut(ctx, a0.ut), intrin_scalar_ut(ctx, a1.ut))
+         s0 = intrin_scalar_ut(ctx, a0.ut)
+         s1 = intrin_scalar_ut(ctx, a1.ut)
+         check_intrin_same_int_type(ctx, name, s0, s1)
+         unify::unify(ctx, s0, s1)
          c0 = unify::canon(ctx, a0.ut)
          c1 = unify::canon(ctx, a1.ut)
          c0 [Rec] a0.ut | (c1 [Rec] a1.ut | a0.ut)
@@ -5683,8 +5870,13 @@ compute_intrinsic_ret_ut = ctx, name, args, a0, a1, a2 =>
          check_intrin_arg(ctx, name, is_num_or_num_rec_ut(ctx, a0.ut) &&
            is_num_or_num_rec_ut(ctx, a1.ut) && is_num_or_num_rec_ut(ctx, a2.ut))
          s0 = intrin_scalar_ut(ctx, a0.ut)
-         unify::unify(ctx, s0, intrin_scalar_ut(ctx, a1.ut))
-         unify::unify(ctx, s0, intrin_scalar_ut(ctx, a2.ut))
+         s1 = intrin_scalar_ut(ctx, a1.ut)
+         s2 = intrin_scalar_ut(ctx, a2.ut)
+         check_intrin_same_int_type(ctx, name, s0, s1)
+         check_intrin_same_int_type(ctx, name, s0, s2)
+         check_intrin_same_int_type(ctx, name, s1, s2)
+         unify::unify(ctx, s0, s1)
+         unify::unify(ctx, s0, s2)
          c0 = unify::canon(ctx, a0.ut)
          c1 = unify::canon(ctx, a1.ut)
          c2 = unify::canon(ctx, a2.ut)
@@ -6323,7 +6515,7 @@ annotate_record_ctor_fields = ctx, env, ce, udef, flds, fields, nf, is_bitfield,
    pre_stmts = tast::TypedExprs()
    new_args = ast::Exprs()
    !needs_eval_temps
-      | (new_args = effective_args)
+      | new_args = effective_args
       |
          effective_args @ arg, ai =>
             arg
@@ -6410,7 +6602,18 @@ annotate_record_ctor_fields = ctx, env, ce, udef, flds, fields, nf, is_bitfield,
       fld_ut_opt = (idx !< 0 && idx < ?flds | <+ (flds(idx) | _ | unify::UField("", unify::UType(None))).ut +> | <-->)
       saved_ctor_exp = cur_expected_ut
       cur_expected_ut ::= fld_ut_opt
+      saved_closed' = env.init.closed
+      is_splat_copy = has_splat' &&
+         (val_expr [Member vm] vm.line == 0 && vm.col == 0 && vm.field_name == fld.name | <->)
+      is_splat_copy
+         |
+            vm_root = val_expr [Member vm] member_root_str(vm.target) | ""
+            vm_root != "" && ?env.init.closed > 0
+               |
+                  cl2 = type_env::init_remove_name(env.init.closed, vm_root + "." + fld.name)
+                  env.init = env.init(closed = cl2)
       val_te = annotate_expr(ctx, env, val_expr)
+      is_splat_copy | (env.init = env.init(closed = saved_closed'))
       cur_expected_ut ::= saved_ctor_exp
       idx !< 0 && idx < ?flds
          |
@@ -6474,8 +6677,12 @@ annotate_record_ctor = ctx, env, ce, udef, flds =>
                   [Prim p]
                      p
                         [RawPtr, NullablePtr]
-                           is_raw_cast' = <+>
-                           raw_te' = a0_te
+                           f0_is_ptr = nf == 1 &&
+                             (fields(0) | f0 => (f0.val_type [RawPtr, NullablePtr]) | <->)
+                           !f0_is_ptr
+                              |
+                                 is_raw_cast' = <+>
+                                 raw_te' = a0_te
                         [Int, I8, I16, I32, I64, U8, U16, U32, U64]
                            <>(bf_opt)
                               |
@@ -7078,6 +7285,25 @@ annotate_call_normal = ctx, env, ce =>
                                     | unify::unify(ctx, ret_ut, unify::poison_utype!)
                ti = unify::type_info_from_utype(ctx, ret_ut)
                lay = layout::compute_layout(ctx, ret_ut)
+               is_handle_closer_fn(call_fn_name') && ?ce.args == 1
+                  |
+                     cl_arg = ce.args(0).expect("missing close arg")
+                     cl_arg
+                        [Var cv]
+                           cv_name = type_env::lookup_binding(env, cv)
+                              | cb =>
+                                 cb.depth == 0 | cb.name | cv
+                              | cv
+                           type_env::init_mark_closed(env, cv_name)
+                           type_env::init_clear_handle_owned(env, cv_name)
+                        [Member cm]
+                           cm_root = member_root_str(cm.target)
+                           cm_root != "" && cm.field_name != ""
+                              | type_env::init_mark_closed(env, cm_root + "." + cm.field_name)
+               ?env.init.owned_handles > 0
+                  |
+                     ce.args @ h_arg =>
+                        clear_handles_in_ctor_expr(env, h_arg)
                tast::mk_typed_call(call_fn_name', target_val', typed_args,
                  ret_ut, ti, lay, ce.line, ce.col)
 
@@ -7140,6 +7366,10 @@ annotate_fn = ctx, env, fe, is_disc =>
       | unify::add_error(ctx, 3150, diag::E3150_view_escape_frame!)
    view_vars ::= saved_views
    cur_expected_ut ::= saved_exp
+   !expr_is_jump(body_te)
+      |
+         !is_disc | clear_handles_referenced_by(env, tail_expr(fe.body))
+         check_unclosed_handles(ctx, env)
    type_env::init_restore(env, saved_init)
    env.in_fn = saved_in_fn
    env.cur_fn_ret = saved_fn_ret
@@ -7152,6 +7382,76 @@ annotate_fn = ctx, env, fe, is_disc =>
    ctx.cur_line = saved_fn_line
    ctx.cur_col = saved_fn_col
    mk_lambda_te_at(fe.params, body_te, fn_ut, ti, lam_line, lam_col)
+
+is_handle_producer_fn: String => <>
+is_handle_producer_fn = name =>
+   name ["libc::open", "libc::open_mode", "libc::creat", "libc::socket",
+     "libc::accept", "libc::epoll_create1", "os::open"]
+
+is_handle_closer_fn: String => <>
+is_handle_closer_fn = name =>
+   name ["libc::close", "os::close", "net::close_fd"]
+
+tail_expr: ast::Expr => ast::Expr
+tail_expr = e =>
+   e
+      [Block b]
+         n = ?b
+         n > 0 | tail_expr(b(n - 1).expect("missing b")) | e
+      [Bin t]
+         t.0 [Seq] tail_expr(t.2) | e
+      | e
+
+clear_handles_referenced_by: type_env::TypeEnv, ast::Expr => ()
+clear_handles_referenced_by = env, e =>
+   ?env.init.owned_handles == 0 | --|
+   kept = ast::Names()
+   env.init.owned_handles @ h =>
+      !expr_refs_var_name(e, h) | kept += h
+   ?kept != ?env.init.owned_handles
+      | env.init = env.init(owned_handles = kept)
+
+clear_handles_in_ctor_expr: type_env::TypeEnv, ast::Expr => ()
+clear_handles_in_ctor_expr = env, e =>
+   ?env.init.owned_handles == 0 | --|
+   e
+      [NamedArg na]
+         clear_handles_in_ctor_expr(env, na.val)
+      [Call ac]
+         type_env::lookup_user_type(env, ac.fn_name)
+            |
+               ac.args @ h_arg =>
+                  clear_handles_referenced_by(env, h_arg)
+            |
+               ac.args @ h_arg =>
+                  clear_handles_in_ctor_expr(env, h_arg)
+
+check_unclosed_handles: unify::Ctx, type_env::TypeEnv => ()
+check_unclosed_handles = ctx, env =>
+   env.init.owned_handles @ h =>
+      unify::add_error(ctx, 3136,
+        "Owned OS handle '" + h + "' leaves scope without being closed, returned, or moved.")
+
+extract_failed_fd_guard: ast::Expr, Int => String
+extract_failed_fd_guard = cond, br_idx =>
+   cond
+      [Bin b]
+         b.1 [Var fd_name]
+            b.2 [Int n]
+               br_idx == 0 && (
+                  ((b.0 [Lt]) && n == 0) ||
+                  ((b.0 [NotGt]) && n == -1) ||
+                  ((b.0 [Eq]) && n == -1)
+               ) | --| fd_name
+               br_idx == 1 && (
+                  ((b.0 [NotLt]) && n == 0) ||
+                  ((b.0 [Gt]) && n == -1) ||
+                  ((b.0 [NotEq]) && n == -1)
+               ) | --| fd_name
+               ""
+            | ""
+         | ""
+      | ""
 
 body_closing_return: ast::Expr => <ast::ReturnExpr|>
 body_closing_return = e =>
@@ -7177,12 +7477,32 @@ expr_is_jump = te =>
       [CycleJump] <+>
       [Return] <+>
       [Exit] <+>
+      [Call c]
+         c.0 != "" && (has_name_in(noreturn_fns, c.0) || (c.0 ["os::exit_now", "sys::exit"]))
+      [Bin bn]
+         (bn.0 [Seq]) && expr_is_jump(bn.2)
       [Block b]
          n = ?b
          n > 0
             |
                last = b(n - 1) | _ | tast::mk_lit_unit(0, 0)
                expr_is_jump(last)
+            | <->
+      [Choice ch]
+         n_br = ?ch.1
+         n_br !< 2
+            |
+               def_br = tast::TypedBranch(ast::GuardKind(Case),
+                 tast::TypedExprs(), <--> , ast::Names(), ast::Names(),
+                 tast::mk_lit_unit(0, 0))
+               last_br = ch.1(n_br - 1) | _ | def_br
+               last_br.kind [Bare]
+                  |
+                     all_j' = <+>
+                     ch.1 @ br =>
+                        !expr_is_jump(br.body) | all_j' = <->
+                     all_j'
+                  | <->
             | <->
       | <->
 
@@ -7831,6 +8151,8 @@ annotate_choice = ctx, env, ch, is_disc =>
    num_joins' = 0
    ch.branches @ br, i =>
       type_env::init_restore(env, type_env::init_snapshot_of(init_pre))
+      failed_fd = extract_failed_fd_guard(ch.cond, i)
+      failed_fd != "" | type_env::init_clear_handle_owned(env, failed_fd)
       c_cond = unify::canon(ctx, cond_te.ut)
       payload_ut' = unify::fresh_var(ctx)
       has_pay' = <->
@@ -8067,7 +8389,21 @@ annotate_choice = ctx, env, ch, is_disc =>
       tbr = tast::TypedBranch(br_kind', typed_cvs, pred_opt,
         br.variant_names, cur_bind_vars, body_te)
       tb_list += tbr
-   has_merged' | type_env::init_restore(env, init_merged')
+   is_exhaustive'
+      | (has_merged' | type_env::init_restore(env, init_merged'))
+      |
+         fallthrough_init' = init_pre
+         ?ch.branches == 1
+            |
+               ft_failed_fd = extract_failed_fd_guard(ch.cond, 1)
+               ft_failed_fd != ""
+                  |
+                     type_env::init_restore(env, type_env::init_snapshot_of(init_pre))
+                     type_env::init_clear_handle_owned(env, ft_failed_fd)
+                     fallthrough_init' = type_env::init_snapshot(env)
+         has_merged'
+            | type_env::init_restore(env, type_env::init_merge_two(fallthrough_init', init_merged'))
+            | type_env::init_restore(env, fallthrough_init')
    final_ut' = unify::prim_unit!
    is_exhaustive' && !is_disc && num_joins' > 0
       | (final_ut' = res_ut)
@@ -8266,6 +8602,8 @@ annotate_member_write = ctx, env, mm, val_expr, is_compound =>
    target_te = annotate_expr(ctx, env, mm.target)
    env.in_lvalue = saved_lvalue
    rhs = annotate_expr(ctx, env, val_expr)
+   ?env.init.owned_handles > 0
+      | clear_handles_in_ctor_expr(env, val_expr)
    fname' = mm.field_name
    resolved_idx' = -1
    c_tgt_w = unify::canon(ctx, target_te.ut)
@@ -8613,6 +8951,11 @@ annotate_scc = ctx, env, exprs, name, is_recursive =>
                                        check_no_closing_return(ctx, fe.body)
                                        body_te = annotate_expr(ctx, env,
                                          fe.body)
+                                       !expr_is_jump(body_te)
+                                          |
+                                             !is_ret_unit'
+                                                | clear_handles_referenced_by(env, tail_expr(fe.body))
+                                             check_unclosed_handles(ctx, env)
                                        scc_had_err = unify::error_count(ctx) > scc_errs0
                                        cur_fn_name ::= saved_decl_fn
                                        cur_expected_ut ::= saved_decl_exp
@@ -8625,6 +8968,8 @@ annotate_scc = ctx, env, exprs, name, is_recursive =>
                                              inv0 = invalid_scc_fns
                                              inv0 += name
                                              invalid_scc_fns ::= inv0
+                                             type_env::cache_fn_body(env, name,
+                                               body_te)
                                              unify::canon(ctx, f.ret) [Var] unify::unify(ctx, f.ret, unify::poison_utype!)
                                           |
                                              can_cache
@@ -8750,6 +9095,9 @@ check_ground = ctx, env, exprs, name =>
 
 register_foreign_decl: type_env::TypeEnv, ast::ForeignFnDecl => ()
 register_foreign_decl = env, f =>
+   is_nr = f.is_noreturn || (f.c_name ["_exit", "exit", "abort", "quick_exit"])
+   is_nr && f.dva_name != "" && !has_name_in(noreturn_fns, f.dva_name)
+      | (noreturn_fns += f.dva_name)
    is_ret_rec = f.return_type [Record, Ram]
    is_ret_unit = f.return_type [Unit]
    ret_ut0 = is_ret_unit | unify::prim_unit! |

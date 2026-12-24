@@ -69,6 +69,7 @@
    LLVMAddModuleFlag: (M: Addr, Behavior: i32, Key: String, KeyLen: Int, Value: Addr) => ()
    LLVMValueAsMetadata: (Value: Addr) => Addr
    LLVMVoidType: () => Addr
+   LLVMInt128Type: () => Addr
    LLVMInt64Type: () => Addr
    LLVMInt32Type: () => Addr
    LLVMInt16Type: () => Addr
@@ -112,6 +113,7 @@
    LLVMSetGlobalConstant: (GlobalVar: Addr, IsConstant: Int) => ()
    LLVMSetUnnamedAddr: (GlobalVar: Addr, HasUnnamedAddr: Int) => ()
    LLVMSetLinkage: (GlobalVar: Addr, Linkage: Int) => ()
+   LLVMSetVisibility: (GlobalVar: Addr, Viz: Int) => ()
    LLVMSetSection: (GlobalVar: Addr, Section: String) => ()
    LLVMSetThreadLocal: (GlobalVar: Addr, IsThreadLocal: Int) => ()
    LLVMBuildAlloca: (Builder: Addr, Ty: Addr, Name: String) => Addr
@@ -298,6 +300,8 @@
    LLVMGetEnumAttributeKindForName: (Name: String, SLen: Int) => Int
    LLVMCreateEnumAttribute: (C: Addr, KindID: Int, Val: Int) => Addr
    LLVMAddAttributeAtIndex: (F: Addr, Idx: Int, A: Addr) => ()
+   LLVMRemoveStringAttributeAtIndex: (F: Addr, Idx: Int, K: String, KLen: Int) => ()
+   LLVMGetInlineAsm: (Ty: Addr, AsmString: String, AsmStringSize: Int, Constraints: String, ConstraintsSize: Int, HasSideEffects: Int, IsAlignStack: Int, Dialect: Int, CanThrow: Int) => Addr
    LLVMGetMDKindIDInContext: (C: Addr, Name: String, SLen: Int) => Int
    LLVMValueAsMetadata: (Val: Addr) => Addr
    LLVMMDNodeInContext2: (C: Addr, MDs: < Addr | >, Count: Int) => Addr

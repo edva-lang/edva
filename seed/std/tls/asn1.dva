@@ -1,0 +1,161 @@
+// src/asn1.dva — Strict ASN.1 DER TLV parser, OID/time decoders, and PEM block extractor.
+
+#use base64
+#use str
+#use time
+
+#public
+   TAG_BOOL      = 0x01
+   TAG_INT       = 0x02
+   TAG_BITSTR    = 0x03
+   TAG_OCTETSTR  = 0x04
+   TAG_NULL      = 0x05
+   TAG_OID       = 0x06
+   TAG_UTF8STR   = 0x0C
+   TAG_PRINTSTR  = 0x13
+   TAG_IA5STR    = 0x16
+   TAG_UTCTIME   = 0x17
+   TAG_GENTIME   = 0x18
+   TAG_SEQ       = 0x30
+   TAG_SET       = 0x31
+
+   #type Elem (
+      tag: Int,
+      raw: String,
+      content: String,
+      next: Int
+   )
+
+   // Reads a single definite-length DER TLV element from `buf` starting at `off`.
+   read_tlv: String, Int => < Elem | String >
+   read_tlv = buf, off =>
+      n = ?buf
+      off !< n | --| <- "asn1: unexpected EOF" +>
+      tag = buf(off) .&. 0xFF
+      (off + 1) !< n | --| <- "asn1: truncated length" +>
+      l0 = buf(off + 1) .&. 0xFF
+      l0 == 0x80 | --| <- "asn1: indefinite length not allowed in DER" +>
+      len' = 0
+      hdr_len' = 2
+      l0 < 0x80
+         | len' = l0
+         |
+            num_octets = l0 .&. 0x7F
+            (num_octets == 0 || num_octets > 4) | --| <- "asn1: invalid length octet count" +>
+            (off + 2 + num_octets) > n | --| <- "asn1: truncated multi-byte length" +>
+            v' = 0
+            num_octets @ i =>
+               v' = (v' .<. 8) .|. (buf(off + 2 + i) .&. 0xFF)
+            len' = v'
+            hdr_len' = 2 + num_octets
+      val_start = off + hdr_len'
+      val_end = val_start + len'
+      val_end > n | --| <- "asn1: element length exceeds buffer" +>
+      <+ Elem(tag, buf(off..val_end), buf(val_start..val_end), val_end) ->
+
+   // Reads a DER TLV and requires it to have `expected_tag`.
+   expect_tag: String, Int, Int => < Elem | String >
+   expect_tag = buf, off, expected_tag =>
+      elem = read_tlv(buf, off)--!
+      elem.tag != expected_tag
+         | --| <- "asn1: expected tag ${str::from_int(expected_tag)}, got ${str::from_int(elem.tag)}" +>
+      <+ elem ->
+
+   // Decodes DER OID content bytes into a dotted string (e.g. "1.2.840.113549.1.1.11").
+   parse_oid: String => < String | String >
+   parse_oid = content =>
+      n = ?content
+      n == 0 | --| <- "asn1: empty OID" +>
+      first = content(0) .&. 0xFF
+      arc0 = first < 40 | 0 | (first < 80 | 1 | 2)
+      arc1 = first < 40 | first | (first < 80 | (first - 40) | (first - 80))
+      out = {32}
+      out += "${str::from_int(arc0)}.${str::from_int(arc1)}"
+      val' = 0
+      in_arc' = <->
+      1..n @ i =>
+         b = content(i) .&. 0xFF
+         val' = (val' .<. 7) .|. (b .&. 0x7F)
+         in_arc' = <+>
+         (b .&. 0x80) == 0
+            |
+               out += ".${str::from_int(val')}"
+               val' = 0
+               in_arc' = <->
+      in_arc' | --| <- "asn1: truncated OID arc" +>
+      <+ +out ->
+
+   // Parses an unsigned positive DER INTEGER into minimal big-endian bytes.
+   parse_uint_bytes: String => < String | String >
+   parse_uint_bytes = content =>
+      n = ?content
+      n == 0 | --| <- "asn1: empty INTEGER" +>
+      ((content(0) .&. 0x80) != 0) | --| <- "asn1: negative INTEGER" +>
+      (n > 1 && (content(0) .&. 0xFF) == 0)
+         | <+ content(1..n) ->
+         | <+ content ->
+
+   // Parses a DER BIT STRING, returning `(unused_bits, raw_bytes)`.
+   parse_bit_string: String => < (Int, String) | String >
+   parse_bit_string = content =>
+      n = ?content
+      n < 1 | --| <- "asn1: empty BIT STRING" +>
+      unused = content(0) .&. 0xFF
+      unused > 7 | --| <- "asn1: invalid BIT STRING unused bits" +>
+      <+ (unused, content(1..n)) ->
+
+   // Parses ASN.1 UTCTime (0x17) or GeneralizedTime (0x18) into Unix epoch seconds (UTC).
+   parse_time: Elem => < Int | String >
+   parse_time = elem =>
+      s = elem.content
+      (year, off) = elem.tag
+         [TAG_UTCTIME]
+            ?s < 13 | --| <- "asn1: invalid UTCTime" +>
+            yy = parse_2d(s, 0)--!
+            (yy < 50 | (2000 + yy) | (1900 + yy), 2)
+         [TAG_GENTIME]
+            ?s < 15 | --| <- "asn1: invalid GeneralizedTime" +>
+            (parse_2d(s, 0)--! * 100 + parse_2d(s, 2)--!, 4)
+         | --| <- "asn1: unsupported time tag" +>
+      mon = parse_2d(s, off)--!
+      day = parse_2d(s, off + 2)--!
+      hour = parse_2d(s, off + 4)--!
+      min = parse_2d(s, off + 6)--!
+      sec = parse_2d(s, off + 8)--!
+      <+ time::epoch(time::datetime_utc(year, mon, day, hour, min, sec)) ->
+
+   // Extracts and base64-decodes all PEM blocks matching `-----BEGIN <label>-----`.
+   decode_pem_blocks: String, String => String{}
+   decode_pem_blocks = pem, label =>
+      begin_hdr = "-----BEGIN ${label}-----"
+      end_hdr = "-----END ${label}-----"
+      out = String{}()
+      lines = str::split(pem, "\n")
+      in_block' = <->
+      buf' = {1024}
+      lines @ raw_line =>
+         line = str::trim(raw_line)
+         line == begin_hdr
+            |
+               in_block' = <+>
+               buf' = {1024}
+            | line == end_hdr
+               |
+                  in_block'
+                     |
+                        base64::decode(+buf', base64::Std)
+                           | der => out += der
+                           | _err => _
+                  in_block' = <->
+               |
+                  in_block' | buf' += line
+      out
+
+#private
+
+   parse_2d: String, Int => < Int | String >
+   parse_2d = s, off =>
+      c0 = s(off)
+      c1 = s(off + 1)
+      (!(c0 ['0...'9]) || !(c1 ['0...'9])) | --| <- "asn1: non-digit in time" +>
+      <+ (c0 - '0) * 10 + (c1 - '0) ->

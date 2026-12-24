@@ -218,7 +218,7 @@ walk = e, table, locals, cur_mod =>
          new_params = keep_fparams(f.params, table)
          new_ret_ti = keep_type(f.ret_record_info, table)
          ast::Expr(Foreign, ast::ForeignFnDecl(f.c_name, f.dva_name,
-           f.abi, new_params, f.return_type, new_ret_ti, f.is_variable))
+           f.abi, new_params, f.return_type, new_ret_ti, f.is_variable, f.is_noreturn))
       [Member m]
          m.is_module_access
             | ast::Expr(Var, name_of(e))

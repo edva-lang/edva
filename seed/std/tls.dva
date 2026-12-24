@@ -1,0 +1,1057 @@
+// std/tls.dva — Production pure-Edva TLS 1.3 (RFC 8446) client & sans-I/O server.
+// Zero OpenSSL/C-TLS dependencies: built on std/crypto, std/net, and std/tls/*
+// (bigint, sha384, x25519, ecdsa, rsa, aes_gcm with AES-NI fast path, asn1, x509, server).
+//
+// Supported cipher suites:
+//   - TLS_CHACHA20_POLY1305_SHA256 (0x1303)
+//   - TLS_AES_128_GCM_SHA256       (0x1301)
+//   - TLS_AES_256_GCM_SHA384       (0x1302)
+// Supported key exchange groups: x25519 (0x001D), secp256r1 (0x0017)
+// Supported CertificateVerify signatures:
+//   - ecdsa_secp256r1_sha256, ecdsa_secp384r1_sha384
+//   - rsa_pss_rsae_sha256, rsa_pss_rsae_sha384, rsa_pss_rsae_sha512
+//   - ed25519
+
+#use crypto
+#use libc
+#use net
+#use str
+#use time
+#use ./tls/aes_gcm
+#use ./tls/ecdsa
+#use ./tls/rsa
+#use ./tls/server
+#use ./tls/sha384
+#use ./tls/x25519
+#use ./tls/x509
+
+#public
+   #type ServerKey server::ServerKey
+   #type ServerCtx server::ServerCtx
+
+   server_ctx: String, String => < ServerCtx | String >
+   server_ctx = cert_path, key_path =>
+      server::server_ctx(cert_path, key_path)
+
+   server_ctx_with_alpn: String, String, String{} => < ServerCtx | String >
+   server_ctx_with_alpn = cert_path, key_path, alpn_protos =>
+      server::server_ctx_with_alpn(cert_path, key_path, alpn_protos)
+
+   server_ctx_from_pem: String, String, String{} => < ServerCtx | String >
+   server_ctx_from_pem = cert_pem, key_pem, alpn_protos =>
+      server::server_ctx_from_pem(cert_pem, key_pem, alpn_protos)
+
+   server_ctx_free: ServerCtx => ()
+   server_ctx_free = sc =>
+      server::server_ctx_free(sc)
+
+   server_session_new: ServerCtx => < Addr | String >
+   server_session_new = sc =>
+      server::server_session_new(sc)
+
+   session_free: Addr => ()
+   session_free = handle =>
+      server::session_free(handle)
+
+   session_feed: Addr, Addr, Int, Builder, Builder => Int
+   session_feed = handle, raw_in, raw_len, plain_out, net_out =>
+      server::session_feed(handle, raw_in, raw_len, plain_out, net_out)
+
+   session_encrypt: Addr, Addr, Int, Builder => Int
+   session_encrypt = handle, plain_in, plain_len, net_out =>
+      server::session_encrypt(handle, plain_in, plain_len, net_out)
+
+   session_alpn: Addr => String
+   session_alpn = handle =>
+      server::session_alpn(handle)
+
+   session_arena_bytes: Addr => Int
+   session_arena_bytes = handle =>
+      server::session_arena_bytes(handle)
+
+   session_shutdown: Addr, Builder => ()
+   session_shutdown = handle, net_out =>
+      server::session_shutdown(handle, net_out)
+
+   #type ClientConfig (
+      verify: <>,
+      ca_file: String,
+      alpn: String{}
+   )
+
+   #type ClientConn (
+      fd: Int,
+      cipher_suite: Int,
+      alpn: String,
+      peer_cert: < x509::Cert | >,
+      ints: Int{},
+      strs: String{}
+   )
+
+   default_config: () => ClientConfig
+   default_config = !=>
+      ClientConfig(<+>, "", String{}())
+
+   with_verify: ClientConfig, <> => ClientConfig
+   with_verify = cfg, v =>
+      cfg(verify = v)
+
+   with_ca_file: ClientConfig, String => ClientConfig
+   with_ca_file = cfg, path =>
+      cfg(ca_file = path)
+
+   with_alpn: ClientConfig, String => ClientConfig
+   with_alpn = cfg, proto =>
+      list = String{}()
+      cfg.alpn @ p =>
+         list += p
+      list += proto
+      cfg(alpn = list)
+
+   // Connects to `host:port` over TCP and performs a verified TLS 1.3 handshake.
+   connect: String, Int => < ClientConn | String >
+   connect = host, port =>
+      connect_with(host, port, default_config!)
+
+   // Connects to `host:port` over TCP and performs a TLS 1.3 handshake with `cfg`.
+   connect_with: String, Int, ClientConfig => < ClientConn | String >
+   connect_with = host, port, cfg =>
+      fd = net::tcp_connect(host, port)
+         | _
+         | err => --| <- "tls: TCP connect failed (${err}) for ${host}:${str::from_int(port)}" +>
+      connect_fd(fd, host, cfg)
+         | conn => <+ conn ->
+         | err =>
+            libc::close(fd)
+            <- err +>
+
+   // Wraps an already-connected TCP socket `fd` with a TLS 1.3 client handshake for `host`.
+   connect_fd: Int, String, ClientConfig => < ClientConn | String >
+   connect_fd = fd, host, cfg =>
+      // Load trusted CAs upfront if verification is enabled
+      roots = cfg.verify
+         |
+            ?cfg.ca_file > 0
+               | x509::load_ca_bundle(cfg.ca_file)--!
+               | x509::load_system_cas!--!
+         | x509::Cert{}()
+
+      client_random = rand_bytes(32)--!
+      session_id = rand_bytes(32)--!
+      x25519_priv = rand_bytes(32)--!
+      x25519_pub = x25519::public_key(x25519_priv)--!
+
+      ch1 = build_client_hello(host, client_random, session_id, GROUP_X25519, x25519_pub, "", cfg.alpn)
+      send_plain_record(fd, CT_HANDSHAKE, ch1)--!
+
+      transcript' = ch1
+      raw_buf = String{}()
+      raw_buf += ""
+      hs_buf = String{}()
+      hs_buf += ""
+
+      // Read ServerHello (or HelloRetryRequest)
+      sh_msg = read_plain_handshake(fd, raw_buf, hs_buf)--!
+      (sh_type, sh_body) = unpack_handshake(sh_msg)--!
+      sh_type != HS_SERVER_HELLO | --| <- "tls: expected ServerHello, got type ${str::from_int(sh_type)}" +>
+      sh = parse_server_hello(sh_body)--!
+
+      // Handle HelloRetryRequest if server requests secp256r1 or a cookie
+      shared_secret' = ++""
+      suite' = sh.cipher_suite
+      is_hrr = is_hrr_random(sh.random)
+      is_hrr
+         |
+            use_sha384 = suite_uses_sha384(suite')
+            ch1_hash = hash_for(use_sha384, ch1)
+            // RFC 8446 §4.4.1: synthetic message_hash replaces CH1 in transcript
+            mh = {4 + ?ch1_hash}
+            mh += (HS_MESSAGE_HASH, 0x00, 0x00, ?ch1_hash)
+            mh += ch1_hash
+            transcript' = +mh + sh_msg
+
+            (group2, pub2, priv2) = sh.selected_group == GROUP_P256
+               |
+                  p_priv = rand_bytes(32)--!
+                  p_pub = ecdsa::p256_public_key(p_priv)--!
+                  (GROUP_P256, p_pub, p_priv)
+               | sh.selected_group == GROUP_X25519
+                  | (GROUP_X25519, x25519_pub, x25519_priv)
+                  | --| <- "tls: server requested unsupported HRR group ${str::from_int(sh.selected_group)}" +>
+
+            ch2 = build_client_hello(host, client_random, session_id, group2, pub2, sh.cookie, cfg.alpn)
+            send_plain_record(fd, CT_CHANGE_CIPHER_SPEC, "\x01")--!
+            send_plain_record(fd, CT_HANDSHAKE, ch2)--!
+            transcript' = transcript' + ch2
+
+            sh2_msg = read_plain_handshake(fd, raw_buf, hs_buf)--!
+            (sh2_type, sh2_body) = unpack_handshake(sh2_msg)--!
+            sh2_type != HS_SERVER_HELLO | --| <- "tls: expected ServerHello after HRR" +>
+            sh2 = parse_server_hello(sh2_body)--!
+            is_hrr_random(sh2.random) | --| <- "tls: server sent second HelloRetryRequest" +>
+            suite' = sh2.cipher_suite
+            transcript' = transcript' + sh2_msg
+            shared_secret' = compute_shared_secret(sh2.key_share_group, priv2, sh2.key_share_data)--!
+         |
+            transcript' = transcript' + sh_msg
+            shared_secret' = compute_shared_secret(sh.key_share_group, x25519_priv, sh.key_share_data)--!
+
+      // Derive handshake traffic keys (RFC 8446 §7.1)
+      use_sha384 = suite_uses_sha384(suite')
+      hlen = use_sha384 | 48 | 32
+      key_len = suite_key_len(suite')
+      zeros_h = zero_bytes(hlen)
+      empty_h = hash_for(use_sha384, "")
+
+      early_secret = hkdf_extract_for(use_sha384, zeros_h, zeros_h)
+      derived_early = derive_secret(use_sha384, early_secret, "derived", empty_h)--!
+      hs_secret = hkdf_extract_for(use_sha384, derived_early, shared_secret')
+
+      sh_transcript_hash = hash_for(use_sha384, transcript')
+      c_hs_secret = derive_secret(use_sha384, hs_secret, "c hs traffic", sh_transcript_hash)--!
+      s_hs_secret = derive_secret(use_sha384, hs_secret, "s hs traffic", sh_transcript_hash)--!
+
+      c_hs_key = hkdf_expand_label(use_sha384, c_hs_secret, "key", "", key_len)--!
+      c_hs_iv = hkdf_expand_label(use_sha384, c_hs_secret, "iv", "", 12)--!
+      s_hs_key = hkdf_expand_label(use_sha384, s_hs_secret, "key", "", key_len)--!
+      s_hs_iv = hkdf_expand_label(use_sha384, s_hs_secret, "iv", "", 12)--!
+
+      // Initialize connection state with handshake traffic keys
+      ints = Int{}()
+      ints += 0 // [0] read_seq
+      ints += 0 // [1] write_seq
+      ints += 0 // [2] eof
+      ints += 0 // [3] closed
+
+      strs = String{}()
+      strs += s_hs_key             // [0] read_key
+      strs += s_hs_iv              // [1] read_iv
+      strs += s_hs_secret          // [2] read_secret
+      strs += c_hs_key             // [3] write_key
+      strs += c_hs_iv              // [4] write_iv
+      strs += c_hs_secret          // [5] write_secret
+      strs += ""                   // [6] plain_buf
+      strs += raw_buf(0) |_| ""    // [7] raw_buf
+      strs += ""                   // [8] enc_hs_buf
+
+      // 1. EncryptedExtensions
+      ee_msg = read_enc_handshake(fd, suite', ints, strs)--!
+      (ee_type, ee_body) = unpack_handshake(ee_msg)--!
+      ee_type != HS_ENCRYPTED_EXTENSIONS | --| <- "tls: expected EncryptedExtensions, got ${str::from_int(ee_type)}" +>
+      alpn = parse_encrypted_extensions_alpn(ee_body)
+      transcript' = transcript' + ee_msg
+
+      // 2. Certificate (skip optional CertificateRequest if server asks for client cert)
+      next_msg' = read_enc_handshake(fd, suite', ints, strs)--!
+      (nt0, _nb0) = unpack_handshake(next_msg')--!
+      got_cert_req' = <->
+      nt0 == HS_CERTIFICATE_REQUEST
+         |
+            got_cert_req' = <+>
+            transcript' = transcript' + next_msg'
+            next_msg' = read_enc_handshake(fd, suite', ints, strs)--!
+
+      (cert_type, cert_body) = unpack_handshake(next_msg')--!
+      cert_type != HS_CERTIFICATE | --| <- "tls: expected Certificate, got ${str::from_int(cert_type)}" +>
+      chain_der = parse_certificate_msg(cert_body)--!
+      transcript' = transcript' + next_msg'
+
+      // Parse / verify certificate chain
+      leaf_cert = cfg.verify
+         |
+            now_s = time::now!
+            x509::verify_chain(chain_der, host, roots, now_s)--!
+         |
+            ?chain_der == 0 | --| <- "tls: server sent empty certificate chain" +>
+            first_der = chain_der(0) | _ | --| <- "tls: missing leaf cert" +>
+            x509::parse_cert(first_der)--!
+
+      // 3. CertificateVerify
+      cv_msg = read_enc_handshake(fd, suite', ints, strs)--!
+      (cv_type, cv_body) = unpack_handshake(cv_msg)--!
+      cv_type != HS_CERTIFICATE_VERIFY | --| <- "tls: expected CertificateVerify, got ${str::from_int(cv_type)}" +>
+      cv_hash = hash_for(use_sha384, transcript')
+      verify_cert_verify(leaf_cert.pub_key, cv_hash, cv_body)--!
+      transcript' = transcript' + cv_msg
+
+      // 4. Server Finished
+      sf_msg = read_enc_handshake(fd, suite', ints, strs)--!
+      (sf_type, sf_body) = unpack_handshake(sf_msg)--!
+      sf_type != HS_FINISHED | --| <- "tls: expected server Finished, got ${str::from_int(sf_type)}" +>
+      sf_key = hkdf_expand_label(use_sha384, s_hs_secret, "finished", "", hlen)--!
+      sf_expected = hmac_for(use_sha384, sf_key, hash_for(use_sha384, transcript'))
+      !crypto::ct_eq(sf_body, sf_expected) | --| <- "tls: server Finished MAC mismatch" +>
+      transcript' = transcript' + sf_msg
+
+      // Derive application traffic secrets (from transcript up to and including Server Finished)
+      sf_transcript_hash = hash_for(use_sha384, transcript')
+      derived_hs = derive_secret(use_sha384, hs_secret, "derived", empty_h)--!
+      master_secret = hkdf_extract_for(use_sha384, derived_hs, zeros_h)
+      c_ap_secret = derive_secret(use_sha384, master_secret, "c ap traffic", sf_transcript_hash)--!
+      s_ap_secret = derive_secret(use_sha384, master_secret, "s ap traffic", sf_transcript_hash)--!
+
+      // If server sent CertificateRequest, send empty Certificate message first
+      got_cert_req'
+         |
+            empty_cert = build_handshake(HS_CERTIFICATE, "\x00\x00\x00\x00")
+            send_enc_record(fd, suite', ints, strs, CT_HANDSHAKE, empty_cert)--!
+            transcript' = transcript' + empty_cert
+
+      // Send Client Finished (encrypted with client handshake traffic keys)
+      cf_key = hkdf_expand_label(use_sha384, c_hs_secret, "finished", "", hlen)--!
+      cf_mac = hmac_for(use_sha384, cf_key, hash_for(use_sha384, transcript'))
+      cf_msg = build_handshake(HS_FINISHED, cf_mac)
+      send_enc_record(fd, suite', ints, strs, CT_HANDSHAKE, cf_msg)--!
+
+      // Switch to application traffic keys and reset sequence numbers
+      c_ap_key = hkdf_expand_label(use_sha384, c_ap_secret, "key", "", key_len)--!
+      c_ap_iv = hkdf_expand_label(use_sha384, c_ap_secret, "iv", "", 12)--!
+      s_ap_key = hkdf_expand_label(use_sha384, s_ap_secret, "key", "", key_len)--!
+      s_ap_iv = hkdf_expand_label(use_sha384, s_ap_secret, "iv", "", 12)--!
+
+      set_i(ints, IDX_READ_SEQ, 0)
+      set_i(ints, IDX_WRITE_SEQ, 0)
+      set_s(strs, IDX_READ_KEY, s_ap_key)
+      set_s(strs, IDX_READ_IV, s_ap_iv)
+      set_s(strs, IDX_READ_SECRET, s_ap_secret)
+      set_s(strs, IDX_WRITE_KEY, c_ap_key)
+      set_s(strs, IDX_WRITE_IV, c_ap_iv)
+      set_s(strs, IDX_WRITE_SECRET, c_ap_secret)
+
+      <+ ClientConn(fd, suite', alpn, <+ leaf_cert +>, ints, strs) ->
+
+   // Writes all bytes of `data` over `conn`, splitting into <= 16384-byte TLS records.
+   write: ClientConn, String => < Int | String >
+   write = conn, data =>
+      get_i(conn.ints, IDX_CLOSED) != 0 | --| <- "tls: connection closed" +>
+      len = ?data
+      len == 0 | --| <+ 0 ->
+      pos' = 0
+      0.. @
+         pos' !< len | -->
+         chunk_len = %min(16384, len - pos')
+         chunk = data(pos'..pos' + chunk_len)
+         send_enc_record(conn.fd, conn.cipher_suite, conn.ints, conn.strs, CT_APPLICATION_DATA, chunk)--!
+         pos' = pos' + chunk_len
+      <+ len ->
+
+   // Returns the number of buffered plaintext/unread bytes already available without blocking on `fd`.
+   pending: ClientConn => Int
+   pending = conn =>
+      ?get_s(conn.strs, IDX_PLAIN_BUF) + ?get_s(conn.strs, IDX_RAW_BUF)
+
+   // Reads up to `max_bytes` of decrypted application data. Returns `""` on clean EOF.
+   read: ClientConn, Int => < String | String >
+   read = conn, max_bytes =>
+      cap = %max(1, max_bytes)
+      // Return buffered plaintext first
+      pbuf = get_s(conn.strs, IDX_PLAIN_BUF)
+      ?pbuf > 0
+         |
+            take = %min(cap, ?pbuf)
+            out = pbuf(0..take)
+            set_s(conn.strs, IDX_PLAIN_BUF, pbuf(take..?pbuf))
+            --| <+ out ->
+      get_i(conn.ints, IDX_EOF) != 0 | --| <+ "" ->
+
+      // Pump encrypted records until we get application data or EOF
+      0.. @
+         (inner_type, payload) = read_enc_record(conn.fd, conn.cipher_suite, conn.ints, conn.strs)--!
+         inner_type
+            [CT_EOF]
+               set_i(conn.ints, IDX_EOF, 1)
+               --| <+ "" ->
+            [CT_APPLICATION_DATA]
+               ?payload > 0
+                  |
+                     take = %min(cap, ?payload)
+                     out = payload(0..take)
+                     ?payload > take | set_s(conn.strs, IDX_PLAIN_BUF, payload(take..?payload))
+                     --| <+ out ->
+            [CT_ALERT]
+               ?payload !< 2
+                  |
+                     level = payload(0) .&. 0xFF
+                     desc = payload(1) .&. 0xFF
+                     desc == ALERT_CLOSE_NOTIFY
+                        |
+                           set_i(conn.ints, IDX_EOF, 1)
+                           --| <+ "" ->
+                     level == 2 | --| <- "tls: fatal alert from peer (desc=${str::from_int(desc)})" +>
+            [CT_HANDSHAKE]
+               handle_post_handshake(conn, payload)--!
+            | _
+      <+ "" ->
+
+   // Reads until EOF into a single String.
+   read_all: ClientConn => < String | String >
+   read_all = conn =>
+      out = {4096}
+      0.. @
+         chunk = read(conn, 16384)--!
+         ?chunk == 0 | -->
+         out += chunk
+      <+ +out ->
+
+   // Sends a TLS `close_notify` alert and closes the underlying TCP socket.
+   close: ClientConn => ()
+   close = conn =>
+      get_i(conn.ints, IDX_CLOSED) == 0
+         |
+            set_i(conn.ints, IDX_CLOSED, 1)
+            // Best-effort close_notify alert (level=1 warning, desc=0 close_notify)
+            send_enc_record(conn.fd, conn.cipher_suite, conn.ints, conn.strs, CT_ALERT, "\x01\x00") !| _
+            libc::close(conn.fd)
+
+#private
+
+   // State indices
+   IDX_READ_SEQ     = 0
+   IDX_WRITE_SEQ    = 1
+   IDX_EOF          = 2
+   IDX_CLOSED       = 3
+
+   IDX_READ_KEY     = 0
+   IDX_READ_IV      = 1
+   IDX_READ_SECRET  = 2
+   IDX_WRITE_KEY    = 3
+   IDX_WRITE_IV     = 4
+   IDX_WRITE_SECRET = 5
+   IDX_PLAIN_BUF    = 6
+   IDX_RAW_BUF      = 7
+   IDX_ENC_HS_BUF   = 8
+
+   // TLS record content types
+   CT_EOF                = 0
+   CT_CHANGE_CIPHER_SPEC = 20
+   CT_ALERT              = 21
+   CT_HANDSHAKE          = 22
+   CT_APPLICATION_DATA   = 23
+
+   // TLS 1.3 handshake message types
+   HS_CLIENT_HELLO         = 1
+   HS_SERVER_HELLO         = 2
+   HS_NEW_SESSION_TICKET   = 4
+   HS_ENCRYPTED_EXTENSIONS = 8
+   HS_CERTIFICATE          = 11
+   HS_CERTIFICATE_REQUEST  = 13
+   HS_CERTIFICATE_VERIFY   = 15
+   HS_FINISHED             = 20
+   HS_KEY_UPDATE           = 24
+   HS_MESSAGE_HASH         = 254
+
+   // Cipher suites
+   CS_AES_128_GCM_SHA256       = 0x1301
+   CS_AES_256_GCM_SHA384       = 0x1302
+   CS_CHACHA20_POLY1305_SHA256 = 0x1303
+
+   // Named groups
+   GROUP_P256   = 0x0017
+   GROUP_X25519 = 0x001D
+
+   // Extensions
+   EXT_SERVER_NAME        = 0x0000
+   EXT_SUPPORTED_GROUPS   = 0x000A
+   EXT_SIGNATURE_ALGS     = 0x000D
+   EXT_ALPN               = 0x0010
+   EXT_SUPPORTED_VERSIONS = 0x002B
+   EXT_COOKIE             = 0x002C
+   EXT_KEY_SHARE          = 0x0033
+
+   // Alerts
+   ALERT_CLOSE_NOTIFY = 0
+
+   get_i: Int{}, Int => Int
+   get_i = xs, i =>
+      xs(i) |_| 0
+
+   set_i: Int{}, Int, Int => ()
+   set_i = xs, i, v =>
+      xs(i) = v !| _
+
+   get_s: String{}, Int => String
+   get_s = xs, i =>
+      xs(i) |_| ""
+
+   set_s: String{}, Int, String => ()
+   set_s = xs, i, v =>
+      xs(i) = v !| _
+
+   rand_bytes: Int => < String | String >
+   rand_bytes = n =>
+      crypto::random_bytes(n)
+         | b => <+ b ->
+         | err => <- "tls: CSPRNG failed: ${err.msg}" +>
+
+   zero_bytes: Int => String
+   zero_bytes = n =>
+      b = {n}
+      n @
+         b += 0
+      +b
+
+   put_u16: Builder, Int => ()
+   put_u16 = b, v =>
+      b += (v .>. 8) .&. 0xFF
+      b += v .&. 0xFF
+
+   put_u24: Builder, Int => ()
+   put_u24 = b, v =>
+      b += (v .>. 16) .&. 0xFF
+      b += (v .>. 8) .&. 0xFF
+      b += v .&. 0xFF
+
+   read_u16: String, Int => Int
+   read_u16 = s, off =>
+      ((s(off) .&. 0xFF) .<. 8) .|. (s(off + 1) .&. 0xFF)
+
+   read_u24: String, Int => Int
+   read_u24 = s, off =>
+      ((s(off) .&. 0xFF) .<. 16) .|. ((s(off + 1) .&. 0xFF) .<. 8) .|. (s(off + 2) .&. 0xFF)
+
+   suite_uses_sha384: Int => <>
+   suite_uses_sha384 = suite =>
+      suite == CS_AES_256_GCM_SHA384
+
+   suite_key_len: Int => Int
+   suite_key_len = suite =>
+      suite == CS_AES_128_GCM_SHA256 | 16 | 32
+
+   // --- Hash / HMAC / HKDF dispatch for SHA-256 vs SHA-384 ---
+
+   hash_for: <>, String => String
+   hash_for = use_sha384, msg =>
+      use_sha384 | sha384::sha384_bytes(msg) | crypto::sha256_bytes(msg)
+
+   hmac_for: <>, String, String => String
+   hmac_for = use_sha384, key, msg =>
+      use_sha384 | sha384::hmac_sha384_bytes(key, msg) | crypto::hmac_sha256_bytes(key, msg)
+
+   hkdf_extract_for: <>, String, String => String
+   hkdf_extract_for = use_sha384, salt, ikm =>
+      use_sha384 | sha384::hkdf_extract_sha384(salt, ikm) | crypto::hkdf_extract(salt, ikm)
+
+   hkdf_expand_label: <>, String, String, String, Int => < String | String >
+   hkdf_expand_label = use_sha384, secret, label, context, length =>
+      full_label = "tls13 ${label}"
+      info = {2 + 1 + ?full_label + 1 + ?context}
+      put_u16(info, length)
+      info += ?full_label .&. 0xFF
+      info += full_label
+      info += ?context .&. 0xFF
+      info += context
+      use_sha384
+         | sha384::hkdf_expand_sha384(secret, +info, length)
+         |
+            crypto::hkdf_expand(secret, +info, length)
+               | b => <+ b ->
+               | err => <- "tls: HKDF-Expand failed: ${err.msg}" +>
+
+   derive_secret: <>, String, String, String => < String | String >
+   derive_secret = use_sha384, secret, label, transcript_hash =>
+      hlen = use_sha384 | 48 | 32
+      hkdf_expand_label(use_sha384, secret, label, transcript_hash, hlen)
+
+   // --- AEAD Record Protection ---
+
+   make_record_nonce: String, Int => String
+   make_record_nonce = iv, seq =>
+      out = {12}
+      4 @ i =>
+         out += iv(i) .&. 0xFF
+      8 @ i =>
+         shift = (7 - i) * 8
+         seq_b = (seq .>. shift) .&. 0xFF
+         out += (iv(4 + i) .^. seq_b) .&. 0xFF
+      +out
+
+   aead_encrypt: Int, String, String, String, String => < String | String >
+   aead_encrypt = suite, key, nonce, aad, plaintext =>
+      suite == CS_CHACHA20_POLY1305_SHA256
+         |
+            crypto::aead_seal(key, nonce, aad, plaintext)
+               | ct => <+ ct ->
+               | err => <- "tls: ChaCha20-Poly1305 seal failed: ${err.msg}" +>
+         | aes_gcm::seal(key, nonce, aad, plaintext)
+
+   aead_decrypt: Int, String, String, String, String => < String | String >
+   aead_decrypt = suite, key, nonce, aad, sealed =>
+      suite == CS_CHACHA20_POLY1305_SHA256
+         |
+            crypto::aead_open(key, nonce, aad, sealed)
+               | pt => <+ pt ->
+               | err => <- "tls: ChaCha20-Poly1305 open failed: ${err.msg}" +>
+         | aes_gcm::open(key, nonce, aad, sealed)
+
+   // --- Socket I/O ---
+
+   send_all_fd: Int, String => < <> | String >
+   send_all_fd = fd, data =>
+      len = ?data
+      pos' = 0
+      0.. @
+         pos' !< len | -->
+         sent = net::send_str(fd, data(pos'..len))
+         sent !> 0 | --| <- "tls: socket write failed" +>
+         pos' = pos' + sent
+      <+ <+> ->
+
+   recv_exact: Int, String{}, Int, Int => < String | String >
+   recv_exact = fd, buf_holder, idx, need =>
+      cur' = get_s(buf_holder, idx)
+      0.. @
+         ?cur' !< need | -->
+         chunk = net::recv(fd, %max(4096, need - ?cur'))
+            | _
+            | --| <- "tls: socket read failed or EOF" +>
+         ?chunk == 0 | --| <- "tls: unexpected EOF from peer" +>
+         cur' = cur' + chunk
+      out = cur'(0..need)
+      set_s(buf_holder, idx, cur'(need..?cur'))
+      <+ out ->
+
+   send_plain_record: Int, Int, String => < <> | String >
+   send_plain_record = fd, rec_type, payload =>
+      rec = {5 + ?payload}
+      rec += (rec_type, 0x03, 0x03)
+      put_u16(rec, ?payload)
+      rec += payload
+      send_all_fd(fd, +rec)
+
+   read_raw_record: Int, String{}, Int => < (Int, String, String) | String >
+   read_raw_record = fd, buf_holder, idx =>
+      // Check for clean TCP EOF at record boundary
+      cur = get_s(buf_holder, idx)
+      ?cur == 0
+         |
+            chunk = net::recv(fd, 4096)
+               | _
+               | --| <+ (CT_EOF, "", "") ->
+            ?chunk == 0 | --| <+ (CT_EOF, "", "") ->
+            set_s(buf_holder, idx, chunk)
+      hdr = recv_exact(fd, buf_holder, idx, 5)--!
+      rec_type = hdr(0) .&. 0xFF
+      rec_len = read_u16(hdr, 3)
+      rec_len > 16384 + 256 | --| <- "tls: record overflow (${str::from_int(rec_len)} bytes)" +>
+      body = rec_len > 0 | recv_exact(fd, buf_holder, idx, rec_len)--! | ""
+      <+ (rec_type, hdr, body) ->
+
+   send_enc_record: Int, Int, Int{}, String{}, Int, String => < <> | String >
+   send_enc_record = fd, suite, ints, strs, inner_type, plaintext =>
+      inner = {?plaintext + 1}
+      inner += plaintext
+      inner += inner_type .&. 0xFF
+      ct_len = ?plaintext + 1 + 16
+      hdr_b = {5}
+      hdr_b += (CT_APPLICATION_DATA, 0x03, 0x03)
+      put_u16(hdr_b, ct_len)
+      aad = +hdr_b
+
+      seq = get_i(ints, IDX_WRITE_SEQ)
+      nonce = make_record_nonce(get_s(strs, IDX_WRITE_IV), seq)
+      sealed = aead_encrypt(suite, get_s(strs, IDX_WRITE_KEY), nonce, aad, +inner)--!
+      set_i(ints, IDX_WRITE_SEQ, seq + 1)
+
+      rec = {5 + ?sealed}
+      rec += aad
+      rec += sealed
+      send_all_fd(fd, +rec)
+
+   read_enc_record: Int, Int, Int{}, String{} => < (Int, String) | String >
+   read_enc_record = fd, suite, ints, strs =>
+      0.. @
+         (rec_type, hdr, body) = read_raw_record(fd, strs, IDX_RAW_BUF)--!
+         // Ignore middlebox ChangeCipherSpec records (RFC 8446 §D.4)
+         rec_type
+            [CT_EOF] --| <+ (CT_EOF, "") ->
+            [CT_CHANGE_CIPHER_SPEC] _
+            [CT_ALERT]
+               ?body !< 2
+                  |
+                     desc = body(1) .&. 0xFF
+                     --| <- "tls: plaintext alert from peer (desc=${str::from_int(desc)})" +>
+               --| <- "tls: truncated plaintext alert" +>
+            [CT_APPLICATION_DATA]
+               seq = get_i(ints, IDX_READ_SEQ)
+               nonce = make_record_nonce(get_s(strs, IDX_READ_IV), seq)
+               inner = aead_decrypt(suite, get_s(strs, IDX_READ_KEY), nonce, hdr, body)--!
+               set_i(ints, IDX_READ_SEQ, seq + 1)
+               // Strip trailing zero padding bytes to find inner content type
+               end' = ?inner
+               0.. @
+                  end' == 0 | -->
+                  (inner(end' - 1) .&. 0xFF) != 0 | -->
+                  end' = end' - 1
+               end' == 0 | --| <- "tls: decrypted record has no inner content type" +>
+               inner_type = inner(end' - 1) .&. 0xFF
+               --| <+ (inner_type, inner(0..end' - 1)) ->
+            | --| <- "tls: unexpected record type ${str::from_int(rec_type)} while encrypted" +>
+      <- "tls: unreachable" +>
+
+   // --- Handshake Framing ---
+
+   build_handshake: Int, String => String
+   build_handshake = msg_type, body =>
+      out = {4 + ?body}
+      out += msg_type .&. 0xFF
+      put_u24(out, ?body)
+      out += body
+      +out
+
+   unpack_handshake: String => < (Int, String) | String >
+   unpack_handshake = msg =>
+      ?msg < 4 | --| <- "tls: truncated handshake header" +>
+      msg_type = msg(0) .&. 0xFF
+      body_len = read_u24(msg, 1)
+      ?msg != 4 + body_len | --| <- "tls: handshake length mismatch" +>
+      <+ (msg_type, msg(4..4 + body_len)) ->
+
+   read_plain_handshake: Int, String{}, String{} => < String | String >
+   read_plain_handshake = fd, raw_buf, hs_buf =>
+      0.. @
+         cur = get_s(hs_buf, 0)
+         ?cur !< 4
+            |
+               need = 4 + read_u24(cur, 1)
+               ?cur !< need
+                  |
+                     set_s(hs_buf, 0, cur(need..?cur))
+                     --| <+ cur(0..need) ->
+         (rec_type, _hdr, body) = read_raw_record(fd, raw_buf, 0)--!
+         rec_type
+            [CT_CHANGE_CIPHER_SPEC] _
+            [CT_ALERT]
+               desc = ?body !< 2 | (body(1) .&. 0xFF) | 0
+               --| <- "tls: alert during handshake (desc=${str::from_int(desc)})" +>
+            [CT_HANDSHAKE]
+               set_s(hs_buf, 0, cur + body)
+            | --| <- "tls: expected handshake record, got ${str::from_int(rec_type)}" +>
+      <- "tls: unreachable" +>
+
+   read_enc_handshake: Int, Int, Int{}, String{} => < String | String >
+   read_enc_handshake = fd, suite, ints, strs =>
+      0.. @
+         cur = get_s(strs, IDX_ENC_HS_BUF)
+         ?cur !< 4
+            |
+               need = 4 + read_u24(cur, 1)
+               ?cur !< need
+                  |
+                     set_s(strs, IDX_ENC_HS_BUF, cur(need..?cur))
+                     --| <+ cur(0..need) ->
+         (inner_type, payload) = read_enc_record(fd, suite, ints, strs)--!
+         inner_type == CT_ALERT
+            |
+               desc = ?payload !< 2 | (payload(1) .&. 0xFF) | 0
+               --| <- "tls: encrypted alert during handshake (desc=${str::from_int(desc)})" +>
+         inner_type != CT_HANDSHAKE
+            | --| <- "tls: expected encrypted handshake, got content type ${str::from_int(inner_type)}" +>
+         set_s(strs, IDX_ENC_HS_BUF, cur + payload)
+      <- "tls: unreachable" +>
+
+   // --- ClientHello Construction ---
+
+   build_client_hello: String, String, String, Int, String, String, String{} => String
+   build_client_hello = host, client_random, session_id, ks_group, ks_pub, cookie, alpn =>
+      exts = {256}
+
+      // 1. server_name (SNI)
+      ?host > 0
+         |
+            sni_entry = {3 + ?host}
+            sni_entry += 0x00 // host_name
+            put_u16(sni_entry, ?host)
+            sni_entry += host
+            sni_entry_b = +sni_entry
+            sni_list = {2 + ?sni_entry_b}
+            put_u16(sni_list, ?sni_entry_b)
+            sni_list += sni_entry_b
+            sni_bytes = +sni_list
+            put_u16(exts, EXT_SERVER_NAME)
+            put_u16(exts, ?sni_bytes)
+            exts += sni_bytes
+
+      // 2. supported_versions (TLS 1.3 = 0x0304)
+      put_u16(exts, EXT_SUPPORTED_VERSIONS)
+      put_u16(exts, 3)
+      exts += (0x02, 0x03, 0x04)
+
+      // 3. supported_groups (x25519, secp256r1)
+      put_u16(exts, EXT_SUPPORTED_GROUPS)
+      put_u16(exts, 6)
+      put_u16(exts, 4)
+      put_u16(exts, GROUP_X25519)
+      put_u16(exts, GROUP_P256)
+
+      // 4. signature_algorithms
+      sig_algs = (
+         0x0403, // ecdsa_secp256r1_sha256
+         0x0503, // ecdsa_secp384r1_sha384
+         0x0804, // rsa_pss_rsae_sha256
+         0x0805, // rsa_pss_rsae_sha384
+         0x0806, // rsa_pss_rsae_sha512
+         0x0807, // ed25519
+         0x0401, // rsa_pkcs1_sha256
+         0x0501, // rsa_pkcs1_sha384
+         0x0601  // rsa_pkcs1_sha512
+      )
+      put_u16(exts, EXT_SIGNATURE_ALGS)
+      put_u16(exts, 2 + 9 * 2)
+      put_u16(exts, 9 * 2)
+      9 @ i =>
+         put_u16(exts, sig_algs(i))
+
+      // 5. key_share
+      ks_entry_len = 4 + ?ks_pub
+      put_u16(exts, EXT_KEY_SHARE)
+      put_u16(exts, 2 + ks_entry_len)
+      put_u16(exts, ks_entry_len)
+      put_u16(exts, ks_group)
+      put_u16(exts, ?ks_pub)
+      exts += ks_pub
+
+      // 6. Optional cookie (from HelloRetryRequest)
+      ?cookie > 0
+         |
+            put_u16(exts, EXT_COOKIE)
+            put_u16(exts, 2 + ?cookie)
+            put_u16(exts, ?cookie)
+            exts += cookie
+
+      // 7. Optional ALPN
+      ?alpn > 0
+         |
+            alpn_list = {64}
+            alpn @ proto =>
+               alpn_list += ?proto .&. 0xFF
+               alpn_list += proto
+            ab = +alpn_list
+            put_u16(exts, EXT_ALPN)
+            put_u16(exts, 2 + ?ab)
+            put_u16(exts, ?ab)
+            exts += ab
+
+      ext_bytes = +exts
+
+      body = {128 + ?ext_bytes}
+      body += (0x03, 0x03) // legacy_version = TLS 1.2
+      body += client_random
+      body += ?session_id .&. 0xFF
+      body += session_id
+      // cipher_suites: ChaCha20-Poly1305, AES-128-GCM, AES-256-GCM
+      put_u16(body, 6)
+      put_u16(body, CS_CHACHA20_POLY1305_SHA256)
+      put_u16(body, CS_AES_128_GCM_SHA256)
+      put_u16(body, CS_AES_256_GCM_SHA384)
+      // legacy_compression_methods: [null]
+      body += (0x01, 0x00)
+      put_u16(body, ?ext_bytes)
+      body += ext_bytes
+      build_handshake(HS_CLIENT_HELLO, +body)
+
+   // --- ServerHello Parsing ---
+
+   #type ServerHello (
+      random: String,
+      cipher_suite: Int,
+      version: Int,
+      key_share_group: Int,
+      key_share_data: String,
+      selected_group: Int,
+      cookie: String
+   )
+
+   parse_server_hello: String => < ServerHello | String >
+   parse_server_hello = body =>
+      ?body < 38 | --| <- "tls: ServerHello too short" +>
+      random = body(2..34)
+      sid_len = body(34) .&. 0xFF
+      off = 35 + sid_len
+      off + 3 > ?body | --| <- "tls: ServerHello truncated after session_id" +>
+      suite = read_u16(body, off)
+      !(suite [CS_AES_128_GCM_SHA256, CS_AES_256_GCM_SHA384, CS_CHACHA20_POLY1305_SHA256])
+         | --| <- "tls: server selected unsupported cipher suite ${str::from_int(suite)}" +>
+      comp = body(off + 2) .&. 0xFF
+      comp != 0 | --| <- "tls: non-zero compression method" +>
+      ext_off = off + 3
+      ext_off + 2 > ?body | --| <- "tls: ServerHello missing extensions" +>
+      ext_total = read_u16(body, ext_off)
+      ext_end = ext_off + 2 + ext_total
+      ext_end > ?body | --| <- "tls: ServerHello extensions truncated" +>
+
+      version' = 0
+      ks_group' = 0
+      ks_data' = ++""
+      sel_group' = 0
+      cookie' = ++""
+
+      p' = ext_off + 2
+      0.. @
+         p' !< ext_end | -->
+         p' + 4 > ext_end | --| <- "tls: truncated ServerHello extension header" +>
+         etype = read_u16(body, p')
+         elen = read_u16(body, p' + 2)
+         p' + 4 + elen > ext_end | --| <- "tls: truncated ServerHello extension body" +>
+         edata = body(p' + 4..p' + 4 + elen)
+         p' = p' + 4 + elen
+
+         etype
+            [EXT_SUPPORTED_VERSIONS]
+               elen == 2 | version' = read_u16(edata, 0)
+            [EXT_KEY_SHARE]
+               elen == 2
+                  | sel_group' = read_u16(edata, 0)
+                  | elen !< 4
+                     |
+                        ks_group' = read_u16(edata, 0)
+                        klen = read_u16(edata, 2)
+                        4 + klen !> elen | ks_data' = edata(4..4 + klen)
+            [EXT_COOKIE]
+               elen !< 2
+                  |
+                     clen = read_u16(edata, 0)
+                     2 + clen !> elen | cookie' = edata(2..2 + clen)
+            | _
+
+      version' != 0x0304 | --| <- "tls: server did not negotiate TLS 1.3 (version=${str::from_int(version')})" +>
+      <+ ServerHello(random, suite, version', ks_group', ks_data', sel_group', cookie') ->
+
+   is_hrr_random: String => <>
+   is_hrr_random = random =>
+      hrr = {32}
+      hrr += (0xCF, 0x21, 0xAD, 0x74, 0xE5, 0x9A, 0x61, 0x11)
+      hrr += (0xBE, 0x1D, 0x8C, 0x02, 0x1E, 0x65, 0xB8, 0x91)
+      hrr += (0xC2, 0xA2, 0x11, 0x16, 0x7A, 0xBB, 0x8C, 0x5E)
+      hrr += (0x07, 0x9E, 0x09, 0xE2, 0xC8, 0xA8, 0x33, 0x9C)
+      crypto::ct_eq(random, +hrr)
+
+   compute_shared_secret: Int, String, String => < String | String >
+   compute_shared_secret = group, priv, peer_pub =>
+      group == GROUP_X25519 | --| x25519::scalarmult(priv, peer_pub)
+      group == GROUP_P256 | --| ecdsa::p256_ecdhe(priv, peer_pub)
+      <- "tls: unsupported server key_share group ${str::from_int(group)}" +>
+
+   // --- EncryptedExtensions / Certificate / CertificateVerify ---
+
+   parse_encrypted_extensions_alpn: String => String
+   parse_encrypted_extensions_alpn = body =>
+      ?body < 2 | --| ""
+      ext_total = read_u16(body, 0)
+      ext_end = %min(?body, 2 + ext_total)
+      p' = 2
+      0.. @
+         p' + 4 > ext_end | -->
+         etype = read_u16(body, p')
+         elen = read_u16(body, p' + 2)
+         p' + 4 + elen > ext_end | -->
+         edata = body(p' + 4..p' + 4 + elen)
+         p' = p' + 4 + elen
+         etype == EXT_ALPN && elen !< 3
+            |
+               plen = edata(2) .&. 0xFF
+               3 + plen !> elen | --| edata(3..3 + plen)
+      ""
+
+   parse_certificate_msg: String => < String{} | String >
+   parse_certificate_msg = body =>
+      ?body < 4 | --| <- "tls: Certificate message too short" +>
+      ctx_len = body(0) .&. 0xFF
+      list_off = 1 + ctx_len
+      list_off + 3 > ?body | --| <- "tls: Certificate list header truncated" +>
+      list_len = read_u24(body, list_off)
+      list_end = list_off + 3 + list_len
+      list_end > ?body | --| <- "tls: Certificate list truncated" +>
+      certs = String{}()
+      p' = list_off + 3
+      0.. @
+         p' !< list_end | -->
+         p' + 3 > list_end | --| <- "tls: truncated cert entry" +>
+         clen = read_u24(body, p')
+         p' + 3 + clen + 2 > list_end | --| <- "tls: truncated cert data" +>
+         certs += body(p' + 3..p' + 3 + clen)
+         ext_len = read_u16(body, p' + 3 + clen)
+         p' = p' + 3 + clen + 2 + ext_len
+      <+ certs ->
+
+   verify_cert_verify: x509::PubKey, String, String => < <> | String >
+   verify_cert_verify = pub_key, transcript_hash, body =>
+      ?body < 4 | --| <- "tls: CertificateVerify too short" +>
+      scheme = read_u16(body, 0)
+      sig_len = read_u16(body, 2)
+      4 + sig_len > ?body | --| <- "tls: CertificateVerify signature truncated" +>
+      sig = body(4..4 + sig_len)
+
+      // RFC 8446 §4.4.3 signed content: 64 spaces || "TLS 1.3, server CertificateVerify" || 0x00 || hash
+      msg_b = {64 + 34 + ?transcript_hash}
+      64 @
+         msg_b += 0x20
+      msg_b += "TLS 1.3, server CertificateVerify"
+      msg_b += 0x00
+      msg_b += transcript_hash
+      signed_msg = +msg_b
+
+      pub_key
+         [Rsa k]
+            scheme == 0x0804
+               | --| (rsa::verify_pss(k.n, k.e, rsa::HashAlg(Sha256), signed_msg, sig) | <+ <+> -> | <- "tls: CertificateVerify RSA-PSS-SHA256 invalid" +>)
+            scheme == 0x0805
+               | --| (rsa::verify_pss(k.n, k.e, rsa::HashAlg(Sha384), signed_msg, sig) | <+ <+> -> | <- "tls: CertificateVerify RSA-PSS-SHA384 invalid" +>)
+            scheme == 0x0806
+               | --| (rsa::verify_pss(k.n, k.e, rsa::HashAlg(Sha512), signed_msg, sig) | <+ <+> -> | <- "tls: CertificateVerify RSA-PSS-SHA512 invalid" +>)
+            --| <- "tls: unsupported RSA CertificateVerify scheme ${str::from_int(scheme)}" +>
+         [EcP256 pt]
+            scheme != 0x0403 | --| <- "tls: expected ecdsa_secp256r1_sha256, got ${str::from_int(scheme)}" +>
+            (r, s) = x509::parse_ecdsa_sig_der(sig)--!
+            --| (ecdsa::verify(ecdsa::Curve(P256), pt, signed_msg, r, s) | <+ <+> -> | <- "tls: CertificateVerify ECDSA P-256 invalid" +>)
+         [EcP384 pt]
+            scheme != 0x0503 | --| <- "tls: expected ecdsa_secp384r1_sha384, got ${str::from_int(scheme)}" +>
+            (r, s) = x509::parse_ecdsa_sig_der(sig)--!
+            --| (ecdsa::verify(ecdsa::Curve(P384), pt, signed_msg, r, s) | <+ <+> -> | <- "tls: CertificateVerify ECDSA P-384 invalid" +>)
+         [Ed25519 k]
+            scheme != 0x0807 | --| <- "tls: expected ed25519, got ${str::from_int(scheme)}" +>
+            --| (x25519::ed25519_verify(k, signed_msg, sig) | <+ <+> -> | <- "tls: CertificateVerify Ed25519 invalid" +>)
+         [Unsupported oid]
+            <- "tls: unsupported server certificate key OID ${oid}" +>
+
+   // --- Post-Handshake Messages (NewSessionTicket, KeyUpdate) ---
+
+   handle_post_handshake: ClientConn, String => < <> | String >
+   handle_post_handshake = conn, payload =>
+      pos' = 0
+      0.. @
+         pos' !< ?payload | -->
+         pos' + 4 > ?payload | --| <+ <+> ->
+         htype = payload(pos') .&. 0xFF
+         hlen = read_u24(payload, pos' + 1)
+         pos' + 4 + hlen > ?payload | --| <+ <+> ->
+         hbody = payload(pos' + 4..pos' + 4 + hlen)
+         pos' = pos' + 4 + hlen
+         htype == HS_NEW_SESSION_TICKET
+            | _
+            | htype == HS_KEY_UPDATE
+               |
+                  use_sha384 = suite_uses_sha384(conn.cipher_suite)
+                  key_len = suite_key_len(conn.cipher_suite)
+                  hash_len = use_sha384 | 48 | 32
+                  old_s = get_s(conn.strs, IDX_READ_SECRET)
+                  new_s = hkdf_expand_label(use_sha384, old_s, "traffic upd", "", hash_len)--!
+                  new_k = hkdf_expand_label(use_sha384, new_s, "key", "", key_len)--!
+                  new_iv = hkdf_expand_label(use_sha384, new_s, "iv", "", 12)--!
+                  set_s(conn.strs, IDX_READ_SECRET, new_s)
+                  set_s(conn.strs, IDX_READ_KEY, new_k)
+                  set_s(conn.strs, IDX_READ_IV, new_iv)
+                  set_i(conn.ints, IDX_READ_SEQ, 0)
+                  // If peer requested update_requested (1), reply with update_not_requested (0)
+                  ?hbody !< 1 && (hbody(0) .&. 0xFF) == 1
+                     |
+                        ku_reply = build_handshake(HS_KEY_UPDATE, "\x00")
+                        send_enc_record(conn.fd, conn.cipher_suite, conn.ints, conn.strs, CT_HANDSHAKE, ku_reply)--!
+                        old_ws = get_s(conn.strs, IDX_WRITE_SECRET)
+                        new_ws = hkdf_expand_label(use_sha384, old_ws, "traffic upd", "", hash_len)--!
+                        new_wk = hkdf_expand_label(use_sha384, new_ws, "key", "", key_len)--!
+                        new_wiv = hkdf_expand_label(use_sha384, new_ws, "iv", "", 12)--!
+                        set_s(conn.strs, IDX_WRITE_SECRET, new_ws)
+                        set_s(conn.strs, IDX_WRITE_KEY, new_wk)
+                        set_s(conn.strs, IDX_WRITE_IV, new_wiv)
+                        set_i(conn.ints, IDX_WRITE_SEQ, 0)
+      <+ <+> ->

@@ -316,6 +316,28 @@ codegen_string_data = cg, val, name =>
    LLVMBuildLoad2(cg.builder,
      LLVMPointerType(LLVMInt8Type!, 0), gp, name)
 
+// Acquires a hoisted [4096 x i8] stack buffer slot in the enclosing LLVM
+// function for short C-string NUL-termination. Slots are indexed by active
+// call-argument depth so sequential FFI calls share one slot while multi-arg
+// or nested FFI calls never alias.
+alloc_cstr_stack_buf: types::Cg, Addr => Addr
+alloc_cstr_stack_buf = cg, parent =>
+   same_fn = types::g.cstr_sbuf_fn | f => Int(f) == Int(parent) | <->
+   !same_fn
+      |
+         types::g.cstr_sbuf_fn = <+ parent +>
+         types::g.cstr_sbufs = types::Addrs()
+         types::g.cstr_sbuf_depth = 0
+   idx = types::g.cstr_sbuf_depth
+   types::g.cstr_sbuf_depth = idx + 1
+   idx < ?types::g.cstr_sbufs
+      | types::g.cstr_sbufs(idx).expect("missing cstr_sbuf")
+      |
+         arr_t = LLVMArrayType(LLVMInt8Type!, 4096)
+         slot = types::hoisted_alloca_in_fn(cg, parent, arr_t, "cstr.sbuf.${idx}")
+         types::g.cstr_sbufs += slot
+         slot
+
 codegen_ensure_nul_terminated: types::Cg, Addr, String => Addr
 codegen_ensure_nul_terminated = cg, str_val, name =>
    data = codegen_string_data(cg, str_val, name)
@@ -331,23 +353,38 @@ codegen_ensure_nul_terminated = cg, str_val, name =>
    parent = LLVMGetBasicBlockParent(cur_bb)
    pass_bb = LLVMAppendBasicBlock(parent, name)
    copy_bb = LLVMAppendBasicBlock(parent, "nulcopy")
+   stack_bb = LLVMAppendBasicBlock(parent, "nulcopy.stack")
+   arena_bb = LLVMAppendBasicBlock(parent, "nulcopy.arena")
+   docopy_bb = LLVMAppendBasicBlock(parent, "nulcopy.do")
    merge_bb = LLVMAppendBasicBlock(parent, "nulmerge")
    LLVMBuildCondBr(cg.builder, is_nul, pass_bb, copy_bb)
    LLVMPositionBuilderAtEnd(cg.builder, pass_bb)
    LLVMBuildBr(cg.builder, merge_bb)
    LLVMPositionBuilderAtEnd(cg.builder, copy_bb)
+   stack_cap = LLVMConstInt(i64t, 4096, 0)
+   fits_stack = LLVMBuildICmp(cg.builder, 36, len, stack_cap, "nulcopy.fits")
+   LLVMBuildCondBr(cg.builder, fits_stack, stack_bb, arena_bb)
+   LLVMPositionBuilderAtEnd(cg.builder, stack_bb)
+   sbuf = alloc_cstr_stack_buf(cg, parent)
+   LLVMBuildBr(cg.builder, docopy_bb)
+   LLVMPositionBuilderAtEnd(cg.builder, arena_bb)
    one = LLVMConstInt(i64t, 1, 0)
    buf_len = stmt::codegen_add_checked_u64(cg, len, one, "nulcopy.len")
-   buf_ptr = codegen_call_arena_alloc(cg, buf_len, "nulcopy.buf")
+   arena_buf = codegen_call_arena_alloc(cg, buf_len, "nulcopy.buf")
+   arena_ok_bb = LLVMGetInsertBlock(cg.builder)
+   LLVMBuildBr(cg.builder, docopy_bb)
+   LLVMPositionBuilderAtEnd(cg.builder, docopy_bb)
+   buf_ptr = LLVMBuildPhi(cg.builder, i8p, "nulcopy.ptr")
+   stmt::llvm_add_incoming1(cg, buf_ptr, sbuf, stack_bb)
+   stmt::llvm_add_incoming1(cg, buf_ptr, arena_buf, arena_ok_bb)
    LLVMBuildMemCpy(cg.builder, buf_ptr, 1, data, 1, len, 0)
    nul_gep = types::gep1(cg, i8t, buf_ptr, len, "nulcopy.nul")
    LLVMBuildStore(cg.builder, zero_i8, nul_gep)
-   copy_ok_bb = LLVMGetInsertBlock(cg.builder)
    LLVMBuildBr(cg.builder, merge_bb)
    LLVMPositionBuilderAtEnd(cg.builder, merge_bb)
    phi = LLVMBuildPhi(cg.builder, i8p, name)
    stmt::llvm_add_incoming1(cg, phi, data, pass_bb)
-   stmt::llvm_add_incoming1(cg, phi, buf_ptr, copy_ok_bb)
+   stmt::llvm_add_incoming1(cg, phi, buf_ptr, docopy_bb)
    phi
 
 // Reads the { len, data } words of a String value (a pointer to the struct).
@@ -1994,7 +2031,7 @@ codegen_scalar_to_elem = cg, sv, elem_llvm, elem_vt =>
                           "arr.scalar.fptrunc")
                         | LLVMBuildFPExt(cg.builder, sv.0, elem_llvm,
                           "arr.scalar.fpext")
-      | stmt::coerce_int(cg, sv.0, elem_llvm)
+      | stmt::coerce_int_ext(cg, sv.0, elem_llvm, types::is_unsigned_vt(sv.1))
 
 codegen_array_vector_op: types::Cg, ast::BinaryOp, Addr, <>, Addr, <>,
   (Int, Int, ast::ValueType, Addr, <Addr|>, ast::VTypes) => (Addr, ast::ValueType)
@@ -2027,8 +2064,14 @@ codegen_array_vector_op = cg, op, lhs_val, lhs_arr, rhs_val, rhs_arr, meta =>
    res = codegen_array_vec_apply(cg, op, l_vec, r_vec, elem_llvm, elem_vt,
      count)
    i64t = LLVMInt64Type!
-   result_ptr = codegen_call_arena_alloc(cg,
-     LLVMConstInt(i64t, total_bytes, 0), "arr.alloc")
+   use_stack = types::g.stack_alloc_next && cg.in_fn &&
+     cg.in_restore_scope == 0
+   result_ptr = use_stack
+      |
+         types::g.stack_alloc_next = <->
+         types::hoisted_alloca(cg, vec_ty, "arr.salloc")
+      | codegen_call_arena_alloc(cg,
+          LLVMConstInt(i64t, total_bytes, 0), "arr.alloc")
    bc_res = LLVMBuildPointerCast(cg.builder, result_ptr, arr_ptr_ty,
      "arr.res.bc")
    st = LLVMBuildStore(cg.builder, res, bc_res)
@@ -4965,6 +5008,13 @@ is_temp_stack_call = cg, te =>
       [Call c] !types::fn_uses_c_ret_abi(cg, c.0)
       | <->
 
+is_temp_stack_rec_target: types::Cg, tast::TypedExpr => <>
+is_temp_stack_rec_target = cg, te =>
+   !cg.in_fn || (cg.in_restore_scope > 0) | --| <->
+   te.kind
+      [Call c] !types::fn_uses_c_ret_abi(cg, c.0)
+      | <->
+
 unpack_unboxed_call_ret: types::Cg, Addr, ast::ValueType, <> => Addr
 unpack_unboxed_call_ret = cg, raw_res, ret_vt, want_stack =>
    (ret_vt [Unit]) || ! <>(types::llvm_val_opt(raw_res)) | --| raw_res
@@ -5157,10 +5207,12 @@ codegen_eval_named_call_emit: types::Cg, ast::CallExpr, String, Addr, Addr,
   ast::ValueType, ast::VTypes => (Addr, ast::ValueType)
 codegen_eval_named_call_emit = cg, t, fname, fn, fty, ret, ptypes =>
    is_for = stmt::is_foreign_fn(fname)
+   saved_cstr_depth = types::g.cstr_sbuf_depth
    args = eval_named_args_step(cg, t, fname, fn, is_for, ptypes, 0, types::Addrs())
    n = ?args
    res_name = ret [Unit] "" | "call.res"
    res = LLVMBuildCall2(cg.builder, fty, fn, &types::addrs_buf(args), n, res_name)
+   types::g.cstr_sbuf_depth = saved_cstr_depth
    is_void = ret [Unit]
    is_void
       | (LLVMConstInt(LLVMInt64Type!, 0, 0), ret)
@@ -5628,28 +5680,43 @@ codegen_typed_eval_logical_evaled = cg, is_and, lv, lhs_ti, rhs, ti =>
          LLVMBuildCondBr(cg.builder, cond_val, then_bb, else_bb)
 
          LLVMPositionBuilderAtEnd(cg.builder, then_bb)
+         cg.exited = <->
          then_val0 = is_and | main::codegen_typed_eval(cg, rhs) | lv
-         tv_c = types::is_ram_vt(then_val0.1)
-            | match::coerce_ram_repr(cg, then_val0.0, eff_ti)
-            | stmt::coerce_int(cg, then_val0.0, res_lt)
+         t_term = cg.exited || stmt::block_is_terminated(cg)
+         tv_c = !t_term
+            |
+               types::is_ram_vt(then_val0.1)
+                  | match::coerce_ram_repr(cg, then_val0.0, eff_ti)
+                  | stmt::coerce_int(cg, then_val0.0, res_lt)
+            | LLVMConstNull(res_lt)
          t_end = LLVMGetInsertBlock(cg.builder)
-         t_term = stmt::block_is_terminated(cg)
          !t_term | stmt::branch_to(cg, exit_bb)
+         (t_term && !stmt::block_is_terminated(cg)) | LLVMBuildUnreachable(cg.builder)
 
          LLVMPositionBuilderAtEnd(cg.builder, else_bb)
+         cg.exited = <->
          else_val0 = is_and | lv | main::codegen_typed_eval(cg, rhs)
-         ev_c = types::is_ram_vt(else_val0.1)
-            | match::coerce_ram_repr(cg, else_val0.0, eff_ti)
-            | stmt::coerce_int(cg, else_val0.0, res_lt)
+         e_term = cg.exited || stmt::block_is_terminated(cg)
+         ev_c = !e_term
+            |
+               types::is_ram_vt(else_val0.1)
+                  | match::coerce_ram_repr(cg, else_val0.0, eff_ti)
+                  | stmt::coerce_int(cg, else_val0.0, res_lt)
+            | LLVMConstNull(res_lt)
          e_end = LLVMGetInsertBlock(cg.builder)
-         e_term = stmt::block_is_terminated(cg)
          !e_term | stmt::branch_to(cg, exit_bb)
+         (e_term && !stmt::block_is_terminated(cg)) | LLVMBuildUnreachable(cg.builder)
 
          LLVMPositionBuilderAtEnd(cg.builder, exit_bb)
-         phi = LLVMBuildPhi(cg.builder, res_lt, pre + ".phi")
-         !t_term | stmt::llvm_add_incoming1(cg, phi, tv_c, t_end)
-         !e_term | stmt::llvm_add_incoming1(cg, phi, ev_c, e_end)
-         (phi, res_vt)
+         both_term = t_term && e_term
+         cg.exited = both_term
+         both_term
+            | (LLVMConstNull(res_lt), res_vt)
+            |
+               phi = LLVMBuildPhi(cg.builder, res_lt, pre + ".phi")
+               !t_term | stmt::llvm_add_incoming1(cg, phi, tv_c, t_end)
+               !e_term | stmt::llvm_add_incoming1(cg, phi, ev_c, e_end)
+               (phi, res_vt)
 
 codegen_typed_eval_logical: types::Cg, <>, tast::TypedExpr, tast::TypedExpr,
   ast::TypeInfo => (Addr, ast::ValueType)
@@ -6272,15 +6339,23 @@ codegen_typed_eval_bin_nonflat: types::Cg, ast::BinaryOp, tast::TypedExpr,
 codegen_typed_eval_bin_nonflat = cg, op, lhs, rhs, ut, ti =>
    want_nf_sa = types::g.stack_alloc_next
    is_str_consume_op = op [Eq, NotEq, Add]
-   l_sa = is_str_consume_op && is_temp_stack_call(cg, lhs) &&
-     types::is_str_vt(types::vt_from_ti_cg(cg, lhs.ti))
+   is_rec_consume_op = op [Add, Sub, Mul, Div, Mod, BitXor, BitAnd, BitOr,
+     Shl, Shr, Eq, NotEq, Lt, Gt, NotLt, NotGt]
+   lhs_vt_pre = types::vt_from_ti_cg(cg, lhs.ti)
+   rhs_vt_pre = types::vt_from_ti_cg(cg, rhs.ti)
+   l_rec_sa = is_rec_consume_op && types::is_record_vt(lhs_vt_pre) &&
+     !types::is_slice_vt(lhs_vt_pre) && (lhs.kind [Bin, Call, Record, Unary])
+   r_rec_sa = is_rec_consume_op && types::is_record_vt(rhs_vt_pre) &&
+     !types::is_slice_vt(rhs_vt_pre) && (rhs.kind [Bin, Call, Record, Unary])
+   l_sa = l_rec_sa || (is_str_consume_op && is_temp_stack_call(cg, lhs) &&
+     types::is_str_vt(lhs_vt_pre))
    types::g.stack_alloc_next = l_sa
    lv' = main::codegen_typed_eval(cg, lhs)
    types::g.stack_alloc_next = <->
    l_rt' = cg.last_rt
    l_fvts' = cg.last_fvts
-   r_sa = is_str_consume_op && is_temp_stack_call(cg, rhs) &&
-     types::is_str_vt(types::vt_from_ti_cg(cg, rhs.ti))
+   r_sa = r_rec_sa || (is_str_consume_op && is_temp_stack_call(cg, rhs) &&
+     types::is_str_vt(rhs_vt_pre))
    types::g.stack_alloc_next = r_sa
    rv' = main::codegen_typed_eval(cg, rhs)
    types::g.stack_alloc_next = <->
@@ -6317,9 +6392,13 @@ codegen_typed_eval_bin_nonflat = cg, op, lhs, rhs, ut, ti =>
                      is_arr_arith = (lhs_num || rhs_num) &&
                        !is_cmp_op
                      is_arr_arith
-                        | codegen_emit_array_arith(cg, op,
-                          (lv'.0, lv'.1, l_rt', l_fvts', lhs_num),
-                          (rv'.0, rv'.1, r_rt', r_fvts', rhs_num))
+                        |
+                           types::g.stack_alloc_next = want_nf_sa
+                           aa_res = codegen_emit_array_arith(cg, op,
+                             (lv'.0, lv'.1, l_rt', l_fvts', lhs_num),
+                             (rv'.0, rv'.1, r_rt', r_fvts', rhs_num))
+                           types::g.stack_alloc_next = <->
+                           aa_res
                         |
                            (op [Add]) && l_is_str |
                               (types::g.stack_alloc_next = want_nf_sa)
@@ -6810,7 +6889,7 @@ codegen_typed_eval_member_val = cg, target, vname, fname, idx, ti =>
    saved_msa = types::g.stack_alloc_next
    tgt_vt_m = types::vt_from_ti_cg(cg, target.ti)
    mem_vt_m = types::vt_from_ti_cg(cg, ti)
-   m_sa = is_temp_stack_call(cg, target) && types::is_record_vt(tgt_vt_m) &&
+   m_sa = is_temp_stack_rec_target(cg, target) && types::is_record_vt(tgt_vt_m) &&
      !types::is_slice_vt(tgt_vt_m) && !types::is_record_vt(mem_vt_m) &&
      !types::is_slice_vt(mem_vt_m)
    types::g.stack_alloc_next = m_sa
@@ -7084,8 +7163,8 @@ eval_call_arg_sync_clo = cg, rname, param_idx, arg_e =>
                  ((s.param_ret_alias_mask .&. bit) == 0)
             | <->
       | <->
-   want_sync = (is_sync_closure_call(rname) || sum_clo_sync) &&
-     (arg_e.kind [Lambda]) && cg.in_restore_scope == 0
+   want_sync = (arg_e.kind [Lambda]) &&
+     (is_sync_closure_call(rname) || (sum_clo_sync && cg.in_restore_scope == 0))
    arg_vt = types::vt_from_ti_cg(cg, arg_e.ti)
    arg_is_str = types::is_str_vt(arg_vt)
    arg_is_rec = types::is_record_vt(arg_vt) && !types::is_slice_vt(arg_vt)
@@ -7094,7 +7173,7 @@ eval_call_arg_sync_clo = cg, rname, param_idx, arg_e =>
    can_arg_str = cg.in_fn && (cg.in_restore_scope == 0) && no_fn_res &&
      arg_is_str && !(arg_e.kind [Var, LitStr]) &&
      stmt::callee_param_str_safe_d(cg, rname, param_idx, 0)
-   can_arg_rec = cg.in_fn && (cg.in_restore_scope == 0) && no_fn_res &&
+   can_arg_rec = cg.in_fn && (cg.in_restore_scope == 0) &&
      (arg_is_rec || arg_is_niche_rec) && (arg_e.kind [Record, Call, Choice, RamConstruct]) &&
      !(arg_e.kind [Call c] types::fn_uses_c_ret_abi(cg, c.0) | <->) &&
      stmt::callee_param_only_projects(cg, rname, param_idx)
@@ -7142,6 +7221,8 @@ rec_factory_expr_pure = te =>
             !rec_factory_expr_pure(f.val) | ok' = <->
          ok'
       [Block es] rec_factory_exprs_pure(es, 0, ?es)
+      [Assign a]
+         !a.1 && !a.2 && !a.3 && !a.4 && rec_factory_expr_pure(a.5)
       [Copy cp] rec_factory_expr_pure(cp)
       [RamConstruct rc] (rc.2 | p => rec_factory_expr_pure(p) | <+>)
       [EnumConstruct ec] (ec.1 | p => rec_factory_expr_pure(p) | <+>)
@@ -7210,7 +7291,12 @@ find_typed_rec_factory = cg, rname, fname, nargs, is_niche_rec =>
          rec_body = body.kind
             [Block exprs] (?exprs == 1 | exprs(0).expect("missing exprs") | body)
             | body
-         !is_niche_rec && !(rec_body.kind [Record]) | --| <-->
+         is_plain_rec_body = rec_body.kind
+            [Record] <+>
+            [Block exprs]
+               ?exprs > 0 && (exprs(?exprs - 1).expect("missing last expr").kind [Record])
+            | <->
+         !is_niche_rec && !is_plain_rec_body | --| <-->
          stmt::typed_refs_name(rec_body, rname) ||
            stmt::typed_refs_name(rec_body, fname) ||
            stmt::typed_refs_name(rec_body, tname) | --| <-->
@@ -7233,7 +7319,6 @@ try_inline_rec_factory_call = cg, rname, fname, args, ti, is_generic, want_stack
    is_niche_rec = niche_ret.0 && (niche_ret.2 [Record])
    is_plain_rec = types::is_record_vt(ret_vt) && !types::is_slice_vt(ret_vt)
    !(is_plain_rec || is_niche_rec) | --| <-->
-   !is_niche_rec && (?cg.cycle_breaks > 0) | --| <-->
    res_call_ti = types::resolve_record_ti(cg, ti)
    !is_niche_rec && <>(types::ti_get_bitfield(cg, res_call_ti)) | --| <-->
    fac_opt = find_typed_rec_factory(cg, rname, fname, ?args, is_niche_rec)
@@ -7336,12 +7421,185 @@ try_inline_rec_factory_call = cg, rname, fname, args, ti, is_generic, want_stack
          stmt::truncate_vars(cg.vars, saved_nvars)
          <+ (out_val, ret_vt) +>
       |
-         types::g.stack_alloc_next = <+>
-         res = main::codegen_typed_eval(cg, rec_body)
-         types::g.stack_alloc_next = <->
+         cg.fn_var_start = saved_nvars
+         res = rec_body.kind
+            [Block exprs]
+               ne = ?exprs
+               0..(ne - 1) @ bi =>
+                  main::codegen_typed_eval(cg, exprs(bi).expect("missing block expr"))
+               types::g.stack_alloc_next = <+>
+               last_r = main::codegen_typed_eval(cg, exprs(ne - 1).expect("missing block last"))
+               types::g.stack_alloc_next = <->
+               last_r
+            |
+               types::g.stack_alloc_next = <+>
+               r0 = main::codegen_typed_eval(cg, rec_body)
+               types::g.stack_alloc_next = <->
+               r0
+         cg.fn_var_start = saved_fn_var_start
          cg.current_module = saved_mod
          stmt::truncate_vars(cg.vars, saved_nvars)
          <+ res +>
+
+mem_with_exprs_has_early_exit: tast::TypedExprs => <>
+mem_with_exprs_has_early_exit = es =>
+   es @ e =>
+      mem_with_body_has_early_exit(e) | --| <+>
+   <->
+
+mem_with_body_has_early_exit: tast::TypedExpr => <>
+mem_with_body_has_early_exit = te =>
+   te.kind
+      [Return, Exit, CtUnrollCycle] <+>
+      [Lambda] <->
+      [Unary u] mem_with_body_has_early_exit(u.1)
+      [Bin b] mem_with_body_has_early_exit(b.1) || mem_with_body_has_early_exit(b.2)
+      [Member m] mem_with_body_has_early_exit(m.0)
+      [MemberWrite mw] mem_with_body_has_early_exit(mw.0) || mem_with_body_has_early_exit(mw.3)
+      [Index ix] mem_with_body_has_early_exit(ix.0) || mem_with_body_has_early_exit(ix.1)
+      [IndexWrite iw]
+         mem_with_body_has_early_exit(iw.0) || mem_with_body_has_early_exit(iw.1) ||
+           mem_with_body_has_early_exit(iw.2)
+      [Call c]
+         (c.1 | r => mem_with_body_has_early_exit(r) | <->) ||
+           mem_with_exprs_has_early_exit(c.2)
+      [Block es] mem_with_exprs_has_early_exit(es)
+      [Assign a] mem_with_body_has_early_exit(a.5)
+      [Record r]
+         r @ f =>
+            mem_with_body_has_early_exit(f.val) | --| <+>
+         <->
+      [Copy cp] mem_with_body_has_early_exit(cp)
+      [RamConstruct rc] (rc.2 | p => mem_with_body_has_early_exit(p) | <->)
+      [EnumConstruct ec] (ec.1 | p => mem_with_body_has_early_exit(p) | <->)
+      [Choice ch]
+         mem_with_body_has_early_exit(ch.0) | --| <+>
+         ch.1 @ br =>
+            mem_with_exprs_has_early_exit(br.case_values) | --| <+>
+            (br.pred_fn | pf => mem_with_body_has_early_exit(pf) | <->) | --| <+>
+            eff_b = br.body.kind [Lambda bl] bl.1 | br.body
+            mem_with_body_has_early_exit(eff_b) | --| <+>
+         <->
+      [Cycle cy]
+         mem_with_body_has_early_exit(cy.0) | --| <+>
+         eff_cy = cy.1.kind [Lambda cl] cl.1 | cy.1
+         mem_with_body_has_early_exit(eff_cy) | --| <+>
+         (cy.2 | esc => mem_with_body_has_early_exit(esc) | <->)
+      | <->
+
+mem_with_has_local_var: types::Cg, String => <>
+mem_with_has_local_var = cg, name =>
+   cg.fn_var_start..?cg.vars @ i =>
+      v = cg.vars(i).expect("missing vars")
+      v.name == name | --| <+>
+   <->
+
+mem_with_body_shadows_local: types::Cg, tast::TypedExpr => <>
+mem_with_body_shadows_local = cg, te =>
+   te.kind
+      [Lambda] <->
+      [Assign a]
+         (!a.3 && mem_with_has_local_var(cg, a.0)) || mem_with_body_shadows_local(cg, a.5)
+      [Unary u] mem_with_body_shadows_local(cg, u.1)
+      [Bin b] mem_with_body_shadows_local(cg, b.1) || mem_with_body_shadows_local(cg, b.2)
+      [Member m] mem_with_body_shadows_local(cg, m.0)
+      [MemberWrite mw]
+         mem_with_body_shadows_local(cg, mw.0) || mem_with_body_shadows_local(cg, mw.3)
+      [Index ix] mem_with_body_shadows_local(cg, ix.0) || mem_with_body_shadows_local(cg, ix.1)
+      [IndexWrite iw]
+         mem_with_body_shadows_local(cg, iw.0) || mem_with_body_shadows_local(cg, iw.1) ||
+           mem_with_body_shadows_local(cg, iw.2)
+      [Call c]
+         (c.1 | r => mem_with_body_shadows_local(cg, r) | <->) ||
+           mem_with_exprs_shadows_local(cg, c.2)
+      [Block es] mem_with_exprs_shadows_local(cg, es)
+      [Record r]
+         r @ f =>
+            mem_with_body_shadows_local(cg, f.val) | --| <+>
+         <->
+      [Copy cp] mem_with_body_shadows_local(cg, cp)
+      [RamConstruct rc] (rc.2 | p => mem_with_body_shadows_local(cg, p) | <->)
+      [EnumConstruct ec] (ec.1 | p => mem_with_body_shadows_local(cg, p) | <->)
+      [Choice ch]
+         mem_with_body_shadows_local(cg, ch.0) | --| <+>
+         ch.1 @ br =>
+            mem_with_exprs_shadows_local(cg, br.case_values) | --| <+>
+            (br.pred_fn | pf => mem_with_body_shadows_local(cg, pf) | <->) | --| <+>
+            eff_b = br.body.kind [Lambda bl] bl.1 | br.body
+            mem_with_body_shadows_local(cg, eff_b) | --| <+>
+         <->
+      [Cycle cy]
+         mem_with_body_shadows_local(cg, cy.0) | --| <+>
+         eff_cy = cy.1.kind [Lambda cl] cl.1 | cy.1
+         mem_with_body_shadows_local(cg, eff_cy) | --| <+>
+         (cy.2 | esc => mem_with_body_shadows_local(cg, esc) | <->)
+      | <->
+
+mem_with_exprs_shadows_local: types::Cg, tast::TypedExprs => <>
+mem_with_exprs_shadows_local = cg, es =>
+   es @ e =>
+      mem_with_body_shadows_local(cg, e) | --| <+>
+   <->
+
+// Inline mem::with / mem::with_value / mem::escape / mem::escape_value when given a
+// nullary lambda literal without early return or outer-local shadowing, avoiding
+// outer-arena closure env and return re-boxing allocations (DVA-178).
+try_inline_mem_with_call: types::Cg, String, tast::TypedExprs => < (Addr, ast::ValueType) | >
+try_inline_mem_with_call = cg, rname, args =>
+   cg.opts.no_runtime || !cg.in_fn | --| <-->
+   is_with_val = (rname == "mem::with_value") || str::starts_with(rname, "mem::with_value$")
+   is_esc_val = (rname == "mem::escape_value") || str::starts_with(rname, "mem::escape_value$")
+   is_with = (rname == "mem::with") || is_with_val
+   is_esc = (rname == "mem::escape") || is_esc_val
+   !(is_with || is_esc) | --| <-->
+   is_void = rname ["mem::with", "mem::escape"]
+   nargs = ?args
+   ar_opt = is_with
+      |
+         nargs == 2
+            | <+ args(0).expect("missing with arena arg") +>
+            | (is_with_val && nargs == 3
+                 | <+ args(1).expect("missing with_value arena arg") +>
+                 | <-->)
+      | <-->
+   is_with && !<>(ar_opt) | --| <-->
+   cb_idx = is_with
+      | (nargs == 2 | 1 | 2)
+      | (nargs == 1 | 0 | (is_esc_val && nargs == 2 | 1 | -1))
+   cb_idx < 0 || cb_idx !< nargs | --| <-->
+   cb_expr = args(cb_idx).expect("missing with callback")
+   lam_body_opt = cb_expr.kind
+      [Lambda lam]
+         ?lam.0 == 0 && !mem_with_body_has_early_exit(lam.1) &&
+           !mem_with_body_shadows_local(cg, lam.1)
+            | <+ lam.1 +>
+            | <-->
+      | <-->
+   !<>(lam_body_opt) | --| <-->
+   set_cur_opt = types::llvm_find_function(cg.module, "dva_arena_set_current")
+   !<>(set_cur_opt) | --| <-->
+   set_cur_fn = set_cur_opt.expect("missing dva_arena_set_current")
+   atp = LLVMPointerType(runtime::arena_type(cg), 0)
+   set_cur_ty = types::fn_type1(atp, atp)
+   target_raw = ar_opt
+      | ar_e =>
+         ar_ev = main::codegen_typed_eval(cg, ar_e)
+         LLVMBuildLoad2(cg.builder, atp, ar_ev.0, "with.arena.raw")
+      | LLVMConstNull(atp)
+   prev_ar = types::call1(cg, set_cur_ty, set_cur_fn, target_raw, "with.prev.arena")
+   saved_nvars = ?cg.vars
+   saved_sa = types::g.stack_alloc_next
+   types::g.stack_alloc_next = <->
+   types::g.validated_str_vals = types::Addrs()
+   body_ev = main::codegen_typed_eval(cg, lam_body_opt.expect("missing with body"))
+   stmt::truncate_vars(cg.vars, saved_nvars)
+   types::g.stack_alloc_next = saved_sa
+   types::g.validated_str_vals = types::Addrs()
+   !stmt::block_is_terminated(cg)
+      | types::call1(cg, set_cur_ty, set_cur_fn, prev_ar, "")
+   is_void
+      | <+ (LLVMConstInt(LLVMInt64Type!, 0, 0), ast::ValueType(Unit)) +>
+      | <+ body_ev +>
 
 codegen_typed_eval_fn_call: types::Cg, String, tast::TypedExprs,
   ast::TypeInfo => (Addr, ast::ValueType)
@@ -7349,6 +7607,8 @@ codegen_typed_eval_fn_call = cg, fname, args, ti =>
    want_stack = types::g.stack_alloc_next
    types::g.stack_alloc_next = <->
    rname = types::resolve_fn_name(cg, fname)
+   inlined_with = try_inline_mem_with_call(cg, rname, args)
+   <>(inlined_with) | --| inlined_with.expect("missing inlined with")
    nargs = ?args
    ct_name0 = stmt::sig_ct0_name(types::g.pstmts, rname, 0)
    ct_names = split_comma_names(ct_name0)
@@ -7402,6 +7662,7 @@ codegen_typed_eval_fn_call = cg, fname, args, ti =>
          catis' = ast::VInfos()
          param_tys' = types::Addrs()
          is_for' = stmt::is_foreign_fn(fname)
+         saved_cstr_depth = types::g.cstr_sbuf_depth
          (nargs - arg_idx') @ r_i =>
             j = r_i + arg_idx'
             arg_e' = args(j) | _ | tast::mk_lit_unit(0, 0)
@@ -7469,18 +7730,21 @@ codegen_typed_eval_fn_call = cg, fname, args, ti =>
          !has_kidx
             | compile_mono_fn(cg, rname, key, ct_names, b_vts, b_tis, b_dts,
               b_ct_vals)
-         types::fninfo_index(cg, key)
+         mono_res = types::fninfo_index(cg, key)
             | kidx2 =>
                kfi = cg.fninfos(kidx2).expect("missing fninfos")
                named_call_emit_pre_opt(cg, key, kfi.llvm_fn.expect("missing llvm fn"), kfi.llvm_type.expect("missing llvm type"),
                  kfi.ret_vt, cargs', cavts', want_stack)
             | (LLVMConstInt(LLVMInt64Type!, 0, 0), ast::ValueType(Unknown))
+         types::g.cstr_sbuf_depth = saved_cstr_depth
+         mono_res
       |
          cargs' = types::Addrs()
          cavts' = ast::VTypes()
          catis' = ast::VInfos()
          param_tys' = types::Addrs()
          is_for' = stmt::is_foreign_fn(fname)
+         saved_cstr_depth = types::g.cstr_sbuf_depth
          nargs @ j =>
             arg_e' = args(j) | _ | tast::mk_lit_unit(0, 0)
             aev' = eval_call_arg_sync_clo(cg, rname, j, arg_e')
@@ -7524,7 +7788,7 @@ codegen_typed_eval_fn_call = cg, fname, args, ti =>
                      types::llvm_find_function(cg.module, fname)
                         | f => <+ (f, <-->) +>
                         | <-->
-         fn_target_opt
+         call_res = fn_target_opt
             | fn_target =>
                fn_val = fn_target.0
                fty_opt = fn_target.1
@@ -7544,6 +7808,8 @@ codegen_typed_eval_fn_call = cg, fname, args, ti =>
                types::init_error(cg, "E3004", "Undefined function '" + fname +
                  "'", 0, 0)
                (LLVMConstInt(LLVMInt64Type!, 0, 0), ast::ValueType(Unknown))
+         types::g.cstr_sbuf_depth = saved_cstr_depth
+         call_res
 
 codegen_typed_eval_indirect_call_opt: types::Cg, Addr, tast::TypedExprs,
   ast::TypeInfo, <> => (Addr, ast::ValueType)
@@ -8055,8 +8321,12 @@ codegen_typed_eval_call = cg, fname, ftarget, args, ti =>
                      is_special
                         |
                            is_intrinsic
-                              | codegen_typed_eval_intrinsic(cg, fname,
-                                args, ti)
+                              |
+                                 types::g.stack_alloc_next = want_call_stack
+                                 ir_res = codegen_typed_eval_intrinsic(cg,
+                                   fname, args, ti)
+                                 types::g.stack_alloc_next = <->
+                                 ir_res
                               |
                                  fname == "Error"
                                     | codegen_typed_eval_error_construct(cg,
@@ -8192,8 +8462,14 @@ store_rec_vec = cg, vec_val, ret_ti, elem_llvm, elem_vt, count =>
          align = elem_byte_size(elem_vt)
          total_bytes = elem_byte_size(elem_vt) * count
          i64t = LLVMInt64Type!
-         result_ptr = codegen_call_arena_alloc(cg,
-           LLVMConstInt(i64t, total_bytes, 0), "vec.alloc")
+         use_stack = types::g.stack_alloc_next && cg.in_fn &&
+           cg.in_restore_scope == 0
+         result_ptr = use_stack
+            |
+               types::g.stack_alloc_next = <->
+               types::hoisted_alloca(cg, vec_ty, "vec.salloc")
+            | codegen_call_arena_alloc(cg,
+                LLVMConstInt(i64t, total_bytes, 0), "vec.alloc")
          bc_res = LLVMBuildPointerCast(cg.builder, result_ptr,
            arr_ptr_ty, "vec.res.bc")
          st = LLVMBuildStore(cg.builder, vec_val, bc_res)
@@ -8397,10 +8673,13 @@ codegen_eval_scalar_math = cg, fname, ev0, ev1, ev2 =>
                (call_fn1(cg, types::fn_type1(flt_ll1, flt_ll1), fn, ev0.0, "fabs"),
                  flt_vt1)
             |
-               fn = get_or_add_intrinsic(cg, "llvm.abs." + int_tstr,
-                 intrin_fn_type2(int_ll, int_ll, i1t))
-               (call_fn2(cg, intrin_fn_type2(int_ll, int_ll, i1t), fn, ev0.0,
-                 LLVMConstInt(i1t, 0, 0), "abs"), int_vt)
+               types::is_unsigned_vt(ev0.1)
+                  | (ev0.0, int_vt)
+                  |
+                     fn = get_or_add_intrinsic(cg, "llvm.abs." + int_tstr,
+                       intrin_fn_type2(int_ll, int_ll, i1t))
+                     (call_fn2(cg, intrin_fn_type2(int_ll, int_ll, i1t), fn, ev0.0,
+                       LLVMConstInt(i1t, 0, 0), "abs"), int_vt)
       ["%min"]
          types::is_float_vt(ev0.1) || types::is_float_vt(ev1.1)
             |
@@ -8412,8 +8691,8 @@ codegen_eval_scalar_math = cg, fname, ev0, ev1, ev2 =>
                (call_fn2(cg, intrin_fn_type2(flt_ll2, flt_ll2, flt_ll2), fn, a0,
                  a1, "min"), flt_vt2)
             |
-               a0 = coerce_math_arg(cg, ev0.0, int_ll, is_uns)
-               a1 = coerce_math_arg(cg, ev1.0, int_ll, is_uns)
+               a0 = coerce_math_arg(cg, ev0.0, int_ll, types::is_unsigned_vt(ev0.1))
+               a1 = coerce_math_arg(cg, ev1.0, int_ll, types::is_unsigned_vt(ev1.1))
                iname = is_uns | "llvm.umin." + int_tstr | "llvm.smin." + int_tstr
                fn = get_or_add_intrinsic(cg, iname,
                  intrin_fn_type2(int_ll, int_ll, int_ll))
@@ -8430,8 +8709,8 @@ codegen_eval_scalar_math = cg, fname, ev0, ev1, ev2 =>
                (call_fn2(cg, intrin_fn_type2(flt_ll2, flt_ll2, flt_ll2), fn, a0,
                  a1, "max"), flt_vt2)
             |
-               a0 = coerce_math_arg(cg, ev0.0, int_ll, is_uns)
-               a1 = coerce_math_arg(cg, ev1.0, int_ll, is_uns)
+               a0 = coerce_math_arg(cg, ev0.0, int_ll, types::is_unsigned_vt(ev0.1))
+               a1 = coerce_math_arg(cg, ev1.0, int_ll, types::is_unsigned_vt(ev1.1))
                iname = is_uns | "llvm.umax." + int_tstr | "llvm.smax." + int_tstr
                fn = get_or_add_intrinsic(cg, iname,
                  intrin_fn_type2(int_ll, int_ll, int_ll))
@@ -8456,9 +8735,9 @@ codegen_eval_scalar_math = cg, fname, ev0, ev1, ev2 =>
                  max_v, a2, "clamp.min")
                (res_v, flt_vt3)
             |
-               a0 = coerce_math_arg(cg, ev0.0, int_ll, is_uns)
-               a1 = coerce_math_arg(cg, ev1.0, int_ll, is_uns)
-               a2 = coerce_math_arg(cg, ev2.0, int_ll, is_uns)
+               a0 = coerce_math_arg(cg, ev0.0, int_ll, types::is_unsigned_vt(ev0.1))
+               a1 = coerce_math_arg(cg, ev1.0, int_ll, types::is_unsigned_vt(ev1.1))
+               a2 = coerce_math_arg(cg, ev2.0, int_ll, types::is_unsigned_vt(ev2.1))
                max_name = is_uns | "llvm.umax." + int_tstr | "llvm.smax." + int_tstr
                min_name = is_uns | "llvm.umin." + int_tstr | "llvm.smin." + int_tstr
                max_fn = get_or_add_intrinsic(cg, max_name,
@@ -8534,18 +8813,18 @@ codegen_eval_vec_math = cg, fname, args, ti, ev0, ev1, ev2 =>
    vstr = "v" + str::from_int(vec_count) + vec_elem_type_str(elem_vt)
    v0 = is_rec0
       | load_rec_vec(cg, ev0.0, elem_llvm, elem_vt, vec_count)
-      | codegen_build_splat(cg, ev0.0, elem_llvm, vec_count)
+      | codegen_build_splat(cg, codegen_scalar_to_elem(cg, ev0, elem_llvm, elem_vt), elem_llvm, vec_count)
    v1 = nargs > 1
       |
          is_rec1
             | load_rec_vec(cg, ev1.0, elem_llvm, elem_vt, vec_count)
-            | codegen_build_splat(cg, ev1.0, elem_llvm, vec_count)
+            | codegen_build_splat(cg, codegen_scalar_to_elem(cg, ev1, elem_llvm, elem_vt), elem_llvm, vec_count)
       | v0
    v2 = nargs > 2
       |
          is_rec2
             | load_rec_vec(cg, ev2.0, elem_llvm, elem_vt, vec_count)
-            | codegen_build_splat(cg, ev2.0, elem_llvm, vec_count)
+            | codegen_build_splat(cg, codegen_scalar_to_elem(cg, ev2, elem_llvm, elem_vt), elem_llvm, vec_count)
       | v0
    i1t = LLVMInt1Type!
    fname
@@ -8597,11 +8876,14 @@ codegen_eval_vec_math = cg, fname, args, ti, ev0, ev1, ev2 =>
                  "vec.fabs")
                store_rec_vec(cg, vec_res, ti, elem_llvm, elem_vt, vec_count)
             |
-               fn = get_or_add_intrinsic(cg, "llvm.abs." + vstr,
-                 intrin_fn_type2(vec_ty, vec_ty, i1t))
-               vec_res = call_fn2(cg, intrin_fn_type2(vec_ty, vec_ty, i1t), fn,
-                 v0, LLVMConstInt(i1t, 0, 0), "vec.abs")
-               store_rec_vec(cg, vec_res, ti, elem_llvm, elem_vt, vec_count)
+               is_uns
+                  | store_rec_vec(cg, v0, ti, elem_llvm, elem_vt, vec_count)
+                  |
+                     fn = get_or_add_intrinsic(cg, "llvm.abs." + vstr,
+                       intrin_fn_type2(vec_ty, vec_ty, i1t))
+                     vec_res = call_fn2(cg, intrin_fn_type2(vec_ty, vec_ty, i1t), fn,
+                       v0, LLVMConstInt(i1t, 0, 0), "vec.abs")
+                     store_rec_vec(cg, vec_res, ti, elem_llvm, elem_vt, vec_count)
       ["%min"]
          is_flt
             |
@@ -8792,13 +9074,47 @@ codegen_eval_bitcast = cg, ev, src_ti, dst_ti =>
 codegen_typed_eval_intrinsic: types::Cg, String, tast::TypedExprs,
   ast::TypeInfo => (Addr, ast::ValueType)
 codegen_typed_eval_intrinsic = cg, fname, args, ti =>
+   want_intrin_sa = types::g.stack_alloc_next
+   types::g.stack_alloc_next = <->
    nargs = ?args
-   ev0 = nargs > 0 | main::codegen_typed_eval(cg, args(0).expect("missing args")) |
-      (LLVMConstInt(LLVMInt64Type!, 0, 0), ast::ValueType(Unknown))
-   ev1 = nargs > 1 | main::codegen_typed_eval(cg, args(1).expect("missing args")) |
-      (LLVMConstInt(LLVMInt64Type!, 0, 0), ast::ValueType(Unknown))
-   ev2 = nargs > 2 | main::codegen_typed_eval(cg, args(2).expect("missing args")) |
-      (LLVMConstInt(LLVMInt64Type!, 0, 0), ast::ValueType(Unknown))
+   is_vec_read_intrin = fname ["%rotl", "%rotr", "%shuffle", "%bitcast",
+     "%bswap", "%min", "%max", "%clamp", "%abs", "%sum", "%prod", "%dot",
+     "%all", "%any", "%aesenc", "%aesenclast", "%aesdec", "%aesdeclast",
+     "%aesimc", "%aeskeygenassist", "%pclmulqdq"]
+   ev0 = nargs > 0
+      |
+         a0 = args(0).expect("missing args")
+         a0_vt = types::vt_from_ti_cg(cg, a0.ti)
+         a0_sa = is_vec_read_intrin && types::is_record_vt(a0_vt) &&
+           !types::is_slice_vt(a0_vt) && (a0.kind [Bin, Call, Record, Unary])
+         types::g.stack_alloc_next = a0_sa
+         r0 = main::codegen_typed_eval(cg, a0)
+         types::g.stack_alloc_next = <->
+         r0
+      | (LLVMConstInt(LLVMInt64Type!, 0, 0), ast::ValueType(Unknown))
+   ev1 = nargs > 1
+      |
+         a1 = args(1).expect("missing args")
+         a1_vt = types::vt_from_ti_cg(cg, a1.ti)
+         a1_sa = is_vec_read_intrin && types::is_record_vt(a1_vt) &&
+           !types::is_slice_vt(a1_vt) && (a1.kind [Bin, Call, Record, Unary])
+         types::g.stack_alloc_next = a1_sa
+         r1 = main::codegen_typed_eval(cg, a1)
+         types::g.stack_alloc_next = <->
+         r1
+      | (LLVMConstInt(LLVMInt64Type!, 0, 0), ast::ValueType(Unknown))
+   ev2 = nargs > 2
+      |
+         a2 = args(2).expect("missing args")
+         a2_vt = types::vt_from_ti_cg(cg, a2.ti)
+         a2_sa = is_vec_read_intrin && types::is_record_vt(a2_vt) &&
+           !types::is_slice_vt(a2_vt) && (a2.kind [Bin, Call, Record, Unary])
+         types::g.stack_alloc_next = a2_sa
+         r2 = main::codegen_typed_eval(cg, a2)
+         types::g.stack_alloc_next = <->
+         r2
+      | (LLVMConstInt(LLVMInt64Type!, 0, 0), ast::ValueType(Unknown))
+   types::g.stack_alloc_next = want_intrin_sa
    ti0 = nargs > 0 | (args(0).expect("missing args")).ti |
       ast::TypeInfo(Prim, ast::ValueType(Unknown))
    ti1 = nargs > 1 | (args(1).expect("missing args")).ti |
@@ -8942,10 +9258,214 @@ codegen_typed_eval_intrinsic = cg, fname, args, ti =>
          res = call_fn2(cg, fty, fn, raw_p, mask_val, "ptrmask")
          ev0.1 [RawPtr] | match::check_nonnull_addr(cg, res, <->)
          (res, ev0.1)
+      ["%cpu_has"]
+         codegen_eval_cpu_has(cg, args)
+      ["%target_feature"]
+         codegen_eval_target_feature(cg, args)
+      ["%umulh"]
+         i64t = LLVMInt64Type!
+         i128t = LLVMInt128Type!
+         a128 = LLVMBuildZExt(cg.builder, ev0.0, i128t, "umulh.a")
+         b128 = LLVMBuildZExt(cg.builder, ev1.0, i128t, "umulh.b")
+         prod = LLVMBuildMul(cg.builder, a128, b128, "umulh.p")
+         hi = LLVMBuildLShr(cg.builder, prod, LLVMConstInt(i128t, 64, 0), "umulh.hi")
+         res = LLVMBuildTrunc(cg.builder, hi, i64t, "umulh.r")
+         (res, ev0.1)
+      ["%aesenc_into", "%aesenclast_into", "%pclmulqdq_into"]
+         codegen_eval_crypto_into_intrinsic(cg, fname, args, ev0, ev1, ev2)
+      ["%aesenc", "%aesenclast", "%aesdec", "%aesdeclast", "%aesimc", "%aeskeygenassist", "%pclmulqdq"]
+         codegen_eval_crypto_intrinsic(cg, fname, args, ti, ev0, ev1)
       ["%bitcast"]
          codegen_eval_bitcast(cg, ev1, ti1, ti)
       |
          codegen_eval_math_intrinsic(cg, fname, args, ti, ev0, ev1, ev2)
+
+add_fn_target_feature: types::Cg, String => ()
+add_fn_target_feature = cg, feat =>
+   bb = LLVMGetInsertBlock(cg.builder)
+   fn = LLVMGetBasicBlockParent(bb)
+   same_fn = types::g.cur_feat_fn | f => Int(f) == Int(fn) | <->
+   same_fn
+      |
+         !str::contains(types::g.cur_feat_str, feat)
+            | types::g.cur_feat_str = "${types::g.cur_feat_str},${feat}"
+      |
+         types::g.cur_feat_fn = <+ fn +>
+         types::g.cur_feat_str = feat
+   LLVMRemoveStringAttributeAtIndex(fn, -1, "target-features", 15)
+   attr = LLVMCreateStringAttribute(LLVMGetGlobalContext!, "target-features", 15, types::g.cur_feat_str, ?types::g.cur_feat_str)
+   LLVMAddAttributeAtIndex(fn, -1, attr)
+
+codegen_eval_target_feature: types::Cg, tast::TypedExprs => (Addr, ast::ValueType)
+codegen_eval_target_feature = cg, args =>
+   i64t = LLVMInt64Type!
+   feat = ?args > 0
+      |
+         a0 = args(0).expect("missing args")
+         a0.kind [LitStr s] s | ""
+      | ""
+   triple = cg.opts.target_triple
+   is_x86_64 = str::starts_with(triple, "x86_64")
+   is_x86_64
+      |
+         llvm_feat = feat
+            ["avx2"]   "+avx2"
+            ["avx"]    "+avx"
+            ["sse4.2"] "+sse4.2"
+            ["aes"]    "+aes"
+            ["pclmul"] "+pclmul"
+            ["sha"]    "+sha"
+            ["bmi"]    "+bmi"
+            ["bmi2"]   "+bmi2"
+            ["movbe"]  "+movbe"
+            | ""
+         llvm_feat != "" | add_fn_target_feature(cg, llvm_feat)
+   (LLVMConstInt(i64t, 0, 0), ast::ValueType(Unit))
+
+codegen_eval_cpu_has: types::Cg, tast::TypedExprs => (Addr, ast::ValueType)
+codegen_eval_cpu_has = cg, args =>
+   i1t = LLVMInt1Type!
+   feat = ?args > 0
+      |
+         a0 = args(0).expect("missing args")
+         a0.kind [LitStr s] s | ""
+      | ""
+   triple = cg.opts.target_triple
+   is_x86_64 = str::starts_with(triple, "x86_64")
+   is_aarch64 = str::starts_with(triple, "aarch64") || str::starts_with(triple, "arm64")
+   is_linux = str::contains(triple, "linux")
+   is_x86_64
+      |
+         // (leaf, reg_idx: 0=eax,1=ebx,2=ecx,3=edx, bitmask)
+         spec = feat
+            ["aes"]    (1, 2, 0x02000000)
+            ["pclmul"] (1, 2, 0x00000002)
+            ["sse4.2"] (1, 2, 0x00100000)
+            ["avx"]    (1, 2, 0x10000000)
+            ["movbe"]  (1, 2, 0x00400000)
+            ["bmi"]    (7, 1, 0x00000008)
+            ["avx2"]   (7, 1, 0x00000020)
+            ["bmi2"]   (7, 1, 0x00000100)
+            ["sha"]    (7, 1, 0x20000000)
+            | (-1, 0, 0)
+         spec.0 < 0 | --| (LLVMConstInt(i1t, 0, 0), ast::ValueType(Flag))
+         i32t = LLVMInt32Type!
+         ret_elems = (i32t, i32t, i32t, i32t)
+         ret_st = LLVMStructType(&ret_elems, 4, 0)
+         fty = intrin_fn_type2(ret_st, i32t, i32t)
+         asm_str = "  xchgq %rbx, \${1:q}\n  cpuid\n  xchgq %rbx, \${1:q}"
+         c_str = "={ax},=r,={cx},={dx},0,2,~{dirflag},~{fpsr},~{flags}"
+         asm_val = LLVMGetInlineAsm(fty, asm_str, ?asm_str, c_str, ?c_str, 0, 0, 0, 0)
+         call_res = call_fn2(cg, fty, asm_val, LLVMConstInt(i32t, spec.0, 0), LLVMConstInt(i32t, 0, 0), "cpuid")
+         reg_val = LLVMBuildExtractValue(cg.builder, call_res, spec.1, "cpuid.reg")
+         mask = LLVMConstInt(i32t, spec.2, 0)
+         masked = LLVMBuildAnd(cg.builder, reg_val, mask, "cpuid.bit")
+         res = LLVMBuildICmp(cg.builder, 33, masked, LLVMConstInt(i32t, 0, 0), "cpu.has")
+         --| (res, ast::ValueType(Flag))
+   (is_aarch64 && is_linux)
+      |
+         feat == "neon" | --| (LLVMConstInt(i1t, 1, 0), ast::ValueType(Flag))
+         hwmask = feat
+            ["aes"]    8
+            ["pclmul"] 16
+            ["pmull"]  16
+            ["sha"]    32
+            | 0
+         hwmask == 0 | --| (LLVMConstInt(i1t, 0, 0), ast::ValueType(Flag))
+         i64t = LLVMInt64Type!
+         fty = types::fn_type1(i64t, i64t)
+         fn = get_or_add_intrinsic(cg, "getauxval", fty)
+         hwcap = call_fn1(cg, fty, fn, LLVMConstInt(i64t, 16, 0), "hwcap")
+         masked = LLVMBuildAnd(cg.builder, hwcap, LLVMConstInt(i64t, hwmask, 0), "hwcap.bit")
+         res = LLVMBuildICmp(cg.builder, 33, masked, LLVMConstInt(i64t, 0, 0), "cpu.has")
+         --| (res, ast::ValueType(Flag))
+   (LLVMConstInt(i1t, 0, 0), ast::ValueType(Flag))
+
+codegen_eval_crypto_intrinsic: types::Cg, String, tast::TypedExprs, ast::TypeInfo,
+  (Addr, ast::ValueType), (Addr, ast::ValueType) => (Addr, ast::ValueType)
+codegen_eval_crypto_intrinsic = cg, fname, args, ti, ev0, ev1 =>
+   i64t = LLVMInt64Type!
+   i8t = LLVMInt8Type!
+   vec_ty = codegen_vector_type(i64t, 2)
+   is_x86_64 = str::starts_with(cg.opts.target_triple, "x86_64")
+   !is_x86_64
+      | --| store_rec_vec(cg, LLVMConstNull(vec_ty), ti, i64t, ast::ValueType(U64), 2)
+   v0 = load_rec_vec(cg, ev0.0, i64t, ast::ValueType(U64), 2)
+   fname
+      ["%aesenc", "%aesenclast", "%aesdec", "%aesdeclast"]
+         add_fn_target_feature(cg, "+aes")
+         v1 = load_rec_vec(cg, ev1.0, i64t, ast::ValueType(U64), 2)
+         iname = fname
+            ["%aesenc"]     "llvm.x86.aesni.aesenc"
+            ["%aesenclast"] "llvm.x86.aesni.aesenclast"
+            ["%aesdec"]     "llvm.x86.aesni.aesdec"
+            |               "llvm.x86.aesni.aesdeclast"
+         fty = intrin_fn_type2(vec_ty, vec_ty, vec_ty)
+         fn = get_or_add_intrinsic(cg, iname, fty)
+         res = call_fn2(cg, fty, fn, v0, v1, "aesni")
+         store_rec_vec(cg, res, ti, i64t, ast::ValueType(U64), 2)
+      ["%aesimc"]
+         add_fn_target_feature(cg, "+aes")
+         fty = types::fn_type1(vec_ty, vec_ty)
+         fn = get_or_add_intrinsic(cg, "llvm.x86.aesni.aesimc", fty)
+         res = call_fn1(cg, fty, fn, v0, "aesimc")
+         store_rec_vec(cg, res, ti, i64t, ast::ValueType(U64), 2)
+      ["%aeskeygenassist"]
+         add_fn_target_feature(cg, "+aes")
+         imm_te = args(1).expect("missing args")
+         imm = imm_te.kind [LitInt iv] iv | 0
+         fty = intrin_fn_type2(vec_ty, vec_ty, i8t)
+         fn = get_or_add_intrinsic(cg, "llvm.x86.aesni.aeskeygenassist", fty)
+         res = call_fn2(cg, fty, fn, v0, LLVMConstInt(i8t, imm, 0), "aeskeygen")
+         store_rec_vec(cg, res, ti, i64t, ast::ValueType(U64), 2)
+      |
+         add_fn_target_feature(cg, "+pclmul")
+         v1 = load_rec_vec(cg, ev1.0, i64t, ast::ValueType(U64), 2)
+         imm_te = args(2).expect("missing args")
+         imm = imm_te.kind [LitInt iv] iv | 0
+         parr = (vec_ty, vec_ty, i8t)
+         fty = LLVMFunctionType(vec_ty, &parr, 3, 0)
+         fn = get_or_add_intrinsic(cg, "llvm.x86.pclmulqdq", fty)
+         res = call_fn3(cg, fty, fn, v0, v1, LLVMConstInt(i8t, imm, 0), "pclmul")
+         store_rec_vec(cg, res, ti, i64t, ast::ValueType(U64), 2)
+
+codegen_eval_crypto_into_intrinsic: types::Cg, String, tast::TypedExprs,
+  (Addr, ast::ValueType), (Addr, ast::ValueType), (Addr, ast::ValueType) => (Addr, ast::ValueType)
+codegen_eval_crypto_into_intrinsic = cg, fname, args, ev0, ev1, ev2 =>
+   i64t = LLVMInt64Type!
+   i8t = LLVMInt8Type!
+   vec_ty = codegen_vector_type(i64t, 2)
+   arr_ptr_ty = LLVMPointerType(vec_ty, 0)
+   is_x86_64 = str::starts_with(cg.opts.target_triple, "x86_64")
+   !is_x86_64
+      |
+         bc0 = LLVMBuildPointerCast(cg.builder, ev0.0, arr_ptr_ty, "vec.dst.bc")
+         st0 = LLVMBuildStore(cg.builder, LLVMConstNull(vec_ty), bc0)
+         LLVMSetAlignment(st0, 8)
+         --| (LLVMConstInt(i64t, 0, 0), ast::ValueType(Unit))
+   v1 = load_rec_vec(cg, ev1.0, i64t, ast::ValueType(U64), 2)
+   v2 = load_rec_vec(cg, ev2.0, i64t, ast::ValueType(U64), 2)
+   res = fname
+      ["%aesenc_into", "%aesenclast_into"]
+         add_fn_target_feature(cg, "+aes")
+         iname = fname == "%aesenc_into"
+            | "llvm.x86.aesni.aesenc"
+            | "llvm.x86.aesni.aesenclast"
+         fty = intrin_fn_type2(vec_ty, vec_ty, vec_ty)
+         fn = get_or_add_intrinsic(cg, iname, fty)
+         call_fn2(cg, fty, fn, v1, v2, "aesni")
+      |
+         add_fn_target_feature(cg, "+pclmul")
+         imm_te = args(3).expect("missing args")
+         imm = imm_te.kind [LitInt iv] iv | 0
+         parr = (vec_ty, vec_ty, i8t)
+         fty = LLVMFunctionType(vec_ty, &parr, 3, 0)
+         fn = get_or_add_intrinsic(cg, "llvm.x86.pclmulqdq", fty)
+         call_fn3(cg, fty, fn, v1, v2, LLVMConstInt(i8t, imm, 0), "pclmul")
+   bc_res = LLVMBuildPointerCast(cg.builder, ev0.0, arr_ptr_ty, "vec.dst.bc")
+   st = LLVMBuildStore(cg.builder, res, bc_res)
+   LLVMSetAlignment(st, 8)
+   (LLVMConstInt(i64t, 0, 0), ast::ValueType(Unit))
 
 codegen_eval_legacy_intrinsic: types::Cg, ast::CallExpr => (Addr, ast::ValueType)
 codegen_eval_legacy_intrinsic = cg, t =>

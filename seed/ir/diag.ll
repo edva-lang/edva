@@ -5,6 +5,8 @@ target triple = "x86_64-unknown-linux-gnu"
 
 @dva_active_arena_tls = external thread_local global ptr
 @str_overflow_msg = internal unnamed_addr constant [71 x i8] c"E4002: string length overflow (concatenation exceeds 64-bit capacity)\0A\00"
+@"var.diag::capture_enabled" = global i1 false
+@"var.diag::captured_diags" = global ptr null
 @str.0 = internal unnamed_addr constant [56 x i8] c"Line indented less than first line in multi-line string\00"
 @str.0.struct = internal unnamed_addr constant { i64, ptr } { i64 55, ptr @str.0 }
 @clo.const = internal constant { ptr, ptr } { ptr @"diag::E1017_multiline_under_indented", ptr null }
@@ -483,20 +485,22 @@ target triple = "x86_64-unknown-linux-gnu"
 @str.131.struct = internal unnamed_addr constant { i64, ptr } { i64 50, ptr @str.131 }
 @clo.const.106 = internal constant { ptr, ptr } { ptr @"diag::E1008_string_unterminated", ptr null }
 @"var.diag::E1008_string_unterminated" = global ptr null
-@"var.diag::capture_enabled" = global i1 false
-@"var.diag::captured_diags" = global ptr null
-@clo.const.107 = internal constant { ptr, ptr } { ptr @"diag::enable_capture", ptr null }
+@str.132 = internal unnamed_addr constant [64 x i8] c"Cannot capture mutable or shared state in task::spawn closure: \00"
+@str.132.struct = internal unnamed_addr constant { i64, ptr } { i64 63, ptr @str.132 }
+@clo.const.107 = internal constant { ptr, ptr } { ptr @"diag::E3180_spawn_capture_shared", ptr null }
+@"var.diag::E3180_spawn_capture_shared" = global ptr null
+@clo.const.108 = internal constant { ptr, ptr } { ptr @"diag::enable_capture", ptr null }
 @"var.diag::enable_capture" = global ptr null
-@clo.const.108 = internal constant { ptr, ptr } { ptr @"diag::disable_capture", ptr null }
+@clo.const.109 = internal constant { ptr, ptr } { ptr @"diag::disable_capture", ptr null }
 @"var.diag::disable_capture" = global ptr null
-@clo.const.109 = internal constant { ptr, ptr } { ptr @"diag::is_capturing", ptr null }
+@clo.const.110 = internal constant { ptr, ptr } { ptr @"diag::is_capturing", ptr null }
 @"var.diag::is_capturing" = global ptr null
-@clo.const.110 = internal constant { ptr, ptr } { ptr @"diag::clear_captured", ptr null }
+@clo.const.111 = internal constant { ptr, ptr } { ptr @"diag::clear_captured", ptr null }
 @"var.diag::clear_captured" = global ptr null
 @arr_overflow_msg = internal unnamed_addr constant [26 x i8] c"E4002: capacity overflow\0A\00"
-@clo.const.111 = internal constant { ptr, ptr } { ptr @"diag::record_diag", ptr null }
+@clo.const.112 = internal constant { ptr, ptr } { ptr @"diag::record_diag", ptr null }
 @"var.diag::record_diag" = global ptr null
-@clo.const.112 = internal constant { ptr, ptr } { ptr @"diag::get_captured", ptr null }
+@clo.const.113 = internal constant { ptr, ptr } { ptr @"diag::get_captured", ptr null }
 @"var.diag::get_captured" = global ptr null
 @llvm.global_ctors = appending global [1 x { i32, ptr, ptr }] [{ i32, ptr, ptr } { i32 65535, ptr @__dva_global_init_diag, ptr null }]
 
@@ -508,11 +512,11 @@ define internal noalias ptr @dva_arena_alloc(ptr %0, i64 %1) #1 {
 entry:
   %align.add = add i64 %1, 15
   %aligned = and i64 %align.add, -16
-  %cap.ptr = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 0
+  %cap.ptr = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 0
   %cap = load i64, ptr %cap.ptr, align 8
-  %nc.ptr = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 1
+  %nc.ptr = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 1
   %nc = load i64, ptr %nc.ptr, align 8
-  %off.ptr = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 2
+  %off.ptr = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 2
   %off = load i64, ptr %off.ptr, align 8
   %has.chunk = icmp ne i64 %nc, 0
   %remaining = sub i64 %cap, %off
@@ -523,7 +527,7 @@ entry:
   br i1 %fast.ok, label %bump, label %slow
 
 bump:                                             ; preds = %entry
-  %chunks = getelementptr inbounds { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 3
+  %chunks = getelementptr inbounds nuw { i64, i64, i64, [16384 x ptr], i64, i64, i64, [64 x i64] }, ptr %0, i32 0, i32 3
   %last = sub i64 %nc, 1
   %slot = getelementptr [16384 x ptr], ptr %chunks, i64 0, i64 %last
   %chunk = load ptr, ptr %slot, align 8
@@ -649,24 +653,25 @@ entry:
   store ptr @clo.const.104, ptr @"var.diag::E4001_arena_exhausted", align 8
   store ptr @clo.const.105, ptr @"var.diag::E5012_write_ir_prefix", align 8
   store ptr @clo.const.106, ptr @"var.diag::E1008_string_unterminated", align 8
+  store ptr @clo.const.107, ptr @"var.diag::E3180_spawn_capture_shared", align 8
   store i1 false, ptr @"var.diag::capture_enabled", align 1
   %arena.cur = load ptr, ptr @dva_active_arena_tls, align 8
   %a.new = call ptr @dva_arena_alloc(ptr %arena.cur, i64 24)
   %arena.cur1 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur1, i64 128)
-  %a.len.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.new, i32 0, i32 0
+  %a.len.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.new, i32 0, i32 0
   store i64 0, ptr %a.len.gep, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.new, i32 0, i32 1
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.new, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.new, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.new, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
   store ptr %a.new, ptr @"var.diag::captured_diags", align 8
-  store ptr @clo.const.107, ptr @"var.diag::enable_capture", align 8
-  store ptr @clo.const.108, ptr @"var.diag::disable_capture", align 8
-  store ptr @clo.const.109, ptr @"var.diag::is_capturing", align 8
-  store ptr @clo.const.110, ptr @"var.diag::clear_captured", align 8
-  store ptr @clo.const.111, ptr @"var.diag::record_diag", align 8
-  store ptr @clo.const.112, ptr @"var.diag::get_captured", align 8
+  store ptr @clo.const.108, ptr @"var.diag::enable_capture", align 8
+  store ptr @clo.const.109, ptr @"var.diag::disable_capture", align 8
+  store ptr @clo.const.110, ptr @"var.diag::is_capturing", align 8
+  store ptr @clo.const.111, ptr @"var.diag::clear_captured", align 8
+  store ptr @clo.const.112, ptr @"var.diag::record_diag", align 8
+  store ptr @clo.const.113, ptr @"var.diag::get_captured", align 8
   ret void
 }
 
@@ -705,10 +710,10 @@ entry:
   %concat.str = alloca { i64, ptr }, align 8
   %concat.lhs = load i64, ptr @str.2.struct, align 8
   %concat.lhs1 = and i64 %concat.lhs, 281474976710655
-  %concat.lhs2 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.2.struct, i32 0, i32 1), align 8
+  %concat.lhs2 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.2.struct, i32 0, i32 1), align 8
   %concat.rhs = load i64, ptr @str.3.struct, align 8
   %concat.rhs3 = and i64 %concat.rhs, 281474976710655
-  %concat.rhs4 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.3.struct, i32 0, i32 1), align 8
+  %concat.rhs4 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.3.struct, i32 0, i32 1), align 8
   %concat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %concat.lhs1, i64 %concat.rhs3)
   %sum = extractvalue { i64, i1 } %concat.sum.len, 0
   %ovf = extractvalue { i64, i1 } %concat.sum.len, 1
@@ -735,9 +740,9 @@ concat.tot.len8:                                  ; preds = %abort.dead10, %conc
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.mid, ptr align 1 %concat.rhs4, i64 %concat.rhs3, i1 false)
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum
   store i8 0, ptr %concat.nul, align 1
-  %str.build.len.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 0
+  %str.build.len.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 0
   store i64 %sum, ptr %str.build.len.gep, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   %ret.pack = load { i64, ptr }, ptr %concat.str, align 8
   ret { i64, ptr } %ret.pack
@@ -767,7 +772,7 @@ declare i64 @write(i32, ptr, i64)
 declare void @exit(i32) #5
 
 ; Function Attrs: nocallback nofree nounwind willreturn memory(argmem: readwrite)
-declare void @llvm.memcpy.p0.p0.i64(ptr noalias nocapture writeonly, ptr noalias nocapture readonly, i64, i1 immarg) #6
+declare void @llvm.memcpy.p0.p0.i64(ptr noalias writeonly captures(none), ptr noalias readonly captures(none), i64, i1 immarg) #6
 
 define { i64, ptr } @"diag::E2025_range_endpoint_whitespace"() #3 {
 entry:
@@ -828,10 +833,10 @@ entry:
   %concat.str = alloca { i64, ptr }, align 8
   %concat.lhs = load i64, ptr @str.13.struct, align 8
   %concat.lhs1 = and i64 %concat.lhs, 281474976710655
-  %concat.lhs2 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.13.struct, i32 0, i32 1), align 8
+  %concat.lhs2 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.13.struct, i32 0, i32 1), align 8
   %concat.rhs = load i64, ptr @str.14.struct, align 8
   %concat.rhs3 = and i64 %concat.rhs, 281474976710655
-  %concat.rhs4 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.14.struct, i32 0, i32 1), align 8
+  %concat.rhs4 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.14.struct, i32 0, i32 1), align 8
   %concat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %concat.lhs1, i64 %concat.rhs3)
   %sum = extractvalue { i64, i1 } %concat.sum.len, 0
   %ovf = extractvalue { i64, i1 } %concat.sum.len, 1
@@ -858,9 +863,9 @@ concat.tot.len8:                                  ; preds = %abort.dead10, %conc
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.mid, ptr align 1 %concat.rhs4, i64 %concat.rhs3, i1 false)
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum
   store i8 0, ptr %concat.nul, align 1
-  %str.build.len.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 0
+  %str.build.len.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 0
   store i64 %sum, ptr %str.build.len.gep, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   %ret.pack = load { i64, ptr }, ptr %concat.str, align 8
   ret { i64, ptr } %ret.pack
@@ -884,21 +889,21 @@ entry:
   %concat.str = alloca { i64, ptr }, align 8
   %var.tag = alloca ptr, align 8
   store ptr %0, ptr %var.tag, align 8
-  %cat.lit.data = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.16.struct, i32 0, i32 1), align 8
+  %cat.lit.data = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.16.struct, i32 0, i32 1), align 8
   %var.load = load ptr, ptr %var.tag, align 8
-  %cat.seg = getelementptr inbounds { i64, ptr }, ptr %var.load, i32 0, i32 0
+  %cat.seg = getelementptr inbounds nuw { i64, ptr }, ptr %var.load, i32 0, i32 0
   %cat.seg1 = load i64, ptr %cat.seg, align 8
   %cat.seg2 = and i64 %cat.seg1, 281474976710655
-  %cat.seg3 = getelementptr inbounds { i64, ptr }, ptr %var.load, i32 0, i32 1
+  %cat.seg3 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load, i32 0, i32 1
   %cat.seg4 = load ptr, ptr %cat.seg3, align 8
-  %cat.lit.data5 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.17.struct, i32 0, i32 1), align 8
+  %cat.lit.data5 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.17.struct, i32 0, i32 1), align 8
   %var.load6 = load ptr, ptr %var.tag, align 8
-  %cat.seg7 = getelementptr inbounds { i64, ptr }, ptr %var.load6, i32 0, i32 0
+  %cat.seg7 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load6, i32 0, i32 0
   %cat.seg8 = load i64, ptr %cat.seg7, align 8
   %cat.seg9 = and i64 %cat.seg8, 281474976710655
-  %cat.seg10 = getelementptr inbounds { i64, ptr }, ptr %var.load6, i32 0, i32 1
+  %cat.seg10 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load6, i32 0, i32 1
   %cat.seg11 = load ptr, ptr %cat.seg10, align 8
-  %cat.lit.data12 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.18.struct, i32 0, i32 1), align 8
+  %cat.lit.data12 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.18.struct, i32 0, i32 1), align 8
   %cat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 20, i64 %cat.seg2)
   %sum = extractvalue { i64, i1 } %cat.sum.len, 0
   %ovf = extractvalue { i64, i1 } %cat.sum.len, 1
@@ -974,9 +979,9 @@ concat.tot.len34:                                 ; preds = %abort.dead36, %cat.
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst42, ptr align 1 %cat.lit.data12, i64 11, i1 false)
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum27
   store i8 0, ptr %concat.nul, align 1
-  %str.build.len.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 0
+  %str.build.len.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 0
   store i64 %sum27, ptr %str.build.len.gep, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   %ret.pack = load { i64, ptr }, ptr %concat.str, align 8
   ret { i64, ptr } %ret.pack
@@ -992,9 +997,9 @@ abort.dead36:                                     ; No predecessors!
 define { i64, ptr } @"diag::E3003_choice_underscore_undefined"() #3 {
 entry:
   %concat.str = alloca { i64, ptr }, align 8
-  %cat.lit.data = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.19.struct, i32 0, i32 1), align 8
-  %cat.lit.data1 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.20.struct, i32 0, i32 1), align 8
-  %cat.lit.data2 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.21.struct, i32 0, i32 1), align 8
+  %cat.lit.data = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.19.struct, i32 0, i32 1), align 8
+  %cat.lit.data1 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.20.struct, i32 0, i32 1), align 8
+  %cat.lit.data2 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.21.struct, i32 0, i32 1), align 8
   %cat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 74, i64 81)
   %sum = extractvalue { i64, i1 } %cat.sum.len, 0
   %ovf = extractvalue { i64, i1 } %cat.sum.len, 1
@@ -1037,9 +1042,9 @@ concat.tot.len12:                                 ; preds = %abort.dead14, %cat.
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst16, ptr align 1 %cat.lit.data2, i64 50, i1 false)
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum5
   store i8 0, ptr %concat.nul, align 1
-  %str.build.len.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 0
+  %str.build.len.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 0
   store i64 %sum5, ptr %str.build.len.gep, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   %ret.pack = load { i64, ptr }, ptr %concat.str, align 8
   ret { i64, ptr } %ret.pack
@@ -1063,10 +1068,10 @@ entry:
   %concat.str = alloca { i64, ptr }, align 8
   %concat.lhs = load i64, ptr @str.23.struct, align 8
   %concat.lhs1 = and i64 %concat.lhs, 281474976710655
-  %concat.lhs2 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.23.struct, i32 0, i32 1), align 8
+  %concat.lhs2 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.23.struct, i32 0, i32 1), align 8
   %concat.rhs = load i64, ptr @str.24.struct, align 8
   %concat.rhs3 = and i64 %concat.rhs, 281474976710655
-  %concat.rhs4 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.24.struct, i32 0, i32 1), align 8
+  %concat.rhs4 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.24.struct, i32 0, i32 1), align 8
   %concat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %concat.lhs1, i64 %concat.rhs3)
   %sum = extractvalue { i64, i1 } %concat.sum.len, 0
   %ovf = extractvalue { i64, i1 } %concat.sum.len, 1
@@ -1093,9 +1098,9 @@ concat.tot.len8:                                  ; preds = %abort.dead10, %conc
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.mid, ptr align 1 %concat.rhs4, i64 %concat.rhs3, i1 false)
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum
   store i8 0, ptr %concat.nul, align 1
-  %str.build.len.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 0
+  %str.build.len.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 0
   store i64 %sum, ptr %str.build.len.gep, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   %ret.pack = load { i64, ptr }, ptr %concat.str, align 8
   ret { i64, ptr } %ret.pack
@@ -1148,36 +1153,36 @@ entry:
   store ptr %0, ptr %var.name, align 8
   %call.res = call { i64, ptr } @"diag::E3033_reassign_immutable_prefix"()
   store { i64, ptr } %call.res, ptr %ret.ub.salloc, align 8
-  %cat.seg = getelementptr inbounds { i64, ptr }, ptr %ret.ub.salloc, i32 0, i32 0
+  %cat.seg = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.salloc, i32 0, i32 0
   %cat.seg1 = load i64, ptr %cat.seg, align 8
   %cat.seg2 = and i64 %cat.seg1, 281474976710655
-  %cat.seg3 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.salloc, i32 0, i32 1
+  %cat.seg3 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.salloc, i32 0, i32 1
   %cat.seg4 = load ptr, ptr %cat.seg3, align 8
   %var.load = load ptr, ptr %var.name, align 8
-  %cat.seg5 = getelementptr inbounds { i64, ptr }, ptr %var.load, i32 0, i32 0
+  %cat.seg5 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load, i32 0, i32 0
   %cat.seg6 = load i64, ptr %cat.seg5, align 8
   %cat.seg7 = and i64 %cat.seg6, 281474976710655
-  %cat.seg8 = getelementptr inbounds { i64, ptr }, ptr %var.load, i32 0, i32 1
+  %cat.seg8 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load, i32 0, i32 1
   %cat.seg9 = load ptr, ptr %cat.seg8, align 8
   %call.res10 = call { i64, ptr } @"diag::E3033_reassign_immutable_suffix"()
   store { i64, ptr } %call.res10, ptr %ret.ub.salloc11, align 8
-  %cat.seg12 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.salloc11, i32 0, i32 0
+  %cat.seg12 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.salloc11, i32 0, i32 0
   %cat.seg13 = load i64, ptr %cat.seg12, align 8
   %cat.seg14 = and i64 %cat.seg13, 281474976710655
-  %cat.seg15 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.salloc11, i32 0, i32 1
+  %cat.seg15 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.salloc11, i32 0, i32 1
   %cat.seg16 = load ptr, ptr %cat.seg15, align 8
   %var.load17 = load ptr, ptr %var.name, align 8
-  %cat.seg18 = getelementptr inbounds { i64, ptr }, ptr %var.load17, i32 0, i32 0
+  %cat.seg18 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load17, i32 0, i32 0
   %cat.seg19 = load i64, ptr %cat.seg18, align 8
   %cat.seg20 = and i64 %cat.seg19, 281474976710655
-  %cat.seg21 = getelementptr inbounds { i64, ptr }, ptr %var.load17, i32 0, i32 1
+  %cat.seg21 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load17, i32 0, i32 1
   %cat.seg22 = load ptr, ptr %cat.seg21, align 8
   %call.res23 = call { i64, ptr } @"diag::E3033_reassign_immutable_tail"()
   store { i64, ptr } %call.res23, ptr %ret.ub.salloc24, align 8
-  %cat.seg25 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.salloc24, i32 0, i32 0
+  %cat.seg25 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.salloc24, i32 0, i32 0
   %cat.seg26 = load i64, ptr %cat.seg25, align 8
   %cat.seg27 = and i64 %cat.seg26, 281474976710655
-  %cat.seg28 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.salloc24, i32 0, i32 1
+  %cat.seg28 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.salloc24, i32 0, i32 1
   %cat.seg29 = load ptr, ptr %cat.seg28, align 8
   %cat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %cat.seg2, i64 %cat.seg7)
   %sum = extractvalue { i64, i1 } %cat.sum.len, 0
@@ -1255,9 +1260,9 @@ concat.tot.len51:                                 ; preds = %abort.dead53, %cat.
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst60, ptr align 1 %cat.seg29, i64 %cat.seg27, i1 false)
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum44
   store i8 0, ptr %concat.nul, align 1
-  %str.build.len.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 0
+  %str.build.len.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 0
   store i64 %sum44, ptr %str.build.len.gep, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   %ret.pack = load { i64, ptr }, ptr %concat.str, align 8
   ret { i64, ptr } %ret.pack
@@ -1278,18 +1283,18 @@ entry:
   store ptr %0, ptr %var.name, align 8
   %call.res = call { i64, ptr } @"diag::E3032_assign_void_var_prefix"()
   store { i64, ptr } %call.res, ptr %ret.ub.salloc, align 8
-  %cat.seg = getelementptr inbounds { i64, ptr }, ptr %ret.ub.salloc, i32 0, i32 0
+  %cat.seg = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.salloc, i32 0, i32 0
   %cat.seg1 = load i64, ptr %cat.seg, align 8
   %cat.seg2 = and i64 %cat.seg1, 281474976710655
-  %cat.seg3 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.salloc, i32 0, i32 1
+  %cat.seg3 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.salloc, i32 0, i32 1
   %cat.seg4 = load ptr, ptr %cat.seg3, align 8
   %var.load = load ptr, ptr %var.name, align 8
-  %cat.seg5 = getelementptr inbounds { i64, ptr }, ptr %var.load, i32 0, i32 0
+  %cat.seg5 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load, i32 0, i32 0
   %cat.seg6 = load i64, ptr %cat.seg5, align 8
   %cat.seg7 = and i64 %cat.seg6, 281474976710655
-  %cat.seg8 = getelementptr inbounds { i64, ptr }, ptr %var.load, i32 0, i32 1
+  %cat.seg8 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load, i32 0, i32 1
   %cat.seg9 = load ptr, ptr %cat.seg8, align 8
-  %cat.lit.data = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.30.struct, i32 0, i32 1), align 8
+  %cat.lit.data = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.30.struct, i32 0, i32 1), align 8
   %cat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %cat.seg2, i64 %cat.seg7)
   %sum = extractvalue { i64, i1 } %cat.sum.len, 0
   %ovf = extractvalue { i64, i1 } %cat.sum.len, 1
@@ -1334,9 +1339,9 @@ concat.tot.len19:                                 ; preds = %abort.dead21, %cat.
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst24, ptr align 1 %cat.lit.data, i64 2, i1 false)
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum12
   store i8 0, ptr %concat.nul, align 1
-  %str.build.len.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 0
+  %str.build.len.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 0
   store i64 %sum12, ptr %str.build.len.gep, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   %ret.pack = load { i64, ptr }, ptr %concat.str, align 8
   ret { i64, ptr } %ret.pack
@@ -1357,18 +1362,18 @@ entry:
   store ptr %0, ptr %var.name, align 8
   %call.res = call { i64, ptr } @"diag::E3032_assign_void_elem_prefix"()
   store { i64, ptr } %call.res, ptr %ret.ub.salloc, align 8
-  %cat.seg = getelementptr inbounds { i64, ptr }, ptr %ret.ub.salloc, i32 0, i32 0
+  %cat.seg = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.salloc, i32 0, i32 0
   %cat.seg1 = load i64, ptr %cat.seg, align 8
   %cat.seg2 = and i64 %cat.seg1, 281474976710655
-  %cat.seg3 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.salloc, i32 0, i32 1
+  %cat.seg3 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.salloc, i32 0, i32 1
   %cat.seg4 = load ptr, ptr %cat.seg3, align 8
   %var.load = load ptr, ptr %var.name, align 8
-  %cat.seg5 = getelementptr inbounds { i64, ptr }, ptr %var.load, i32 0, i32 0
+  %cat.seg5 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load, i32 0, i32 0
   %cat.seg6 = load i64, ptr %cat.seg5, align 8
   %cat.seg7 = and i64 %cat.seg6, 281474976710655
-  %cat.seg8 = getelementptr inbounds { i64, ptr }, ptr %var.load, i32 0, i32 1
+  %cat.seg8 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load, i32 0, i32 1
   %cat.seg9 = load ptr, ptr %cat.seg8, align 8
-  %cat.lit.data = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.30.struct, i32 0, i32 1), align 8
+  %cat.lit.data = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.30.struct, i32 0, i32 1), align 8
   %cat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %cat.seg2, i64 %cat.seg7)
   %sum = extractvalue { i64, i1 } %cat.sum.len, 0
   %ovf = extractvalue { i64, i1 } %cat.sum.len, 1
@@ -1413,9 +1418,9 @@ concat.tot.len19:                                 ; preds = %abort.dead21, %cat.
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst24, ptr align 1 %cat.lit.data, i64 2, i1 false)
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum12
   store i8 0, ptr %concat.nul, align 1
-  %str.build.len.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 0
+  %str.build.len.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 0
   store i64 %sum12, ptr %str.build.len.gep, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   %ret.pack = load { i64, ptr }, ptr %concat.str, align 8
   ret { i64, ptr } %ret.pack
@@ -1437,23 +1442,23 @@ entry:
   store ptr %0, ptr %var.name, align 8
   %call.res = call { i64, ptr } @"diag::E3131_whole_val_init_prefix"()
   store { i64, ptr } %call.res, ptr %ret.ub.salloc, align 8
-  %cat.seg = getelementptr inbounds { i64, ptr }, ptr %ret.ub.salloc, i32 0, i32 0
+  %cat.seg = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.salloc, i32 0, i32 0
   %cat.seg1 = load i64, ptr %cat.seg, align 8
   %cat.seg2 = and i64 %cat.seg1, 281474976710655
-  %cat.seg3 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.salloc, i32 0, i32 1
+  %cat.seg3 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.salloc, i32 0, i32 1
   %cat.seg4 = load ptr, ptr %cat.seg3, align 8
   %var.load = load ptr, ptr %var.name, align 8
-  %cat.seg5 = getelementptr inbounds { i64, ptr }, ptr %var.load, i32 0, i32 0
+  %cat.seg5 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load, i32 0, i32 0
   %cat.seg6 = load i64, ptr %cat.seg5, align 8
   %cat.seg7 = and i64 %cat.seg6, 281474976710655
-  %cat.seg8 = getelementptr inbounds { i64, ptr }, ptr %var.load, i32 0, i32 1
+  %cat.seg8 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load, i32 0, i32 1
   %cat.seg9 = load ptr, ptr %cat.seg8, align 8
   %call.res10 = call { i64, ptr } @"diag::E3131_whole_val_init_suffix"()
   store { i64, ptr } %call.res10, ptr %ret.ub.salloc11, align 8
-  %cat.seg12 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.salloc11, i32 0, i32 0
+  %cat.seg12 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.salloc11, i32 0, i32 0
   %cat.seg13 = load i64, ptr %cat.seg12, align 8
   %cat.seg14 = and i64 %cat.seg13, 281474976710655
-  %cat.seg15 = getelementptr inbounds { i64, ptr }, ptr %ret.ub.salloc11, i32 0, i32 1
+  %cat.seg15 = getelementptr inbounds nuw { i64, ptr }, ptr %ret.ub.salloc11, i32 0, i32 1
   %cat.seg16 = load ptr, ptr %cat.seg15, align 8
   %cat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %cat.seg2, i64 %cat.seg7)
   %sum = extractvalue { i64, i1 } %cat.sum.len, 0
@@ -1499,9 +1504,9 @@ concat.tot.len26:                                 ; preds = %abort.dead28, %cat.
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst31, ptr align 1 %cat.seg16, i64 %cat.seg14, i1 false)
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum19
   store i8 0, ptr %concat.nul, align 1
-  %str.build.len.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 0
+  %str.build.len.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 0
   store i64 %sum19, ptr %str.build.len.gep, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   %ret.pack = load { i64, ptr }, ptr %concat.str, align 8
   ret { i64, ptr } %ret.pack
@@ -1533,21 +1538,21 @@ entry:
   %var.field = alloca ptr, align 8
   store ptr %0, ptr %var.field, align 8
   store ptr %1, ptr %var.record, align 8
-  %cat.lit.data = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.33.struct, i32 0, i32 1), align 8
+  %cat.lit.data = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.33.struct, i32 0, i32 1), align 8
   %var.load = load ptr, ptr %var.field, align 8
-  %cat.seg = getelementptr inbounds { i64, ptr }, ptr %var.load, i32 0, i32 0
+  %cat.seg = getelementptr inbounds nuw { i64, ptr }, ptr %var.load, i32 0, i32 0
   %cat.seg1 = load i64, ptr %cat.seg, align 8
   %cat.seg2 = and i64 %cat.seg1, 281474976710655
-  %cat.seg3 = getelementptr inbounds { i64, ptr }, ptr %var.load, i32 0, i32 1
+  %cat.seg3 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load, i32 0, i32 1
   %cat.seg4 = load ptr, ptr %cat.seg3, align 8
-  %cat.lit.data5 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.34.struct, i32 0, i32 1), align 8
+  %cat.lit.data5 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.34.struct, i32 0, i32 1), align 8
   %var.load6 = load ptr, ptr %var.record, align 8
-  %cat.seg7 = getelementptr inbounds { i64, ptr }, ptr %var.load6, i32 0, i32 0
+  %cat.seg7 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load6, i32 0, i32 0
   %cat.seg8 = load i64, ptr %cat.seg7, align 8
   %cat.seg9 = and i64 %cat.seg8, 281474976710655
-  %cat.seg10 = getelementptr inbounds { i64, ptr }, ptr %var.load6, i32 0, i32 1
+  %cat.seg10 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load6, i32 0, i32 1
   %cat.seg11 = load ptr, ptr %cat.seg10, align 8
-  %cat.lit.data12 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.35.struct, i32 0, i32 1), align 8
+  %cat.lit.data12 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.35.struct, i32 0, i32 1), align 8
   %cat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 7, i64 %cat.seg2)
   %sum = extractvalue { i64, i1 } %cat.sum.len, 0
   %ovf = extractvalue { i64, i1 } %cat.sum.len, 1
@@ -1623,9 +1628,9 @@ concat.tot.len34:                                 ; preds = %abort.dead36, %cat.
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst42, ptr align 1 %cat.lit.data12, i64 44, i1 false)
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum27
   store i8 0, ptr %concat.nul, align 1
-  %str.build.len.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 0
+  %str.build.len.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 0
   store i64 %sum27, ptr %str.build.len.gep, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   %ret.pack = load { i64, ptr }, ptr %concat.str, align 8
   ret { i64, ptr } %ret.pack
@@ -1645,21 +1650,21 @@ entry:
   %var.name = alloca ptr, align 8
   store ptr %0, ptr %var.name, align 8
   store ptr %1, ptr %var.label, align 8
-  %cat.lit.data = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.36.struct, i32 0, i32 1), align 8
+  %cat.lit.data = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.36.struct, i32 0, i32 1), align 8
   %var.load = load ptr, ptr %var.name, align 8
-  %cat.seg = getelementptr inbounds { i64, ptr }, ptr %var.load, i32 0, i32 0
+  %cat.seg = getelementptr inbounds nuw { i64, ptr }, ptr %var.load, i32 0, i32 0
   %cat.seg1 = load i64, ptr %cat.seg, align 8
   %cat.seg2 = and i64 %cat.seg1, 281474976710655
-  %cat.seg3 = getelementptr inbounds { i64, ptr }, ptr %var.load, i32 0, i32 1
+  %cat.seg3 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load, i32 0, i32 1
   %cat.seg4 = load ptr, ptr %cat.seg3, align 8
-  %cat.lit.data5 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.37.struct, i32 0, i32 1), align 8
+  %cat.lit.data5 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.37.struct, i32 0, i32 1), align 8
   %var.load6 = load ptr, ptr %var.label, align 8
-  %cat.seg7 = getelementptr inbounds { i64, ptr }, ptr %var.load6, i32 0, i32 0
+  %cat.seg7 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load6, i32 0, i32 0
   %cat.seg8 = load i64, ptr %cat.seg7, align 8
   %cat.seg9 = and i64 %cat.seg8, 281474976710655
-  %cat.seg10 = getelementptr inbounds { i64, ptr }, ptr %var.load6, i32 0, i32 1
+  %cat.seg10 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load6, i32 0, i32 1
   %cat.seg11 = load ptr, ptr %cat.seg10, align 8
-  %cat.lit.data12 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.30.struct, i32 0, i32 1), align 8
+  %cat.lit.data12 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.30.struct, i32 0, i32 1), align 8
   %cat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 6, i64 %cat.seg2)
   %sum = extractvalue { i64, i1 } %cat.sum.len, 0
   %ovf = extractvalue { i64, i1 } %cat.sum.len, 1
@@ -1735,9 +1740,9 @@ concat.tot.len34:                                 ; preds = %abort.dead36, %cat.
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst42, ptr align 1 %cat.lit.data12, i64 2, i1 false)
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum27
   store i8 0, ptr %concat.nul, align 1
-  %str.build.len.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 0
+  %str.build.len.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 0
   store i64 %sum27, ptr %str.build.len.gep, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   %ret.pack = load { i64, ptr }, ptr %concat.str, align 8
   ret { i64, ptr } %ret.pack
@@ -1757,21 +1762,21 @@ entry:
   %var.name = alloca ptr, align 8
   store ptr %0, ptr %var.name, align 8
   store ptr %1, ptr %var.label, align 8
-  %cat.lit.data = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.36.struct, i32 0, i32 1), align 8
+  %cat.lit.data = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.36.struct, i32 0, i32 1), align 8
   %var.load = load ptr, ptr %var.name, align 8
-  %cat.seg = getelementptr inbounds { i64, ptr }, ptr %var.load, i32 0, i32 0
+  %cat.seg = getelementptr inbounds nuw { i64, ptr }, ptr %var.load, i32 0, i32 0
   %cat.seg1 = load i64, ptr %cat.seg, align 8
   %cat.seg2 = and i64 %cat.seg1, 281474976710655
-  %cat.seg3 = getelementptr inbounds { i64, ptr }, ptr %var.load, i32 0, i32 1
+  %cat.seg3 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load, i32 0, i32 1
   %cat.seg4 = load ptr, ptr %cat.seg3, align 8
-  %cat.lit.data5 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.38.struct, i32 0, i32 1), align 8
+  %cat.lit.data5 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.38.struct, i32 0, i32 1), align 8
   %var.load6 = load ptr, ptr %var.label, align 8
-  %cat.seg7 = getelementptr inbounds { i64, ptr }, ptr %var.load6, i32 0, i32 0
+  %cat.seg7 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load6, i32 0, i32 0
   %cat.seg8 = load i64, ptr %cat.seg7, align 8
   %cat.seg9 = and i64 %cat.seg8, 281474976710655
-  %cat.seg10 = getelementptr inbounds { i64, ptr }, ptr %var.load6, i32 0, i32 1
+  %cat.seg10 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load6, i32 0, i32 1
   %cat.seg11 = load ptr, ptr %cat.seg10, align 8
-  %cat.lit.data12 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.39.struct, i32 0, i32 1), align 8
+  %cat.lit.data12 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.39.struct, i32 0, i32 1), align 8
   %cat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 6, i64 %cat.seg2)
   %sum = extractvalue { i64, i1 } %cat.sum.len, 0
   %ovf = extractvalue { i64, i1 } %cat.sum.len, 1
@@ -1847,9 +1852,9 @@ concat.tot.len34:                                 ; preds = %abort.dead36, %cat.
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst42, ptr align 1 %cat.lit.data12, i64 47, i1 false)
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum27
   store i8 0, ptr %concat.nul, align 1
-  %str.build.len.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 0
+  %str.build.len.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 0
   store i64 %sum27, ptr %str.build.len.gep, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   %ret.pack = load { i64, ptr }, ptr %concat.str, align 8
   ret { i64, ptr } %ret.pack
@@ -1873,35 +1878,35 @@ entry:
   store ptr %1, ptr %var.label, align 8
   store ptr %2, ptr %var.expected, align 8
   store ptr %3, ptr %var.got, align 8
-  %cat.lit.data = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.36.struct, i32 0, i32 1), align 8
+  %cat.lit.data = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.36.struct, i32 0, i32 1), align 8
   %var.load = load ptr, ptr %var.name, align 8
-  %cat.seg = getelementptr inbounds { i64, ptr }, ptr %var.load, i32 0, i32 0
+  %cat.seg = getelementptr inbounds nuw { i64, ptr }, ptr %var.load, i32 0, i32 0
   %cat.seg1 = load i64, ptr %cat.seg, align 8
   %cat.seg2 = and i64 %cat.seg1, 281474976710655
-  %cat.seg3 = getelementptr inbounds { i64, ptr }, ptr %var.load, i32 0, i32 1
+  %cat.seg3 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load, i32 0, i32 1
   %cat.seg4 = load ptr, ptr %cat.seg3, align 8
-  %cat.lit.data5 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.38.struct, i32 0, i32 1), align 8
+  %cat.lit.data5 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.38.struct, i32 0, i32 1), align 8
   %var.load6 = load ptr, ptr %var.label, align 8
-  %cat.seg7 = getelementptr inbounds { i64, ptr }, ptr %var.load6, i32 0, i32 0
+  %cat.seg7 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load6, i32 0, i32 0
   %cat.seg8 = load i64, ptr %cat.seg7, align 8
   %cat.seg9 = and i64 %cat.seg8, 281474976710655
-  %cat.seg10 = getelementptr inbounds { i64, ptr }, ptr %var.load6, i32 0, i32 1
+  %cat.seg10 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load6, i32 0, i32 1
   %cat.seg11 = load ptr, ptr %cat.seg10, align 8
-  %cat.lit.data12 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.40.struct, i32 0, i32 1), align 8
+  %cat.lit.data12 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.40.struct, i32 0, i32 1), align 8
   %var.load13 = load ptr, ptr %var.expected, align 8
-  %cat.seg14 = getelementptr inbounds { i64, ptr }, ptr %var.load13, i32 0, i32 0
+  %cat.seg14 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load13, i32 0, i32 0
   %cat.seg15 = load i64, ptr %cat.seg14, align 8
   %cat.seg16 = and i64 %cat.seg15, 281474976710655
-  %cat.seg17 = getelementptr inbounds { i64, ptr }, ptr %var.load13, i32 0, i32 1
+  %cat.seg17 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load13, i32 0, i32 1
   %cat.seg18 = load ptr, ptr %cat.seg17, align 8
-  %cat.lit.data19 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.41.struct, i32 0, i32 1), align 8
+  %cat.lit.data19 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.41.struct, i32 0, i32 1), align 8
   %var.load20 = load ptr, ptr %var.got, align 8
-  %cat.seg21 = getelementptr inbounds { i64, ptr }, ptr %var.load20, i32 0, i32 0
+  %cat.seg21 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load20, i32 0, i32 0
   %cat.seg22 = load i64, ptr %cat.seg21, align 8
   %cat.seg23 = and i64 %cat.seg22, 281474976710655
-  %cat.seg24 = getelementptr inbounds { i64, ptr }, ptr %var.load20, i32 0, i32 1
+  %cat.seg24 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load20, i32 0, i32 1
   %cat.seg25 = load ptr, ptr %cat.seg24, align 8
-  %cat.lit.data26 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.42.struct, i32 0, i32 1), align 8
+  %cat.lit.data26 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.42.struct, i32 0, i32 1), align 8
   %cat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 6, i64 %cat.seg2)
   %sum = extractvalue { i64, i1 } %cat.sum.len, 0
   %ovf = extractvalue { i64, i1 } %cat.sum.len, 1
@@ -2041,9 +2046,9 @@ concat.tot.len72:                                 ; preds = %abort.dead74, %cat.
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst88, ptr align 1 %cat.lit.data26, i64 1, i1 false)
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum65
   store i8 0, ptr %concat.nul, align 1
-  %str.build.len.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 0
+  %str.build.len.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 0
   store i64 %sum65, ptr %str.build.len.gep, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   %ret.pack = load { i64, ptr }, ptr %concat.str, align 8
   ret { i64, ptr } %ret.pack
@@ -2061,14 +2066,14 @@ entry:
   %concat.str = alloca { i64, ptr }, align 8
   %var.name = alloca ptr, align 8
   store ptr %0, ptr %var.name, align 8
-  %cat.lit.data = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.43.struct, i32 0, i32 1), align 8
+  %cat.lit.data = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.43.struct, i32 0, i32 1), align 8
   %var.load = load ptr, ptr %var.name, align 8
-  %cat.seg = getelementptr inbounds { i64, ptr }, ptr %var.load, i32 0, i32 0
+  %cat.seg = getelementptr inbounds nuw { i64, ptr }, ptr %var.load, i32 0, i32 0
   %cat.seg1 = load i64, ptr %cat.seg, align 8
   %cat.seg2 = and i64 %cat.seg1, 281474976710655
-  %cat.seg3 = getelementptr inbounds { i64, ptr }, ptr %var.load, i32 0, i32 1
+  %cat.seg3 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load, i32 0, i32 1
   %cat.seg4 = load ptr, ptr %cat.seg3, align 8
-  %cat.lit.data5 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.44.struct, i32 0, i32 1), align 8
+  %cat.lit.data5 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.44.struct, i32 0, i32 1), align 8
   %cat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 43, i64 %cat.seg2)
   %sum = extractvalue { i64, i1 } %cat.sum.len, 0
   %ovf = extractvalue { i64, i1 } %cat.sum.len, 1
@@ -2112,9 +2117,9 @@ concat.tot.len15:                                 ; preds = %abort.dead17, %cat.
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst19, ptr align 1 %cat.lit.data5, i64 30, i1 false)
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum8
   store i8 0, ptr %concat.nul, align 1
-  %str.build.len.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 0
+  %str.build.len.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 0
   store i64 %sum8, ptr %str.build.len.gep, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   %ret.pack = load { i64, ptr }, ptr %concat.str, align 8
   ret { i64, ptr } %ret.pack
@@ -2144,10 +2149,10 @@ entry:
   %concat.str = alloca { i64, ptr }, align 8
   %concat.lhs = load i64, ptr @str.47.struct, align 8
   %concat.lhs1 = and i64 %concat.lhs, 281474976710655
-  %concat.lhs2 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.47.struct, i32 0, i32 1), align 8
+  %concat.lhs2 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.47.struct, i32 0, i32 1), align 8
   %concat.rhs = load i64, ptr @str.48.struct, align 8
   %concat.rhs3 = and i64 %concat.rhs, 281474976710655
-  %concat.rhs4 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.48.struct, i32 0, i32 1), align 8
+  %concat.rhs4 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.48.struct, i32 0, i32 1), align 8
   %concat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %concat.lhs1, i64 %concat.rhs3)
   %sum = extractvalue { i64, i1 } %concat.sum.len, 0
   %ovf = extractvalue { i64, i1 } %concat.sum.len, 1
@@ -2174,9 +2179,9 @@ concat.tot.len8:                                  ; preds = %abort.dead10, %conc
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.mid, ptr align 1 %concat.rhs4, i64 %concat.rhs3, i1 false)
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum
   store i8 0, ptr %concat.nul, align 1
-  %str.build.len.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 0
+  %str.build.len.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 0
   store i64 %sum, ptr %str.build.len.gep, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   %ret.pack = load { i64, ptr }, ptr %concat.str, align 8
   ret { i64, ptr } %ret.pack
@@ -2236,10 +2241,10 @@ entry:
   %concat.str = alloca { i64, ptr }, align 8
   %concat.lhs = load i64, ptr @str.56.struct, align 8
   %concat.lhs1 = and i64 %concat.lhs, 281474976710655
-  %concat.lhs2 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.56.struct, i32 0, i32 1), align 8
+  %concat.lhs2 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.56.struct, i32 0, i32 1), align 8
   %concat.rhs = load i64, ptr @str.57.struct, align 8
   %concat.rhs3 = and i64 %concat.rhs, 281474976710655
-  %concat.rhs4 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.57.struct, i32 0, i32 1), align 8
+  %concat.rhs4 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.57.struct, i32 0, i32 1), align 8
   %concat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %concat.lhs1, i64 %concat.rhs3)
   %sum = extractvalue { i64, i1 } %concat.sum.len, 0
   %ovf = extractvalue { i64, i1 } %concat.sum.len, 1
@@ -2266,9 +2271,9 @@ concat.tot.len8:                                  ; preds = %abort.dead10, %conc
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.mid, ptr align 1 %concat.rhs4, i64 %concat.rhs3, i1 false)
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum
   store i8 0, ptr %concat.nul, align 1
-  %str.build.len.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 0
+  %str.build.len.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 0
   store i64 %sum, ptr %str.build.len.gep, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   %ret.pack = load { i64, ptr }, ptr %concat.str, align 8
   ret { i64, ptr } %ret.pack
@@ -2296,10 +2301,10 @@ entry:
 define { i64, ptr } @"diag::E3140_no_runtime_arena"() #3 {
 entry:
   %concat.str = alloca { i64, ptr }, align 8
-  %cat.lit.data = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.60.struct, i32 0, i32 1), align 8
-  %cat.lit.data1 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.61.struct, i32 0, i32 1), align 8
-  %cat.lit.data2 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.62.struct, i32 0, i32 1), align 8
-  %cat.lit.data3 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.63.struct, i32 0, i32 1), align 8
+  %cat.lit.data = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.60.struct, i32 0, i32 1), align 8
+  %cat.lit.data1 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.61.struct, i32 0, i32 1), align 8
+  %cat.lit.data2 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.62.struct, i32 0, i32 1), align 8
+  %cat.lit.data3 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.63.struct, i32 0, i32 1), align 8
   %cat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 78, i64 67)
   %sum = extractvalue { i64, i1 } %cat.sum.len, 0
   %ovf = extractvalue { i64, i1 } %cat.sum.len, 1
@@ -2357,9 +2362,9 @@ concat.tot.len19:                                 ; preds = %abort.dead21, %cat.
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst24, ptr align 1 %cat.lit.data3, i64 61, i1 false)
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum12
   store i8 0, ptr %concat.nul, align 1
-  %str.build.len.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 0
+  %str.build.len.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 0
   store i64 %sum12, ptr %str.build.len.gep, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   %ret.pack = load { i64, ptr }, ptr %concat.str, align 8
   ret { i64, ptr } %ret.pack
@@ -2479,10 +2484,10 @@ entry:
   %concat.str = alloca { i64, ptr }, align 8
   %concat.lhs = load i64, ptr @str.81.struct, align 8
   %concat.lhs1 = and i64 %concat.lhs, 281474976710655
-  %concat.lhs2 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.81.struct, i32 0, i32 1), align 8
+  %concat.lhs2 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.81.struct, i32 0, i32 1), align 8
   %concat.rhs = load i64, ptr @str.82.struct, align 8
   %concat.rhs3 = and i64 %concat.rhs, 281474976710655
-  %concat.rhs4 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.82.struct, i32 0, i32 1), align 8
+  %concat.rhs4 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.82.struct, i32 0, i32 1), align 8
   %concat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %concat.lhs1, i64 %concat.rhs3)
   %sum = extractvalue { i64, i1 } %concat.sum.len, 0
   %ovf = extractvalue { i64, i1 } %concat.sum.len, 1
@@ -2509,9 +2514,9 @@ concat.tot.len8:                                  ; preds = %abort.dead10, %conc
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.mid, ptr align 1 %concat.rhs4, i64 %concat.rhs3, i1 false)
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum
   store i8 0, ptr %concat.nul, align 1
-  %str.build.len.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 0
+  %str.build.len.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 0
   store i64 %sum, ptr %str.build.len.gep, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   %ret.pack = load { i64, ptr }, ptr %concat.str, align 8
   ret { i64, ptr } %ret.pack
@@ -2637,10 +2642,10 @@ entry:
   %concat.str = alloca { i64, ptr }, align 8
   %concat.lhs = load i64, ptr @str.101.struct, align 8
   %concat.lhs1 = and i64 %concat.lhs, 281474976710655
-  %concat.lhs2 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.101.struct, i32 0, i32 1), align 8
+  %concat.lhs2 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.101.struct, i32 0, i32 1), align 8
   %concat.rhs = load i64, ptr @str.102.struct, align 8
   %concat.rhs3 = and i64 %concat.rhs, 281474976710655
-  %concat.rhs4 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.102.struct, i32 0, i32 1), align 8
+  %concat.rhs4 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.102.struct, i32 0, i32 1), align 8
   %concat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %concat.lhs1, i64 %concat.rhs3)
   %sum = extractvalue { i64, i1 } %concat.sum.len, 0
   %ovf = extractvalue { i64, i1 } %concat.sum.len, 1
@@ -2667,9 +2672,9 @@ concat.tot.len8:                                  ; preds = %abort.dead10, %conc
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.mid, ptr align 1 %concat.rhs4, i64 %concat.rhs3, i1 false)
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum
   store i8 0, ptr %concat.nul, align 1
-  %str.build.len.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 0
+  %str.build.len.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 0
   store i64 %sum, ptr %str.build.len.gep, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   %ret.pack = load { i64, ptr }, ptr %concat.str, align 8
   ret { i64, ptr } %ret.pack
@@ -2687,10 +2692,10 @@ entry:
   %concat.str = alloca { i64, ptr }, align 8
   %concat.lhs = load i64, ptr @str.103.struct, align 8
   %concat.lhs1 = and i64 %concat.lhs, 281474976710655
-  %concat.lhs2 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.103.struct, i32 0, i32 1), align 8
+  %concat.lhs2 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.103.struct, i32 0, i32 1), align 8
   %concat.rhs = load i64, ptr @str.104.struct, align 8
   %concat.rhs3 = and i64 %concat.rhs, 281474976710655
-  %concat.rhs4 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.104.struct, i32 0, i32 1), align 8
+  %concat.rhs4 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.104.struct, i32 0, i32 1), align 8
   %concat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %concat.lhs1, i64 %concat.rhs3)
   %sum = extractvalue { i64, i1 } %concat.sum.len, 0
   %ovf = extractvalue { i64, i1 } %concat.sum.len, 1
@@ -2717,9 +2722,9 @@ concat.tot.len8:                                  ; preds = %abort.dead10, %conc
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.mid, ptr align 1 %concat.rhs4, i64 %concat.rhs3, i1 false)
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum
   store i8 0, ptr %concat.nul, align 1
-  %str.build.len.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 0
+  %str.build.len.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 0
   store i64 %sum, ptr %str.build.len.gep, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   %ret.pack = load { i64, ptr }, ptr %concat.str, align 8
   ret { i64, ptr } %ret.pack
@@ -2743,10 +2748,10 @@ entry:
   %concat.str = alloca { i64, ptr }, align 8
   %concat.lhs = load i64, ptr @str.106.struct, align 8
   %concat.lhs1 = and i64 %concat.lhs, 281474976710655
-  %concat.lhs2 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.106.struct, i32 0, i32 1), align 8
+  %concat.lhs2 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.106.struct, i32 0, i32 1), align 8
   %concat.rhs = load i64, ptr @str.107.struct, align 8
   %concat.rhs3 = and i64 %concat.rhs, 281474976710655
-  %concat.rhs4 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.107.struct, i32 0, i32 1), align 8
+  %concat.rhs4 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.107.struct, i32 0, i32 1), align 8
   %concat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %concat.lhs1, i64 %concat.rhs3)
   %sum = extractvalue { i64, i1 } %concat.sum.len, 0
   %ovf = extractvalue { i64, i1 } %concat.sum.len, 1
@@ -2773,9 +2778,9 @@ concat.tot.len8:                                  ; preds = %abort.dead10, %conc
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.mid, ptr align 1 %concat.rhs4, i64 %concat.rhs3, i1 false)
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum
   store i8 0, ptr %concat.nul, align 1
-  %str.build.len.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 0
+  %str.build.len.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 0
   store i64 %sum, ptr %str.build.len.gep, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   %ret.pack = load { i64, ptr }, ptr %concat.str, align 8
   ret { i64, ptr } %ret.pack
@@ -2822,7 +2827,7 @@ entry:
   store ptr %0, ptr %var.tp, align 8
   store ptr %1, ptr %var.fn_name, align 8
   %var.load = load ptr, ptr %var.fn_name, align 8
-  %eq.lhs.len = getelementptr inbounds { i64, ptr }, ptr %var.load, i32 0, i32 0
+  %eq.lhs.len = getelementptr inbounds nuw { i64, ptr }, ptr %var.load, i32 0, i32 0
   %eq.lhs.len1 = load i64, ptr %eq.lhs.len, align 8
   %eq.lhs.len2 = and i64 %eq.lhs.len1, 281474976710655
   %eq.rhs.len = load i64, ptr @str.112.struct, align 8
@@ -2831,9 +2836,9 @@ entry:
   br i1 %eq.len, label %str.eq.then, label %str.eq.else
 
 str.eq.then:                                      ; preds = %entry
-  %eq.lhs.data = getelementptr inbounds { i64, ptr }, ptr %var.load, i32 0, i32 1
+  %eq.lhs.data = getelementptr inbounds nuw { i64, ptr }, ptr %var.load, i32 0, i32 1
   %eq.lhs.data4 = load ptr, ptr %eq.lhs.data, align 8
-  %eq.rhs.data = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.112.struct, i32 0, i32 1), align 8
+  %eq.rhs.data = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.112.struct, i32 0, i32 1), align 8
   %eq.memcmp = call i32 @memcmp(ptr %eq.lhs.data4, ptr %eq.rhs.data, i64 %eq.lhs.len2)
   %eq.cmp.zero = icmp eq i32 %eq.memcmp, 0
   br label %str.eq.merge
@@ -2847,14 +2852,14 @@ str.eq.merge:                                     ; preds = %str.eq.else, %str.e
   br i1 %str.neq, label %choice.then, label %choice.else
 
 choice.then:                                      ; preds = %str.eq.merge
-  %cat.lit.data = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.113.struct, i32 0, i32 1), align 8
+  %cat.lit.data = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.113.struct, i32 0, i32 1), align 8
   %var.load5 = load ptr, ptr %var.fn_name, align 8
-  %cat.seg = getelementptr inbounds { i64, ptr }, ptr %var.load5, i32 0, i32 0
+  %cat.seg = getelementptr inbounds nuw { i64, ptr }, ptr %var.load5, i32 0, i32 0
   %cat.seg6 = load i64, ptr %cat.seg, align 8
   %cat.seg7 = and i64 %cat.seg6, 281474976710655
-  %cat.seg8 = getelementptr inbounds { i64, ptr }, ptr %var.load5, i32 0, i32 1
+  %cat.seg8 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load5, i32 0, i32 1
   %cat.seg9 = load ptr, ptr %cat.seg8, align 8
-  %cat.lit.data10 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.114.struct, i32 0, i32 1), align 8
+  %cat.lit.data10 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.114.struct, i32 0, i32 1), align 8
   %cat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 5, i64 %cat.seg7)
   %sum = extractvalue { i64, i1 } %cat.sum.len, 0
   %ovf = extractvalue { i64, i1 } %cat.sum.len, 1
@@ -2866,21 +2871,21 @@ choice.else:                                      ; preds = %str.eq.merge
 choice.exit:                                      ; preds = %choice.else, %concat.tot.len20
   %choice.res = phi ptr [ %concat.str, %concat.tot.len20 ], [ @str.112.struct, %choice.else ]
   store ptr %choice.res, ptr %var.who, align 8
-  %cat.lit.data25 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.115.struct, i32 0, i32 1), align 8
+  %cat.lit.data25 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.115.struct, i32 0, i32 1), align 8
   %var.load26 = load ptr, ptr %var.tp, align 8
-  %cat.seg27 = getelementptr inbounds { i64, ptr }, ptr %var.load26, i32 0, i32 0
+  %cat.seg27 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load26, i32 0, i32 0
   %cat.seg28 = load i64, ptr %cat.seg27, align 8
   %cat.seg29 = and i64 %cat.seg28, 281474976710655
-  %cat.seg30 = getelementptr inbounds { i64, ptr }, ptr %var.load26, i32 0, i32 1
+  %cat.seg30 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load26, i32 0, i32 1
   %cat.seg31 = load ptr, ptr %cat.seg30, align 8
-  %cat.lit.data32 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.114.struct, i32 0, i32 1), align 8
+  %cat.lit.data32 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.114.struct, i32 0, i32 1), align 8
   %var.load33 = load ptr, ptr %var.who, align 8
-  %cat.seg34 = getelementptr inbounds { i64, ptr }, ptr %var.load33, i32 0, i32 0
+  %cat.seg34 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load33, i32 0, i32 0
   %cat.seg35 = load i64, ptr %cat.seg34, align 8
   %cat.seg36 = and i64 %cat.seg35, 281474976710655
-  %cat.seg37 = getelementptr inbounds { i64, ptr }, ptr %var.load33, i32 0, i32 1
+  %cat.seg37 = getelementptr inbounds nuw { i64, ptr }, ptr %var.load33, i32 0, i32 1
   %cat.seg38 = load ptr, ptr %cat.seg37, align 8
-  %cat.lit.data39 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.116.struct, i32 0, i32 1), align 8
+  %cat.lit.data39 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.116.struct, i32 0, i32 1), align 8
   %cat.sum.len40 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 42, i64 %cat.seg29)
   %sum41 = extractvalue { i64, i1 } %cat.sum.len40, 0
   %ovf42 = extractvalue { i64, i1 } %cat.sum.len40, 1
@@ -2924,9 +2929,9 @@ concat.tot.len20:                                 ; preds = %abort.dead22, %cat.
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst24, ptr align 1 %cat.lit.data10, i64 1, i1 false)
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum13
   store i8 0, ptr %concat.nul, align 1
-  %str.build.len.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 0
+  %str.build.len.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 0
   store i64 %sum13, ptr %str.build.len.gep, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   br label %choice.exit
 
@@ -3007,9 +3012,9 @@ concat.tot.len67:                                 ; preds = %abort.dead69, %cat.
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %cat.dst79, ptr align 1 %cat.lit.data39, i64 92, i1 false)
   %concat.nul80 = getelementptr i8, ptr %concat.buf71, i64 %sum59
   store i8 0, ptr %concat.nul80, align 1
-  %str.build.len.gep82 = getelementptr inbounds { i64, ptr }, ptr %concat.str81, i32 0, i32 0
+  %str.build.len.gep82 = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str81, i32 0, i32 0
   store i64 %sum59, ptr %str.build.len.gep82, align 8
-  %str.build.data.gep83 = getelementptr inbounds { i64, ptr }, ptr %concat.str81, i32 0, i32 1
+  %str.build.data.gep83 = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str81, i32 0, i32 1
   store ptr %concat.buf71, ptr %str.build.data.gep83, align 8
   %ret.pack = load { i64, ptr }, ptr %concat.str81, align 8
   ret { i64, ptr } %ret.pack
@@ -3047,10 +3052,10 @@ entry:
   %concat.str = alloca { i64, ptr }, align 8
   %concat.lhs = load i64, ptr @str.120.struct, align 8
   %concat.lhs1 = and i64 %concat.lhs, 281474976710655
-  %concat.lhs2 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.120.struct, i32 0, i32 1), align 8
+  %concat.lhs2 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.120.struct, i32 0, i32 1), align 8
   %concat.rhs = load i64, ptr @str.121.struct, align 8
   %concat.rhs3 = and i64 %concat.rhs, 281474976710655
-  %concat.rhs4 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.121.struct, i32 0, i32 1), align 8
+  %concat.rhs4 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.121.struct, i32 0, i32 1), align 8
   %concat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %concat.lhs1, i64 %concat.rhs3)
   %sum = extractvalue { i64, i1 } %concat.sum.len, 0
   %ovf = extractvalue { i64, i1 } %concat.sum.len, 1
@@ -3077,9 +3082,9 @@ concat.tot.len8:                                  ; preds = %abort.dead10, %conc
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.mid, ptr align 1 %concat.rhs4, i64 %concat.rhs3, i1 false)
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum
   store i8 0, ptr %concat.nul, align 1
-  %str.build.len.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 0
+  %str.build.len.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 0
   store i64 %sum, ptr %str.build.len.gep, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   %ret.pack = load { i64, ptr }, ptr %concat.str, align 8
   ret { i64, ptr } %ret.pack
@@ -3097,10 +3102,10 @@ entry:
   %concat.str = alloca { i64, ptr }, align 8
   %concat.lhs = load i64, ptr @str.122.struct, align 8
   %concat.lhs1 = and i64 %concat.lhs, 281474976710655
-  %concat.lhs2 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.122.struct, i32 0, i32 1), align 8
+  %concat.lhs2 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.122.struct, i32 0, i32 1), align 8
   %concat.rhs = load i64, ptr @str.123.struct, align 8
   %concat.rhs3 = and i64 %concat.rhs, 281474976710655
-  %concat.rhs4 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.123.struct, i32 0, i32 1), align 8
+  %concat.rhs4 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.123.struct, i32 0, i32 1), align 8
   %concat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %concat.lhs1, i64 %concat.rhs3)
   %sum = extractvalue { i64, i1 } %concat.sum.len, 0
   %ovf = extractvalue { i64, i1 } %concat.sum.len, 1
@@ -3127,9 +3132,9 @@ concat.tot.len8:                                  ; preds = %abort.dead10, %conc
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.mid, ptr align 1 %concat.rhs4, i64 %concat.rhs3, i1 false)
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum
   store i8 0, ptr %concat.nul, align 1
-  %str.build.len.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 0
+  %str.build.len.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 0
   store i64 %sum, ptr %str.build.len.gep, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   %ret.pack = load { i64, ptr }, ptr %concat.str, align 8
   ret { i64, ptr } %ret.pack
@@ -3159,10 +3164,10 @@ entry:
   %concat.str = alloca { i64, ptr }, align 8
   %concat.lhs = load i64, ptr @str.126.struct, align 8
   %concat.lhs1 = and i64 %concat.lhs, 281474976710655
-  %concat.lhs2 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.126.struct, i32 0, i32 1), align 8
+  %concat.lhs2 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.126.struct, i32 0, i32 1), align 8
   %concat.rhs = load i64, ptr @str.127.struct, align 8
   %concat.rhs3 = and i64 %concat.rhs, 281474976710655
-  %concat.rhs4 = load ptr, ptr getelementptr inbounds ({ i64, ptr }, ptr @str.127.struct, i32 0, i32 1), align 8
+  %concat.rhs4 = load ptr, ptr getelementptr inbounds nuw ({ i64, ptr }, ptr @str.127.struct, i32 0, i32 1), align 8
   %concat.sum.len = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %concat.lhs1, i64 %concat.rhs3)
   %sum = extractvalue { i64, i1 } %concat.sum.len, 0
   %ovf = extractvalue { i64, i1 } %concat.sum.len, 1
@@ -3189,9 +3194,9 @@ concat.tot.len8:                                  ; preds = %abort.dead10, %conc
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %concat.mid, ptr align 1 %concat.rhs4, i64 %concat.rhs3, i1 false)
   %concat.nul = getelementptr i8, ptr %concat.buf, i64 %sum
   store i8 0, ptr %concat.nul, align 1
-  %str.build.len.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 0
+  %str.build.len.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 0
   store i64 %sum, ptr %str.build.len.gep, align 8
-  %str.build.data.gep = getelementptr inbounds { i64, ptr }, ptr %concat.str, i32 0, i32 1
+  %str.build.data.gep = getelementptr inbounds nuw { i64, ptr }, ptr %concat.str, i32 0, i32 1
   store ptr %concat.buf, ptr %str.build.data.gep, align 8
   %ret.pack = load { i64, ptr }, ptr %concat.str, align 8
   ret { i64, ptr } %ret.pack
@@ -3228,6 +3233,12 @@ entry:
   ret { i64, ptr } %ret.pack
 }
 
+define { i64, ptr } @"diag::E3180_spawn_capture_shared"() #3 {
+entry:
+  %ret.pack = load { i64, ptr }, ptr @str.132.struct, align 8
+  ret { i64, ptr } %ret.pack
+}
+
 define void @"diag::enable_capture"() #3 {
 entry:
   store i1 true, ptr @"var.diag::capture_enabled", align 1
@@ -3235,11 +3246,11 @@ entry:
   %a.new = call ptr @dva_arena_alloc(ptr %arena.cur, i64 24)
   %arena.cur1 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur1, i64 128)
-  %a.len.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.new, i32 0, i32 0
+  %a.len.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.new, i32 0, i32 0
   store i64 0, ptr %a.len.gep, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.new, i32 0, i32 1
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.new, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.new, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.new, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
   store ptr %a.new, ptr @"var.diag::captured_diags", align 8
   ret void
@@ -3263,11 +3274,11 @@ entry:
   %a.new = call ptr @dva_arena_alloc(ptr %arena.cur, i64 24)
   %arena.cur1 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur1, i64 128)
-  %a.len.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.new, i32 0, i32 0
+  %a.len.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.new, i32 0, i32 0
   store i64 0, ptr %a.len.gep, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.new, i32 0, i32 1
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.new, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.new, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.new, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
   store ptr %a.new, ptr @"var.diag::captured_diags", align 8
   ret void
@@ -3298,11 +3309,11 @@ a.create:                                         ; preds = %entry
   %a.create1 = call ptr @dva_arena_alloc(ptr %arena.cur, i64 24)
   %arena.cur2 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur2, i64 128)
-  %a.len.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 0
+  %a.len.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 0
   store i64 0, ptr %a.len.gep, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 1
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
   store ptr %a.create1, ptr @"var.diag::captured_diags", align 8
   br label %a.after
@@ -3318,17 +3329,17 @@ a.after:                                          ; preds = %a.create, %entry
   %var.load8 = load i1, ptr %var.is_warn, align 1
   %arena.cur9 = load ptr, ptr @dva_active_arena_tls, align 8
   %rec.alloc = call ptr @dva_arena_alloc(ptr %arena.cur9, i64 ptrtoint (ptr getelementptr ({ i64, ptr, i64, i64, ptr, i1 }, ptr null, i32 1) to i64))
-  %rec.fld = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 0
+  %rec.fld = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 0
   store i64 %var.load3, ptr %rec.fld, align 8
-  %rec.fld10 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 1
+  %rec.fld10 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 1
   store ptr %var.load4, ptr %rec.fld10, align 8
-  %rec.fld11 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 2
+  %rec.fld11 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 2
   store i64 %var.load5, ptr %rec.fld11, align 8
-  %rec.fld12 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 3
+  %rec.fld12 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 3
   store i64 %var.load6, ptr %rec.fld12, align 8
-  %rec.fld13 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 4
+  %rec.fld13 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 4
   store ptr %var.load7, ptr %rec.fld13, align 8
-  %rec.fld14 = getelementptr inbounds { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 5
+  %rec.fld14 = getelementptr inbounds nuw { i64, ptr, i64, i64, ptr, i1 }, ptr %rec.alloc, i32 0, i32 5
   store i1 %var.load8, ptr %rec.fld14, align 1
   %a.load15 = load ptr, ptr %var.ds, align 8
   %a.null16 = icmp eq ptr %a.load15, null
@@ -3339,11 +3350,11 @@ a.create17:                                       ; preds = %a.after
   %a.create20 = call ptr @dva_arena_alloc(ptr %arena.cur19, i64 24)
   %arena.cur21 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf22 = call ptr @dva_arena_alloc(ptr %arena.cur21, i64 128)
-  %a.len.gep23 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create20, i32 0, i32 0
+  %a.len.gep23 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create20, i32 0, i32 0
   store i64 0, ptr %a.len.gep23, align 8
-  %a.data.gep24 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create20, i32 0, i32 1
+  %a.data.gep24 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create20, i32 0, i32 1
   store ptr %a.buf22, ptr %a.data.gep24, align 8
-  %a.cap.gep25 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create20, i32 0, i32 2
+  %a.cap.gep25 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create20, i32 0, i32 2
   store i64 16, ptr %a.cap.gep25, align 8
   store ptr %a.create20, ptr %var.ds, align 8
   br label %a.after18
@@ -3353,9 +3364,9 @@ a.after18:                                        ; preds = %a.create17, %a.afte
   br label %a.check
 
 a.check:                                          ; preds = %a.after18
-  %a.len = getelementptr inbounds { i64, ptr, i64 }, ptr %a.load226, i32 0, i32 0
+  %a.len = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.load226, i32 0, i32 0
   %a.len27 = load i64, ptr %a.len, align 8
-  %a.cap = getelementptr inbounds { i64, ptr, i64 }, ptr %a.load226, i32 0, i32 2
+  %a.cap = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.load226, i32 0, i32 2
   %a.cap28 = load i64, ptr %a.cap, align 8
   %a.needs.grow = icmp eq i64 %a.len27, %a.cap28
   br i1 %a.needs.grow, label %a.grow, label %a.store
@@ -3365,15 +3376,15 @@ a.grow:                                           ; preds = %a.check
   br label %a.store
 
 a.store:                                          ; preds = %a.grow, %a.check
-  %a.cur.data = getelementptr inbounds { i64, ptr, i64 }, ptr %a.load226, i32 0, i32 1
+  %a.cur.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.load226, i32 0, i32 1
   %a.cur.data29 = load ptr, ptr %a.cur.data, align 8
-  %a.cur.len = getelementptr inbounds { i64, ptr, i64 }, ptr %a.load226, i32 0, i32 0
+  %a.cur.len = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.load226, i32 0, i32 0
   %a.cur.len30 = load i64, ptr %a.cur.len, align 8
   %a.elem.gep = getelementptr i64, ptr %a.cur.data29, i64 %a.cur.len30
   %slot.p2i = ptrtoint ptr %rec.alloc to i64
   store i64 %slot.p2i, ptr %a.elem.gep, align 8
   %a.next.len = add i64 %a.cur.len30, 1
-  %b.len.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.load226, i32 0, i32 0
+  %b.len.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.load226, i32 0, i32 0
   store i64 %a.next.len, ptr %b.len.gep, align 8
   %var.load31 = load ptr, ptr %var.ds, align 8
   %a.load32 = load ptr, ptr %var.ds, align 8
@@ -3385,11 +3396,11 @@ a.create34:                                       ; preds = %a.store
   %a.create37 = call ptr @dva_arena_alloc(ptr %arena.cur36, i64 24)
   %arena.cur38 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf39 = call ptr @dva_arena_alloc(ptr %arena.cur38, i64 128)
-  %a.len.gep40 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create37, i32 0, i32 0
+  %a.len.gep40 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create37, i32 0, i32 0
   store i64 0, ptr %a.len.gep40, align 8
-  %a.data.gep41 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create37, i32 0, i32 1
+  %a.data.gep41 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create37, i32 0, i32 1
   store ptr %a.buf39, ptr %a.data.gep41, align 8
-  %a.cap.gep42 = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create37, i32 0, i32 2
+  %a.cap.gep42 = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create37, i32 0, i32 2
   store i64 16, ptr %a.cap.gep42, align 8
   store ptr %a.create37, ptr %var.ds, align 8
   br label %a.after35
@@ -3402,11 +3413,11 @@ a.after35:                                        ; preds = %a.create34, %a.stor
 
 define internal void @dva_array_grow(ptr %0) #3 {
 entry:
-  %a.len = getelementptr inbounds { i64, ptr, i64 }, ptr %0, i32 0, i32 0
+  %a.len = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %0, i32 0, i32 0
   %a.len1 = load i64, ptr %a.len, align 8
-  %a.cap = getelementptr inbounds { i64, ptr, i64 }, ptr %0, i32 0, i32 2
+  %a.cap = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %0, i32 0, i32 2
   %a.cap2 = load i64, ptr %a.cap, align 8
-  %a.data = getelementptr inbounds { i64, ptr, i64 }, ptr %0, i32 0, i32 1
+  %a.data = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %0, i32 0, i32 1
   %a.data3 = load ptr, ptr %a.data, align 8
   %a.cap24 = call { i64, i1 } @llvm.umul.with.overflow.i64(i64 %a.cap2, i64 2)
   %prod = extractvalue { i64, i1 } %a.cap24, 0
@@ -3433,9 +3444,9 @@ a.grow.bytes8:                                    ; preds = %abort.dead10, %a.ca
   %a.new.buf = call ptr @dva_arena_alloc(ptr %arena.cur, i64 %prod6)
   %a.copy.bytes = mul i64 %a.len1, 8
   call void @llvm.memcpy.p0.p0.i64(ptr align 1 %a.new.buf, ptr align 1 %a.data3, i64 %a.copy.bytes, i1 false)
-  %a.new.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %0, i32 0, i32 1
+  %a.new.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %0, i32 0, i32 1
   store ptr %a.new.buf, ptr %a.new.data.gep, align 8
-  %a.new.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %0, i32 0, i32 2
+  %a.new.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %0, i32 0, i32 2
   store i64 %a.new.cap, ptr %a.new.cap.gep, align 8
   ret void
 
@@ -3473,11 +3484,11 @@ a.create:                                         ; preds = %entry
   %a.create1 = call ptr @dva_arena_alloc(ptr %arena.cur, i64 24)
   %arena.cur2 = load ptr, ptr @dva_active_arena_tls, align 8
   %a.buf = call ptr @dva_arena_alloc(ptr %arena.cur2, i64 128)
-  %a.len.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 0
+  %a.len.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 0
   store i64 0, ptr %a.len.gep, align 8
-  %a.data.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 1
+  %a.data.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 1
   store ptr %a.buf, ptr %a.data.gep, align 8
-  %a.cap.gep = getelementptr inbounds { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 2
+  %a.cap.gep = getelementptr inbounds nuw { i64, ptr, i64 }, ptr %a.create1, i32 0, i32 2
   store i64 16, ptr %a.cap.gep, align 8
   store ptr %a.create1, ptr @"var.diag::captured_diags", align 8
   br label %a.after
