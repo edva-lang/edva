@@ -1,0 +1,54 @@
+# yaml-language-server: $schema=https://nfpm.goreleaser.com/schema.json
+name: "edva"
+arch: "${NFPM_ARCH}"
+platform: "linux"
+version: "${VERSION}"
+release: "1"
+section: "devel"
+priority: "optional"
+maintainer: "baldgeorge <baldgeorge@users.noreply.github.com>"
+description: "The Edva programming language compiler, stdlib, and toolchain"
+homepage: "https://github.com/edva-lang/edva"
+license: "BSD-2-Clause"
+
+contents:
+  - src: ./edva
+    dst: /usr/bin/edva
+    file_info:
+      mode: 0755
+  - src: ./std
+    dst: /usr/lib/edva/std
+    type: tree
+    file_info:
+      mode: 0644
+  - src: ./edva.1
+    dst: /usr/share/man/man1/edva.1
+    file_info:
+      mode: 0644
+  - src: ./README.md
+    dst: /usr/share/doc/edva/README.md
+    file_info:
+      mode: 0644
+  - src: ./LICENSE
+    dst: /usr/share/doc/edva/LICENSE
+    file_info:
+      mode: 0644
+
+overrides:
+  deb:
+    depends:
+      - clang
+      - libllvm18
+      - lld
+  rpm:
+    depends:
+      - clang
+      - llvm-libs
+      - lld
+  archlinux:
+    depends:
+      - clang
+      - llvm-libs
+      - lld
+    archlinux:
+      packager: "baldgeorge <baldgeorge@users.noreply.github.com>"

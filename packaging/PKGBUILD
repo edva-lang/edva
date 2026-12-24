@@ -1,0 +1,28 @@
+# Maintainer: baldgeorge <baldgeorge@users.noreply.github.com>
+pkgname=edva
+pkgver=1.6.9
+pkgrel=1
+pkgdesc="The Edva programming language compiler, stdlib, and toolchain"
+arch=('x86_64' 'aarch64')
+url="https://github.com/edva-lang/edva"
+license=('BSD-2-Clause')
+depends=('clang' 'llvm-libs' 'lld')
+source_x86_64=("edva-v${pkgver}-linux-x86_64.tar.gz::${url}/releases/download/v${pkgver}/edva-v${pkgver}-linux-x86_64.tar.gz")
+source_aarch64=("edva-v${pkgver}-linux-arm64.tar.gz::${url}/releases/download/v${pkgver}/edva-v${pkgver}-linux-arm64.tar.gz")
+sha256sums_x86_64=('SKIP')
+sha256sums_aarch64=('SKIP')
+
+package() {
+  local _arch="x86_64"
+  if [ "$CARCH" = "aarch64" ]; then
+    _arch="arm64"
+  fi
+  local _srcdir="${srcdir}/edva-v${pkgver}-linux-${_arch}"
+
+  install -Dm755 "${_srcdir}/edva" "${pkgdir}/usr/bin/edva"
+  install -d "${pkgdir}/usr/lib/edva/std"
+  cp -a "${_srcdir}/std/." "${pkgdir}/usr/lib/edva/std/"
+  install -Dm644 "${_srcdir}/edva.1" "${pkgdir}/usr/share/man/man1/edva.1"
+  install -Dm644 "${_srcdir}/README.md" "${pkgdir}/usr/share/doc/edva/README.md"
+  install -Dm644 "${_srcdir}/LICENSE" "${pkgdir}/usr/share/doc/edva/LICENSE"
+}
