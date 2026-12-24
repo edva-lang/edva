@@ -1,0 +1,149 @@
+.TH EDVA 1 "December 2026" "edva 1.6.9" "User Commands"
+.SH NAME
+edva \- self-hosted compiler and package driver for the Edva programming language
+.SH SYNOPSIS
+.B edva
+.RI [ options ]
+.RI [ input ]
+.RI [ output ]
+.br
+.B edva
+.I command
+.RI [ options ]
+.RI [ args .\|.\|.]
+.SH DESCRIPTION
+.B edva
+compiles Edva
+.RI ( .dva )
+source files and packages natively via LLVM (and to
+.IR wasm32-unknown-unknown )
+and provides package management, testing, formatting, and LSP tooling.
+.SH COMMANDS
+.TP
+.B init
+Initialize a new Edva package.
+.TP
+.B add
+Add a dependency to
+.I edva.ccl
+and lock it.
+.TP
+.B rm, remove
+Remove a dependency from
+.IR edva.ccl .
+.TP
+.B build
+Build package or
+.I .dva
+source file.
+.TP
+.B run
+Build and run package or
+.I .dva
+source file.
+.TP
+.B check
+Type-check and verify a package (all declared targets) or a
+.I .dva
+source file.
+.TP
+.B test
+Run package tests or a single test
+.I .dva
+file.
+.TP
+.B fetch
+Resolve dependencies and write
+.IR edva.lock.ccl .
+.TP
+.B update
+Refresh pinned git dependencies in
+.IR edva.lock.ccl .
+.TP
+.B tree, graph
+Display the resolved package dependency tree.
+.TP
+.B vendor
+Materialize all dependencies into
+.IR vendor/ .
+.TP
+.B cache
+Manage the compilation cache
+.RI ( dir ", " ls ", " clean ).
+.TP
+.B fmt
+Format Edva source files.
+.TP
+.B lsp
+Start the Edva Language Server (JSON-RPC over stdio).
+.TP
+.B version
+Print compiler version and exit.
+.SH OPTIONS
+.TP
+.BR \-o ", " \-\-output " <path>"
+Output binary or object path.
+.TP
+.BR \-r ", " \-\-run
+Run binary immediately after linking.
+.TP
+.BR \-g ", " \-\-debug
+Emit DWARF source locations and show panic sites.
+.TP
+.B \-\-ir
+Emit LLVM IR
+.RI ( .ll )
+only; do not invoke clang.
+.TP
+.BR \-c ", " \-\-compile-only
+Compile to an object file
+.RI ( .o )
+only.
+.TP
+.B \-\-shared
+Build a shared library
+.RI ( .so ).
+.TP
+.B \-\-entry
+Compile as program entry module.
+.TP
+.BR \-m ", " \-\-module " <name>"
+Compile as named module.
+.TP
+.BR \-t ", " \-\-target " <triple>"
+Target triple (e.g.
+.IR x86_64-unknown-linux-gnu ).
+.TP
+.BR \-O ", " \-\-opt " <level>"
+Optimization level (0, 1, 2, 3, s, z; default: 2).
+.TP
+.BR \-H ", " \-\-header " <path>"
+Generate a C header from
+.B #export
+declarations.
+.TP
+.BR \-e ", " \-\-eval " <code>"
+Evaluate an inline code string.
+.TP
+.BR \-i ", " \-\-repl
+Start the interactive REPL (reads from stdin).
+.TP
+.B \-\-cache " <dir>"
+Compilation cache directory path.
+.TP
+.B \-\-no-cache
+Disable compilation cache.
+.TP
+.B \-\-cflag " <flag>"
+Pass an additional flag to clang (repeatable).
+.TP
+.BR \-v ", " \-\-version
+Display version and exit.
+.TP
+.BR \-h ", " \-\-help
+Display help and exit.
+.SH SEE ALSO
+.BR clang (1),
+.BR llc (1)
+.SH AUTHOR
+Edva contributors (<https://github.com/edva-lang/edva>).

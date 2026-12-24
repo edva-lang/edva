@@ -14,12 +14,34 @@ permissions:
   contents: write
 
 jobs:
-  build-linux-x86_64:
-    name: Build & Package (Linux x86_64)
-    runs-on: ubuntu-24.04
+  build:
+    name: Build & Package (${{ matrix.label }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - label: Linux x86_64
+            arch: linux-x86_64
+            runner: ubuntu-24.04
+          - label: Linux arm64
+            arch: linux-arm64
+            runner: ubuntu-24.04-arm
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Validate release tag matches VERSION
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          FILE_VER="$(tr -d '[:space:]' < VERSION)"
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          if [ "${FILE_VER}" != "${TAG_VER}" ]; then
+            echo "ERROR: VERSION (${FILE_VER}) does not match tag (${GITHUB_REF_NAME})"
+            exit 1
+          fi
 
       - name: Install LLVM 18 and Clang
         run: |
@@ -29,16 +51,22 @@ jobs:
           sudo update-alternatives --install /usr/bin/llvm-config llvm-config /usr/bin/llvm-config-18 100
           sudo update-alternatives --install /usr/bin/wasm-ld wasm-ld /usr/bin/wasm-ld-18 100
 
-      - name: Install Nushell
-        uses: hustcer/setup-nu@v3
-        with:
-          version: '0.115.1'
-
       - name: Build compiler and run test suite
         run: make test
 
       - name: Verify 2-stage fixed point
         run: make fixed-point
+
+      - name: Verify --version matches tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          OUT="$(./edva --version)"
+          echo "Built version: ${OUT}"
+          if [ "${OUT}" != "edva ${TAG_VER}" ]; then
+            echo "ERROR: expected 'edva ${TAG_VER}', got '${OUT}'"
+            exit 1
+          fi
 
       - name: Package Release Archive
         id: package
@@ -47,17 +75,17 @@ jobs:
           if [[ "${TAG}" != v* ]]; then
             TAG="nightly"
           fi
-          PKG_NAME="edva-${TAG}-linux-x86_64"
+          PKG_NAME="edva-${TAG}-${{ matrix.arch }}"
           echo "Packaging ${PKG_NAME}..."
           mkdir -p "${PKG_NAME}"
           cp -f edva "${PKG_NAME}/"
           cp -r std "${PKG_NAME}/"
-          cp -f README.md LICENSE "${PKG_NAME}/"
+          cp -f edva.1 README.md LICENSE "${PKG_NAME}/"
           tar -czvf "${PKG_NAME}.tar.gz" "${PKG_NAME}"
           sha256sum "${PKG_NAME}.tar.gz" > "${PKG_NAME}.tar.gz.sha256"
-          echo "pkg_name=${PKG_NAME}" >> $GITHUB_OUTPUT
-          echo "archive=${PKG_NAME}.tar.gz" >> $GITHUB_OUTPUT
-          echo "checksum=${PKG_NAME}.tar.gz.sha256" >> $GITHUB_OUTPUT
+          echo "pkg_name=${PKG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "archive=${PKG_NAME}.tar.gz" >> "$GITHUB_OUTPUT"
+          echo "checksum=${PKG_NAME}.tar.gz.sha256" >> "$GITHUB_OUTPUT"
 
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v7
@@ -67,11 +95,27 @@ jobs:
             ${{ steps.package.outputs.archive }}
             ${{ steps.package.outputs.checksum }}
 
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download Build Artifacts
+        uses: actions/download-artifact@v7
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: List Release Assets
+        run: ls -la dist
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
-        if: startsWith(github.ref, 'refs/tags/v')
         with:
           files: |
-            ${{ steps.package.outputs.archive }}
-            ${{ steps.package.outputs.checksum }}
+            dist/*.tar.gz
+            dist/*.tar.gz.sha256
           generate_release_notes: true

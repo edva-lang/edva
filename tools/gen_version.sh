@@ -37,7 +37,14 @@ else
     commit_str="$commit"
 fi
 
-if [ "$commit_str" != "" ] && [ "$commit_str" != "unknown" ]; then
+exact_tag=""
+if [ "$is_dirty" -eq 0 ] && [ "$commit" != "unknown" ]; then
+    exact_tag=$(git -C "$repo_root" describe --tags --exact-match HEAD 2>/dev/null || printf '')
+fi
+
+if [ "$exact_tag" = "v${base_version}" ]; then
+    version="$base_version"
+elif [ "$commit_str" != "" ] && [ "$commit_str" != "unknown" ]; then
     version="${base_version}+${commit_str}"
 else
     version="$base_version"

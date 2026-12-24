@@ -9,6 +9,7 @@ BINDIR      ?= $(EXEC_PREFIX)/bin
 LIBDIR      ?= $(EXEC_PREFIX)/lib
 INCDIR      ?= $(PREFIX)/include
 DATADIR     ?= $(PREFIX)/share
+MANDIR      ?= $(DATADIR)/man
 DESTDIR     ?=
 
 # --- Tools and Overrides -----------------------------------------------------
@@ -196,6 +197,8 @@ install: edva
 	$(INSTALL_PROGRAM) edva $(DESTDIR)$(BINDIR)/edva
 	$(INSTALL_DIR) $(DESTDIR)$(LIBDIR)/edva/std
 	cp -R std/* $(DESTDIR)$(LIBDIR)/edva/std/
+	$(INSTALL_DIR) $(DESTDIR)$(MANDIR)/man1
+	$(INSTALL_DATA) edva.1 $(DESTDIR)$(MANDIR)/man1/edva.1
 
 install-user:
 	$(MAKE) install PREFIX="$(USER_PREFIX)"
@@ -207,6 +210,7 @@ link: edva
 uninstall:
 	rm -f $(DESTDIR)$(BINDIR)/edva
 	rm -rf $(DESTDIR)$(LIBDIR)/edva
+	rm -f $(DESTDIR)$(MANDIR)/man1/edva.1
 
 # --- Fixed-Point Verification ------------------------------------------------
 # Stage 1: ./edva compiles all modules to build/stage1/*.ll
