@@ -343,6 +343,16 @@ init_remove_name = names, target =>
       n != target | out += n
    out
 
+init_remove_name_or_subpath: ast::Names, String => ast::Names
+init_remove_name_or_subpath = names, target =>
+   prefix = target + "."
+   plen = ?prefix
+   out = ast::Names()
+   names @ n =>
+      is_sub = ?n > plen && n(0..plen) == prefix
+      (n != target && !is_sub) | out += n
+   out
+
 init_copy_names: ast::Names => ast::Names
 init_copy_names = names =>
    out = ast::Names()
@@ -369,9 +379,9 @@ init_mark_whole = env, name =>
          w = env.init.whole
          w += name
          w
-   fr = init_remove_name(env.init.frozen, name)
-   mv = init_remove_name(env.init.moved, name)
-   cl = init_remove_name(env.init.closed, name)
+   fr = init_remove_name_or_subpath(env.init.frozen, name)
+   mv = init_remove_name_or_subpath(env.init.moved, name)
+   cl = init_remove_name_or_subpath(env.init.closed, name)
    oh = init_remove_name(env.init.owned_handles, name)
    env.init = env.init(whole = wh, frozen = fr, moved = mv, closed = cl, owned_handles = oh)
 
@@ -381,11 +391,16 @@ init_is_whole = env, name =>
 
 init_mark_written: TypeEnv, String => ()
 init_mark_written = env, path =>
-   !init_has_name(env.init.written, path)
+   wr = init_has_name(env.init.written, path)
+      | env.init.written
       |
-         wr = env.init.written
-         wr += path
-         env.init = env.init(written = wr)
+         w = env.init.written
+         w += path
+         w
+   fr = init_remove_name(env.init.frozen, path)
+   mv = init_remove_name(env.init.moved, path)
+   cl = init_remove_name(env.init.closed, path)
+   env.init = env.init(written = wr, frozen = fr, moved = mv, closed = cl)
 
 init_mark_frozen: TypeEnv, String => ()
 init_mark_frozen = env, name =>

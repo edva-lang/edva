@@ -1,0 +1,80 @@
+#use io
+#use libc
+#use os
+#use sys
+
+#type PipePair (r: Int, w: Int)
+#type Worker (listen_fd: Int)
+#type Client (fd: Int, alive: <>)
+
+// 1. os::exit_now and sys::exit must be treated as diverging (noreturn) so
+//    closed fields inside a child/abort branch do not poison the parent (E3135).
+test_os_exit_now: Int => Int
+test_os_exit_now = flag =>
+   p = PipePair(3, 4)
+   flag == 0
+      |
+         libc::close(p.r)
+         os::exit_now(0)
+   p.r + p.w
+
+test_sys_exit: Int => Int
+test_sys_exit = flag =>
+   p = PipePair(5, 6)
+   flag == 0
+      |
+         libc::close(p.r)
+         sys::exit(0)
+   p.r + p.w
+
+// 2. Reassigning a field after closing clears its closed state (E3135).
+test_field_reset: Int => Int
+test_field_reset = n =>
+   w = Worker(-1)
+   n @ i =>
+      w.listen_fd !< 0
+         |
+            libc::close(w.listen_fd)
+            w.listen_fd = -1
+   w.listen_fd !< 0
+      |
+         libc::close(w.listen_fd)
+         w.listen_fd = -1
+   w.listen_fd
+
+// 3. Record copy-with-update after closing a field (E3135).
+test_copy_update_keep_closed: () => Int
+test_copy_update_keep_closed = !=>
+   fd = libc::open("/dev/null", 0)
+   fd < 0 | --| -1
+   c = Client(fd, <+>)
+   libc::close(c.fd)
+   c2 = c(alive = <->)
+   c2.alive | 0 | 1
+
+test_copy_update_override_closed: () => Int
+test_copy_update_override_closed = !=>
+   fd = libc::open("/dev/null", 0)
+   fd < 0 | --| -1
+   c' = Client(fd, <+>)
+   libc::close(c'.fd)
+   c' = c'(fd = -1, alive = <->)
+   c'.fd
+
+// 4. Appending an owned fd into Int{} transfers ownership into the collection
+//    rather than marking the array variable itself in owned_handles (E3136).
+test_handle_array_append: String => Int
+test_handle_array_append = path =>
+   clients' = Int{}()
+   cfd = libc::open(path, 0)
+   cfd < 0 | --| 0
+   clients' += cfd
+   clients' @ f => libc::close(f)
+   ?clients'
+
+io::out $ test_os_exit_now(1)
+io::out $ test_sys_exit(1)
+io::out $ test_field_reset(2)
+io::out $ test_copy_update_keep_closed!
+io::out $ test_copy_update_override_closed!
+io::out $ test_handle_array_append("/dev/null")

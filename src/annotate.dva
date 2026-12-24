@@ -3979,7 +3979,7 @@ annotate_expr = ctx, env, expr =>
                         | clear_handles_referenced_by(env, val_expr)
                      val_expr
                         [Call ce_rhs]
-                           !is_global && !a.4 && name != "" && is_handle_producer_fn(ce_rhs.fn_name)
+                           !is_global && !is_compound && !a.4 && name != "" && is_handle_producer_fn(ce_rhs.fn_name)
                               | type_env::init_mark_handle_owned(env, name)
                            type_env::lookup_user_type(env, ce_rhs.fn_name)
                               |
@@ -4006,7 +4006,7 @@ annotate_expr = ctx, env, expr =>
                            !is_global && !a.4 && name != "" && type_env::init_is_handle_owned(env, v_rhs)
                               |
                                  type_env::init_clear_handle_owned(env, v_rhs)
-                                 type_env::init_mark_handle_owned(env, name)
+                                 !is_compound | type_env::init_mark_handle_owned(env, name)
                            is_gen_var = type_env::is_generic_binding(env,
                              v_rhs)
                            is_gen_var && name != ""
@@ -6602,7 +6602,18 @@ annotate_record_ctor_fields = ctx, env, ce, udef, flds, fields, nf, is_bitfield,
       fld_ut_opt = (idx !< 0 && idx < ?flds | <+ (flds(idx) | _ | unify::UField("", unify::UType(None))).ut +> | <-->)
       saved_ctor_exp = cur_expected_ut
       cur_expected_ut ::= fld_ut_opt
+      saved_closed' = env.init.closed
+      is_splat_copy = has_splat' &&
+         (val_expr [Member vm] vm.line == 0 && vm.col == 0 && vm.field_name == fld.name | <->)
+      is_splat_copy
+         |
+            vm_root = val_expr [Member vm] member_root_str(vm.target) | ""
+            vm_root != "" && ?env.init.closed > 0
+               |
+                  cl2 = type_env::init_remove_name(env.init.closed, vm_root + "." + fld.name)
+                  env.init = env.init(closed = cl2)
       val_te = annotate_expr(ctx, env, val_expr)
+      is_splat_copy | (env.init = env.init(closed = saved_closed'))
       cur_expected_ut ::= saved_ctor_exp
       idx !< 0 && idx < ?flds
          |
@@ -7467,7 +7478,7 @@ expr_is_jump = te =>
       [Return] <+>
       [Exit] <+>
       [Call c]
-         c.0 != "" && has_name_in(noreturn_fns, c.0)
+         c.0 != "" && (has_name_in(noreturn_fns, c.0) || (c.0 ["os::exit_now", "sys::exit"]))
       [Bin bn]
          (bn.0 [Seq]) && expr_is_jump(bn.2)
       [Block b]
