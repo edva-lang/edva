@@ -709,6 +709,22 @@
                                  has_err' = <+>
                                  err_val' = e
 
+      generate: GenerateSteps
+      !has_err'
+         |
+            opt_gen = ccl::get_section(doc, "generate")
+            opt_gen
+               | gdoc =>
+                  gdoc @ ge =>
+                     ge.key != "/" && !has_err'
+                        |
+                           gres = validate_generate(ge, file)
+                           gres
+                              | gstep => generate += gstep
+                              | e =>
+                                 has_err' = <+>
+                                 err_val' = e
+
       native_libs: Strings
       native_pkg_config: Strings
       native_libs = Strings()
@@ -733,12 +749,12 @@
                         nl = ccl::get_list(ndoc, "libs")
                         nl | l =>
                            l @ lib =>
-                              !is_portable_lib_name(lib) && !has_err'
+                              !is_portable_lib_name(lib) && !is_generated_lib(lib, generate) && !has_err'
                                  |
                                     has_err' = <+>
                                     err_val' = ccl::ccl_error(file,
                                        "edva.ccl: native.libs entry '" + lib +
-                                       "' must be a portable library name (e.g. 'sqlite3'), not a host path or filename; use native.pkg-config, EDVA_LIB_PATH, or .edva.local.ccl",
+                                       "' must be a portable library name (e.g. 'sqlite3') or a generate step output, not a host path or filename; use native.pkg-config, EDVA_LIB_PATH, or .edva.local.ccl",
                                        0, 0)
                               !has_err' | native_libs += lib
                         np = ccl::get_list(ndoc, "pkg-config")
@@ -765,12 +781,12 @@
                                              onl = ccl::get_list(osdoc, "libs")
                                              onl | ol =>
                                                 ol @ lib =>
-                                                   !is_portable_lib_name(lib) && !has_err'
+                                                   !is_portable_lib_name(lib) && !is_generated_lib(lib, generate) && !has_err'
                                                       |
                                                          has_err' = <+>
                                                          err_val' = ccl::ccl_error(file,
                                                             "edva.ccl: native." + k + ".libs entry '" + lib +
-                                                            "' must be a portable library name, not a host path or filename; use native.pkg-config, EDVA_LIB_PATH, or .edva.local.ccl",
+                                                            "' must be a portable library name or a generate step output, not a host path or filename; use native.pkg-config, EDVA_LIB_PATH, or .edva.local.ccl",
                                                             ne.line, ne.col)
                                                    (!has_err' && k == host_os) | native_libs += lib
                                              onp = ccl::get_list(osdoc, "pkg-config")
@@ -810,22 +826,6 @@
                                  err_val' = ccl::ccl_error(file,
                                     "edva.ccl: override '" + oe.key + "' must be a section",
                                     oe.line, oe.col)
-
-      generate: GenerateSteps
-      !has_err'
-         |
-            opt_gen = ccl::get_section(doc, "generate")
-            opt_gen
-               | gdoc =>
-                  gdoc @ ge =>
-                     ge.key != "/" && !has_err'
-                        |
-                           gres = validate_generate(ge, file)
-                           gres
-                              | gstep => generate += gstep
-                              | e =>
-                                 has_err' = <+>
-                                 err_val' = e
 
       targets: BuildTargets
       !has_err'
@@ -871,6 +871,19 @@
          str::ends_with(name, ".dylib") || str::ends_with(name, ".dll") ||
          str::ends_with(name, ".lib") || str::ends_with(name, ".o") | --| <->
       <+>
+
+   // Returns `<+>` when `name` is a package-relative archive/library produced by
+   // a `generate.<step>.out` rule in the same `edva.ccl` manifest.
+   is_generated_lib: String, GenerateSteps => <>
+   is_generated_lib = name, steps =>
+      ?name == 0 |->
+      !(str::ends_with(name, ".a") || str::ends_with(name, ".so") ||
+         str::ends_with(name, ".dylib") || str::ends_with(name, ".lib")) |->
+      (name(0) ['/, '~, '\\]) || starts_with(name, "..") ||
+         str::contains(name, "/../") || str::contains(name, "\\") |->
+      steps @ g =>
+         g.out == name |+>
+      <->
 
    // Loads portable host library search paths from `EDVA_LIB_PATH` (`:`-separated)
    // and optional local-only (gitignored) `.edva.local.ccl` (`native.search-paths`).
