@@ -138,7 +138,7 @@ jobs:
       - name: Build edva inside archlinux:latest
         run: |
           docker run --rm -v "${PWD}:/work" -w /work archlinux:latest bash -euo pipefail -c '
-            pacman -Syu --noconfirm --needed make gcc clang llvm lld
+            pacman -Syu --noconfirm --needed make gcc clang llvm lld diffutils
             make edva
             ./edva --version
             # Verify it runs and resolves stdlib inside Arch
