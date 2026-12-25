@@ -171,3 +171,139 @@ jobs:
             dist/PKGBUILD
             dist/*.sha256
           generate_release_notes: true
+
+  publish-repo:
+    name: Publish Signed Package Repositories
+    needs: [build, publish]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check required repository secrets
+        env:
+          HAS_GPG: ${{ secrets.REPO_GPG_PRIVATE_KEY != '' }}
+          HAS_APP_ID: ${{ secrets.PAGES_APP_ID != '' }}
+          HAS_APP_KEY: ${{ secrets.PAGES_APP_PRIVATE_KEY != '' }}
+        run: |
+          if [ "${HAS_GPG}" != "true" ] || [ "${HAS_APP_ID}" != "true" ] || [ "${HAS_APP_KEY}" != "true" ]; then
+            echo "ERROR: Missing required secrets (REPO_GPG_PRIVATE_KEY, PAGES_APP_ID, and/or PAGES_APP_PRIVATE_KEY)."
+            exit 1
+          fi
+
+      - name: Generate GitHub App token for edva-lang.github.io
+        id: app-token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.PAGES_APP_ID }}
+          private-key: ${{ secrets.PAGES_APP_PRIVATE_KEY }}
+          owner: edva-lang
+          repositories: edva-lang.github.io
+
+      - name: Checkout edva repository
+        uses: actions/checkout@v7
+        with:
+          path: src
+
+      - name: Checkout edva-lang.github.io
+        uses: actions/checkout@v7
+        with:
+          repository: edva-lang/edva-lang.github.io
+          token: ${{ steps.app-token.outputs.token }}
+          path: site
+
+      - name: Download Build Artifacts
+        uses: actions/download-artifact@v7
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Install Repository Indexing Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dpkg-dev apt-utils createrepo-c rpm gnupg
+
+      - name: Import GPG Signing Key
+        id: gpg
+        env:
+          REPO_GPG_PRIVATE_KEY: ${{ secrets.REPO_GPG_PRIVATE_KEY }}
+          REPO_GPG_PASSPHRASE: ${{ secrets.REPO_GPG_PASSPHRASE }}
+        run: |
+          GNUPGHOME="$(mktemp -d)"
+          chmod 700 "${GNUPGHOME}"
+          export GNUPGHOME
+          printf '%s\n' "${REPO_GPG_PRIVATE_KEY}" | gpg --batch --import
+          GPG_KEY="$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr:/ {print $10; exit}')"
+          if [ -z "${GPG_KEY}" ]; then
+            echo "ERROR: Failed to extract GPG key fingerprint from REPO_GPG_PRIVATE_KEY"
+            exit 1
+          fi
+          echo "gnupghome=${GNUPGHOME}" >> "$GITHUB_OUTPUT"
+          echo "key_fpr=${GPG_KEY}" >> "$GITHUB_OUTPUT"
+
+      - name: Build APT, RPM, and Arch Pool Indexes
+        env:
+          GNUPGHOME: ${{ steps.gpg.outputs.gnupghome }}
+          REPO_GPG_PASSPHRASE: ${{ secrets.REPO_GPG_PASSPHRASE }}
+        run: |
+          src/packaging/build_repo.sh \
+            --dist dist \
+            --repo-dir site/packages \
+            --keep 5 \
+            --base-url https://edva.dev/packages \
+            --gpg-key "${{ steps.gpg.outputs.key_fpr }}" \
+            --skip-arch-db
+
+      - name: Build and Sign Arch pacman Databases
+        env:
+          GNUPGHOME: ${{ steps.gpg.outputs.gnupghome }}
+          REPO_GPG_PASSPHRASE: ${{ secrets.REPO_GPG_PASSPHRASE }}
+          GPG_KEY: ${{ steps.gpg.outputs.key_fpr }}
+        run: |
+          GPG_COMMON=(gpg --batch --yes --pinentry-mode loopback)
+          if [ -n "${REPO_GPG_PASSPHRASE}" ]; then
+            GPG_COMMON+=(--passphrase "${REPO_GPG_PASSPHRASE}")
+          fi
+          for arch in x86_64 aarch64; do
+            arch_dir="${PWD}/site/packages/arch/${arch}"
+            shopt -s nullglob
+            pkgs=("${arch_dir}"/*.pkg.tar.zst)
+            shopt -u nullglob
+            [ "${#pkgs[@]}" -eq 0 ] && continue
+            for pkg in "${pkgs[@]}"; do
+              gpg --verify "${pkg}.sig" "${pkg}"
+            done
+            rm -f "${arch_dir}"/edva.db* "${arch_dir}"/edva.files*
+            docker run --rm -v "${arch_dir}:/repo" -w /repo archlinux:latest \
+              bash -c 'shopt -s nullglob; pkgs=(*.pkg.tar.zst); repo-add edva.db.tar.gz "${pkgs[@]}"'
+            "${GPG_COMMON[@]}" --local-user "${GPG_KEY}" --detach-sign \
+              -o "${arch_dir}/edva.db.tar.gz.sig" "${arch_dir}/edva.db.tar.gz"
+            "${GPG_COMMON[@]}" --local-user "${GPG_KEY}" --detach-sign \
+              -o "${arch_dir}/edva.files.tar.gz.sig" "${arch_dir}/edva.files.tar.gz"
+            # GitHub Pages does not reliably preserve symlinks; replace with real copies.
+            for pair in "edva.db:edva.db.tar.gz" "edva.db.sig:edva.db.tar.gz.sig" \
+                        "edva.files:edva.files.tar.gz" "edva.files.sig:edva.files.tar.gz.sig"; do
+              link="${pair%%:*}"
+              target="${pair##*:}"
+              rm -f "${arch_dir}/${link}"
+              cp -f "${arch_dir}/${target}" "${arch_dir}/${link}"
+            done
+          done
+
+      - name: Commit and Push Signed Repositories to GitHub Pages
+        working-directory: site
+        run: |
+          git config user.name "baldgeorge"
+          git config user.email "baldgeorge@users.noreply.github.com"
+          git add packages/
+          if git diff --cached --quiet; then
+            echo "No repository changes to commit."
+            exit 0
+          fi
+          git commit -m "packages: publish ${GITHUB_REF_NAME} signed repos"
+          git push origin main
+
+      - name: Cleanup Temporary GPG Home
+        if: always()
+        run: |
+          if [ -n "${{ steps.gpg.outputs.gnupghome }}" ]; then
+            rm -rf "${{ steps.gpg.outputs.gnupghome }}"
+          fi
