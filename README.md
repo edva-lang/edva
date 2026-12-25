@@ -1,6 +1,7 @@
 # Edva
 
 [![CI](https://github.com/edva-lang/edva/actions/workflows/ci.yml/badge.svg)](https://github.com/edva-lang/edva/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/edva-lang/edva)](https://github.com/edva-lang/edva/releases/latest)
 [![Documentation](https://github.com/edva-lang/edva/actions/workflows/docs.yml/badge.svg)](https://edva.dev/edva/)
 [![Website](https://img.shields.io/badge/website-edva.dev-blue)](https://edva.dev/)
 [![License](https://img.shields.io/badge/License-BSD_2--Clause-orange.svg)](LICENSE)
@@ -39,9 +40,59 @@ Build requirements:
 
 ---
 
+## Install (`v1.6.10`)
+
+Prebuilt Linux **`x86_64`** and **`arm64` (`aarch64`)** packages are published on [GitHub Releases](https://github.com/edva-lang/edva/releases/latest) with SHA-256 checksums.
+
+### Debian / Ubuntu (`.deb`)
+
+```sh
+VER=1.6.10
+ARCH=amd64   # or arm64
+curl -LO "https://github.com/edva-lang/edva/releases/download/v${VER}/edva_${VER}_${ARCH}.deb"
+sudo apt install "./edva_${VER}_${ARCH}.deb"
+```
+
+### Fedora / RHEL (`.rpm`)
+
+```sh
+VER=1.6.10
+ARCH=x86_64  # or aarch64
+curl -LO "https://github.com/edva-lang/edva/releases/download/v${VER}/edva-${VER}-1.${ARCH}.rpm"
+sudo dnf install "./edva-${VER}-1.${ARCH}.rpm"
+```
+
+### Arch Linux (`.pkg.tar.zst`)
+
+```sh
+VER=1.6.10
+ARCH=x86_64  # or aarch64
+curl -LO "https://github.com/edva-lang/edva/releases/download/v${VER}/edva-${VER}-1-${ARCH}.pkg.tar.zst"
+sudo pacman -U "edva-${VER}-1-${ARCH}.pkg.tar.zst"
+```
+
+### Portable Tarball (`.tar.gz`)
+
+```sh
+VER=1.6.10
+ARCH=linux-x86_64  # or linux-arm64
+curl -LO "https://github.com/edva-lang/edva/releases/download/v${VER}/edva-v${VER}-${ARCH}.tar.gz"
+curl -LO "https://github.com/edva-lang/edva/releases/download/v${VER}/edva-v${VER}-${ARCH}.tar.gz.sha256"
+sha256sum -c "edva-v${VER}-${ARCH}.tar.gz.sha256"
+tar -xzf "edva-v${VER}-${ARCH}.tar.gz"
+cd "edva-v${VER}-${ARCH}"
+sudo install -Dm755 edva /usr/local/bin/edva
+sudo install -d /usr/local/lib/edva/std && sudo cp -R std/* /usr/local/lib/edva/std/
+sudo install -Dm644 edva.1 /usr/local/share/man/man1/edva.1
+```
+
+Every package installs `edva`, the standard library (`std/`), and the `edva(1)` man page. Verify with `edva --version` and `man edva`.
+
+---
+
 ## Quickstart
 
-### Build the compiler
+### Build from source (macOS / Linux)
 
 ```sh
 git clone https://github.com/edva-lang/edva.git

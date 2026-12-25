@@ -9,6 +9,19 @@ meta:
 
 # Quickstart, Build & Tour
 
+## Install prebuilt packages (`v1.6.10`)
+
+Linux **`x86_64`** and **`arm64` (`aarch64`)** packages are published on [GitHub Releases](https://github.com/edva-lang/edva/releases/latest) with `.sha256` checksums. Each package installs `edva`, `std/`, and the `edva(1)` man page (and declares `clang`, LLVM, and `lld` runtime dependencies).
+
+| Platform | Command |
+|---|---|
+| **Debian / Ubuntu** (`amd64` / `arm64`) | `curl -LO https://github.com/edva-lang/edva/releases/download/v1.6.10/edva_1.6.10_amd64.deb && sudo apt install ./edva_1.6.10_amd64.deb` |
+| **Fedora / RHEL** (`x86_64` / `aarch64`) | `curl -LO https://github.com/edva-lang/edva/releases/download/v1.6.10/edva-1.6.10-1.x86_64.rpm && sudo dnf install ./edva-1.6.10-1.x86_64.rpm` |
+| **Arch Linux** (`x86_64` / `aarch64`) | `curl -LO https://github.com/edva-lang/edva/releases/download/v1.6.10/edva-1.6.10-1-x86_64.pkg.tar.zst && sudo pacman -U edva-1.6.10-1-x86_64.pkg.tar.zst` |
+| **Portable tarball** (`linux-x86_64` / `linux-arm64`) | Download `edva-v1.6.10-linux-x86_64.tar.gz`, verify with `.sha256`, extract, and install `edva`, `std/`, and `edva.1` |
+
+Verify installation with `edva --version` (`edva 1.6.10`) and `man edva`. For macOS or custom builds, build from source below.
+
 ## Host requirements and compiler build
 
 Edva targets Linux hosts and cross-compiles to AArch64 and WebAssembly (`wasm32`). Building the compiler requires `libLLVM-18`, `clang`, and Nushell (`nu`) on `PATH`.
