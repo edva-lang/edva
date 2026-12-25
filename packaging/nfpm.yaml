@@ -19,8 +19,6 @@ contents:
   - src: ./std
     dst: /usr/lib/edva/std
     type: tree
-    file_info:
-      mode: 0644
   - src: ./edva.1
     dst: /usr/share/man/man1/edva.1
     file_info:
