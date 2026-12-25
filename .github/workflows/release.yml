@@ -106,7 +106,7 @@ jobs:
           (cd dist && sha256sum "${PKG_NAME}.tar.gz" > "${PKG_NAME}.tar.gz.sha256")
           echo "pkg_name=${PKG_NAME}" >> "$GITHUB_OUTPUT"
 
-      - name: Package Native Linux Packages (.deb, .rpm, .pkg.tar.zst)
+      - name: Package Native Linux Packages (.deb, .rpm)
         env:
           NFPM_ARCH: ${{ matrix.nfpm_arch }}
         run: |
@@ -114,13 +114,10 @@ jobs:
           mkdir -p dist
           DEB="edva_${VERSION}_${{ matrix.nfpm_arch }}.deb"
           RPM="edva-${VERSION}-1.${{ matrix.rpm_arch }}.rpm"
-          ARCH_PKG="edva-${VERSION}-1-${{ matrix.rpm_arch }}.pkg.tar.zst"
           nfpm package --config packaging/nfpm.yaml --packager deb --target "dist/${DEB}"
           nfpm package --config packaging/nfpm.yaml --packager rpm --target "dist/${RPM}"
-          nfpm package --config packaging/nfpm.yaml --packager archlinux --target "dist/${ARCH_PKG}"
           (cd dist && sha256sum "${DEB}" > "${DEB}.sha256")
           (cd dist && sha256sum "${RPM}" > "${RPM}.sha256")
-          (cd dist && sha256sum "${ARCH_PKG}" > "${ARCH_PKG}.sha256")
 
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v7
@@ -128,9 +125,53 @@ jobs:
           name: ${{ steps.package.outputs.pkg_name }}
           path: dist/*
 
+  build-arch:
+    name: Build & Package (Arch Linux x86_64)
+    if: inputs.backfill_tag == ''
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Build edva inside archlinux:latest
+        run: |
+          docker run --rm -v "${PWD}:/work" -w /work archlinux:latest bash -euo pipefail -c '
+            pacman -Syu --noconfirm --needed make gcc clang llvm lld
+            make edva
+            ./edva --version
+            # Verify it runs and resolves stdlib inside Arch
+            printf "#use io\nio::out \$ \"ok\"\n" > /tmp/t.dva
+            ./edva /tmp/t.dva -r
+            rm -f /tmp/t.dva
+          '
+
+      - name: Install nFPM
+        run: |
+          echo 'deb [trusted=yes] https://repo.goreleaser.com/apt/ /' | sudo tee /etc/apt/sources.list.d/goreleaser.list
+          sudo apt-get update
+          sudo apt-get install -y nfpm
+
+      - name: Package Arch Linux (.pkg.tar.zst)
+        env:
+          NFPM_ARCH: amd64
+        run: |
+          export VERSION="$(tr -d '[:space:]' < VERSION)"
+          mkdir -p dist
+          ARCH_PKG="edva-${VERSION}-1-x86_64.pkg.tar.zst"
+          nfpm package --config packaging/nfpm.yaml --packager archlinux --target "dist/${ARCH_PKG}"
+          (cd dist && sha256sum "${ARCH_PKG}" > "${ARCH_PKG}.sha256")
+
+      - name: Upload Arch Package Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: edva-arch-x86_64
+          path: dist/*
+
   publish:
     name: Publish GitHub Release
-    needs: build
+    needs: [build, build-arch]
     if: startsWith(github.ref, 'refs/tags/v') && inputs.backfill_tag == ''
     runs-on: ubuntu-24.04
     permissions:
@@ -180,8 +221,8 @@ jobs:
 
   publish-repo:
     name: Publish Signed Package Repositories
-    needs: [build, publish]
-    if: always() && ((startsWith(github.ref, 'refs/tags/v') && needs.build.result == 'success' && needs.publish.result == 'success') || inputs.backfill_tag != '')
+    needs: [build, build-arch, publish]
+    if: always() && ((startsWith(github.ref, 'refs/tags/v') && needs.build.result == 'success' && needs.build-arch.result == 'success' && needs.publish.result == 'success') || inputs.backfill_tag != '')
     runs-on: ubuntu-24.04
     steps:
       - name: Check required repository secrets
