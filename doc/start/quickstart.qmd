@@ -9,18 +9,18 @@ meta:
 
 # Quickstart, Build & Tour
 
-## Install prebuilt packages (`v1.6.10`)
+## Install packages (`v1.6.11`)
 
-Linux **`x86_64`** and **`arm64` (`aarch64`)** packages are published on [GitHub Releases](https://github.com/edva-lang/edva/releases/latest) with `.sha256` checksums. Each package installs `edva`, `std/`, and the `edva(1)` man page (and declares `clang`, LLVM, and `lld` runtime dependencies).
+GPG-signed static repositories for Linux **`x86_64`** and **`arm64` (`aarch64`)** are published at **[edva.dev/packages/](https://edva.dev/packages/)** (standalone archives remain on [GitHub Releases](https://github.com/edva-lang/edva/releases)). Each package installs `edva`, `std/`, and the `edva(1)` man page.
 
 | Platform | Command |
 |---|---|
-| **Debian / Ubuntu** (`amd64` / `arm64`) | `curl -LO https://github.com/edva-lang/edva/releases/download/v1.6.10/edva_1.6.10_amd64.deb`<br>`sudo apt install ./edva_1.6.10_amd64.deb` |
-| **Fedora / RHEL** (`x86_64` / `aarch64`) | `curl -LO https://github.com/edva-lang/edva/releases/download/v1.6.10/edva-1.6.10-1.x86_64.rpm`<br>`sudo dnf install ./edva-1.6.10-1.x86_64.rpm` |
-| **Arch Linux** (`x86_64` / `aarch64`) | `curl -LO https://github.com/edva-lang/edva/releases/download/v1.6.10/edva-1.6.10-1-x86_64.pkg.tar.zst`<br>`sudo pacman -U edva-1.6.10-1-x86_64.pkg.tar.zst` |
-| **Portable tarball** (`linux-x86_64` / `linux-arm64`) | Download `edva-v1.6.10-linux-x86_64.tar.gz`, verify with `.sha256`, extract, and install `edva`, `std/`, and `edva.1` |
+| **Debian / Ubuntu** (APT) | `sudo curl -fsSL https://edva.dev/packages/edva.gpg -o /etc/apt/keyrings/edva.gpg`<br>`echo "deb [signed-by=/etc/apt/keyrings/edva.gpg] https://edva.dev/packages/apt stable main" \| sudo tee /etc/apt/sources.list.d/edva.list`<br>`sudo apt update`<br>`sudo apt install edva` |
+| **Fedora / RHEL 9+** (DNF) | `sudo curl -fsSL https://edva.dev/packages/edva.repo -o /etc/yum.repos.d/edva.repo`<br>`sudo dnf install edva` |
+| **Arch Linux** (`pacman`) | Import & lsign `https://edva.dev/packages/key.asc`, add `[edva]` pointing to `https://edva.dev/packages/arch/$arch`, then `sudo pacman -Sy edva` |
+| **NixOS / Nix** (Flake) | `nix profile install github:edva-lang/edva` |
 
-Verify installation with `edva --version` (`edva 1.6.10`) and `man edva`. For macOS or custom builds, build from source below.
+Verify installation with `edva --version` (`edva 1.6.11`) and `man edva`. For macOS or custom builds, build from source below.
 
 ## Host requirements and compiler build
 

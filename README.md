@@ -40,50 +40,47 @@ Build requirements:
 
 ---
 
-## Install (`v1.6.10`)
+## Install (`v1.6.11`)
 
-Prebuilt Linux **`x86_64`** and **`arm64` (`aarch64`)** packages are published on [GitHub Releases](https://github.com/edva-lang/edva/releases/latest) with SHA-256 checksums.
+Signed static package repositories are published at **[edva.dev/packages/](https://edva.dev/packages/)** (latest 5 releases; older releases and standalone tarballs are archived on [GitHub Releases](https://github.com/edva-lang/edva/releases)).
 
-### Debian / Ubuntu (`.deb`)
+### Debian / Ubuntu (APT)
 
 ```sh
-VER=1.6.10
-ARCH=amd64   # or arm64
-curl -LO "https://github.com/edva-lang/edva/releases/download/v${VER}/edva_${VER}_${ARCH}.deb"
-sudo apt install "./edva_${VER}_${ARCH}.deb"
+sudo curl -fsSL https://edva.dev/packages/edva.gpg -o /etc/apt/keyrings/edva.gpg
+echo "deb [signed-by=/etc/apt/keyrings/edva.gpg] https://edva.dev/packages/apt stable main" | sudo tee /etc/apt/sources.list.d/edva.list
+sudo apt update
+sudo apt install edva
 ```
 
-### Fedora / RHEL (`.rpm`)
+### Fedora / RHEL 9+ (DNF)
 
 ```sh
-VER=1.6.10
-ARCH=x86_64  # or aarch64
-curl -LO "https://github.com/edva-lang/edva/releases/download/v${VER}/edva-${VER}-1.${ARCH}.rpm"
-sudo dnf install "./edva-${VER}-1.${ARCH}.rpm"
+sudo curl -fsSL https://edva.dev/packages/edva.repo -o /etc/yum.repos.d/edva.repo
+sudo dnf install edva
 ```
 
-### Arch Linux (`.pkg.tar.zst`)
+### Arch Linux (`pacman`)
 
 ```sh
-VER=1.6.10
-ARCH=x86_64  # or aarch64
-curl -LO "https://github.com/edva-lang/edva/releases/download/v${VER}/edva-${VER}-1-${ARCH}.pkg.tar.zst"
-sudo pacman -U "edva-${VER}-1-${ARCH}.pkg.tar.zst"
+curl -fsSL https://edva.dev/packages/key.asc -o /tmp/edva-key.asc
+sudo pacman-key --add /tmp/edva-key.asc
+sudo pacman-key --lsign-key baldgeorge@users.noreply.github.com
+rm /tmp/edva-key.asc
+
+# Add to /etc/pacman.conf:
+# [edva]
+# SigLevel = Required DatabaseOptional
+# Server = https://edva.dev/packages/arch/$arch
+
+sudo pacman -Sy edva
 ```
 
-### Portable Tarball (`.tar.gz`)
+### NixOS / Nix (Flake)
 
 ```sh
-VER=1.6.10
-ARCH=linux-x86_64  # or linux-arm64
-curl -LO "https://github.com/edva-lang/edva/releases/download/v${VER}/edva-v${VER}-${ARCH}.tar.gz"
-curl -LO "https://github.com/edva-lang/edva/releases/download/v${VER}/edva-v${VER}-${ARCH}.tar.gz.sha256"
-sha256sum -c "edva-v${VER}-${ARCH}.tar.gz.sha256"
-tar -xzf "edva-v${VER}-${ARCH}.tar.gz"
-cd "edva-v${VER}-${ARCH}"
-sudo install -Dm755 edva /usr/local/bin/edva
-sudo install -d /usr/local/lib/edva/std && sudo cp -R std/* /usr/local/lib/edva/std/
-sudo install -Dm644 edva.1 /usr/local/share/man/man1/edva.1
+nix run github:edva-lang/edva -- --version
+nix profile install github:edva-lang/edva
 ```
 
 Every package installs `edva`, the standard library (`std/`), and the `edva(1)` man page. Verify with `edva --version` and `man edva`.
